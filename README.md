@@ -36,7 +36,9 @@ in the GeoPackage.*
 ## Build and run
 
 Go 1.26, Node 20.19 or later (Vite 7 needs it), and the Wails CLI v2.13.0
-(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0`).
+(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0`). The account module,
+[TERRA-account](../TERRA-account), is read from the folder beside this one, so clone it
+there first.
 
 ```sh
 wails build                  # build/bin/TERRA Point Check.app
@@ -55,6 +57,31 @@ The application was called TERRA Notation until version 0.1.0. Project folders m
 that name open unchanged, and its list of recent projects carries over. macOS asks once
 more for Screen Recording permission, since the permission belongs to the application's
 identifier, which changed with the name and is now fixed in `build/darwin/Info.plist`.
+
+## The account
+
+The account is TERRA's, shared with TERRA Earth Observation on the same computer: one
+email and password for both, and signing in or out in either signs in or out of both. It is
+optional. With nobody signed in, the application works as it always has.
+
+It is kept in `TERRA-Account` under the user's configuration folder
+(`~/Library/Application Support/TERRA-Account` on macOS): the email, the display name, the
+password as a bcrypt hash, the photo, the cover and the badge of an institution. Nothing of
+it leaves the computer. The top right of the start screen signs in, registers and opens
+the profile, which signs out.
+
+Signed in:
+
+- each answer and frame saved records the account's id beside the annotator's name, which
+  is still the project's setting; the name offered for a new project is the account's;
+- the start screen lists the account's own projects, those opened or created while it was
+  signed in on this computer;
+- the profile shows the account's projects and its saves per day over the last year,
+  counted from those projects' history. A project that cannot be read is listed with the
+  reason, rather than counted as one with no saves.
+
+The account is read again each time the window comes back to the front, so a sign-in made
+in TERRA Earth Observation shows here.
 
 ## Working through a layer
 
@@ -291,6 +318,9 @@ lists. Send that file with a description of what was on screen.
 - Region capture and clipboard paste use macOS tools. On other systems a screenshot reaches
   a slot as a dropped or chosen file.
 - One annotator per project at a time: the project is a single SQLite file.
+- An account is local to the computer. A project folder taken to another computer keeps
+  each save's account id and annotator's name, but the id names no account there.
+- Exports do not carry the account's id yet; the annotator's name is exported as before.
 
 ## Repository layout
 

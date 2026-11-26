@@ -70,7 +70,9 @@ exports/<local date_time>/
 ```
 
 `annotations.sqlite` has six tables for points, and four for video frames (see "Video
-frames"), present in every project from schema version 5:
+frames"), present in every project from schema version 5. Version 6 adds
+`annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
+(see "The account"):
 
 | Table | Holds |
 |---|---|
@@ -244,6 +246,36 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   project exported twice gives the same bytes. Every GeoPackage column is TEXT, as in the
   CSV, so an empty cell stays empty. A frame or site whose place is not exact has an empty
   geometry.
+
+## The account
+
+The account is the one TERRA's applications share, kept by the `terra-account` module
+([../TERRA-account](../../TERRA-account)), which `go.mod` reads from the folder beside this
+one through a `replace` line. Its folder is `TERRA-Account` under the user's configuration
+folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Observation's
+`terra`. `app_account.go` holds the bound methods.
+
+- **Read again at each call.** `account.Store.Current` reads `session.token` every time, and
+  the page asks again when the window comes back to the front (`AccountProvider`), so a
+  sign-in or sign-out made in TERRA Earth Observation is followed here. Nothing caches who
+  is signed in.
+- **The account a save records comes from Go.** `Draft.Account` and `FrameDraft.Account`
+  are tagged `json:"-"`: the page cannot send one, and `SaveAnnotation` and `SaveFrame` set
+  it from the account folder at the moment of the save. With nobody signed in it is `''`,
+  as it is in every row saved before version 6; no row is filled in after the fact.
+- **The annotator's name is still the project's.** The account's id sits beside it, so a
+  project whose annotator's name is a pseudonym keeps it, and a second reading made for
+  another person still records that person's name.
+- **The account's projects** are kept in the same `recent.json` as before, each entry with
+  the account it was opened under (`""` for nobody). Those opened with nobody signed in
+  are kept to twelve; an account's are all kept, since its profile counts their saves.
+- **Activity** is counted by `annotation.AccountSaves`, which opens each of the account's
+  projects read-only, never upgrades one, and counts its history rows with the account's
+  id. A project it cannot read is returned with the reason, not counted as zero.
+- **A folder that cannot be opened** (one written by a newer format, say) leaves the
+  application with nobody signed in and the reason on the start screen; saves go on recording
+  `''`. A folder that opened but cannot say who is signed in at a save refuses the save,
+  since the row would claim nobody was.
 
 ## The page
 
