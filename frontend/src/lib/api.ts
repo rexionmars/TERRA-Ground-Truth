@@ -20,6 +20,14 @@ import type {
   ProjectState,
   RecentProject,
   Entry,
+  FileHash,
+  Frame,
+  FrameCheck,
+  FrameDraft,
+  FrameRevision,
+  MunicipalitySearch,
+  NewVideoProject,
+  ReferenceName,
   Sample,
   SampleDesign,
   SampleState,
@@ -30,6 +38,10 @@ import type {
   Side,
   Summary,
   Table,
+  UnicefFiles,
+  VideoExportResult,
+  VideoLists,
+  VideoRecords,
 } from "./types"
 
 function as<T>(p: Promise<unknown>): Promise<T> {
@@ -101,6 +113,30 @@ export const api = {
   createSecondReading: (r: SecondReading) =>
     as<SecondReadingMade>(App.CreateSecondReading(r as annotation.SecondReading)),
   compareSecondReading: () => as<AgreementResult | null>(App.CompareSecondReading()),
+
+  createVideoProject: (req: NewVideoProject) =>
+    as<ProjectState>(App.CreateVideoProject(req as main.NewVideoProject)),
+  pickReferenceFile: (which: ReferenceName) => App.PickReferenceFile(which),
+  findUnicefFiles: (dir: string) => as<UnicefFiles>(App.FindUnicefFiles(dir)),
+  relinkReference: (which: ReferenceName, path: string, acceptChanged: boolean) =>
+    as<ProjectState>(App.RelinkReference(which, path, acceptChanged)),
+  setVideoExportDir: (dir: string) => as<ProjectState>(App.SetVideoExportDir(dir)),
+  videoLists: () => as<VideoLists>(App.VideoLists()),
+  videoPlatform: (url: string) => App.VideoPlatform(url),
+  searchMunicipalities: (query: string) =>
+    as<MunicipalitySearch>(App.SearchMunicipalities(query)),
+  checkFrame: (d: FrameDraft) =>
+    as<FrameCheck>(App.CheckFrame(d as unknown as annotation.FrameDraft)),
+  saveFrame: (d: FrameDraft) =>
+    as<Frame>(App.SaveFrame(d as unknown as annotation.FrameDraft)),
+  videoRecords: () => as<VideoRecords>(App.VideoRecords()),
+  frameHistory: (id: number) => as<FrameRevision[]>(App.FrameHistory(id)),
+  pickFrameImage: () => App.PickFrameImage(),
+  previewImage: (path: string) => App.PreviewImage(path),
+  hashVideoFile: () => as<FileHash | null>(App.HashVideoFile()),
+  frameDraft: () => App.FrameDraft(),
+  keepFrameDraft: (text: string) => App.KeepFrameDraft(text),
+  exportVideoFrames: () => as<VideoExportResult>(App.ExportVideoFrames()),
 }
 
 /** The text of a failure, whatever shape it reached the page in. */
@@ -111,6 +147,6 @@ export function errorText(e: unknown): string {
 }
 
 /** The URL the Go middleware serves a screenshot under. */
-export function imageURL(img: Image): string {
+export function imageURL(img: { path: string }): string {
   return "/project-images/" + img.path.split("/").map(encodeURIComponent).join("/")
 }

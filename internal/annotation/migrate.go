@@ -58,10 +58,91 @@ CREATE TRIGGER sample_record_fixed BEFORE UPDATE ON sample_record
 BEGIN SELECT RAISE(ABORT, 'a drawn sample is not changed'); END;
 CREATE TRIGGER sample_record_kept BEFORE DELETE ON sample_record
 BEGIN SELECT RAISE(ABORT, 'a drawn sample is not deleted'); END;`,
+	// 5: video frames (video.go). A video and a site are never changed or
+	// deleted; a frame keeps its video and its image, and its history only
+	// receives rows. Every table is new: no existing row is touched.
+	`CREATE TABLE video (
+  id INTEGER PRIMARY KEY,
+  video_key TEXT NOT NULL UNIQUE,
+  url TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  published_as_shown TEXT NOT NULL,
+  published_date TEXT NOT NULL,
+  file_sha256 TEXT NOT NULL DEFAULT '',
+  file_bytes INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE TRIGGER video_fixed BEFORE UPDATE ON video
+BEGIN SELECT RAISE(ABORT, 'a saved video is not changed'); END;
+CREATE TRIGGER video_kept BEFORE DELETE ON video
+BEGIN SELECT RAISE(ABORT, 'a saved video is not deleted'); END;
+CREATE TABLE site (
+  id INTEGER PRIMARY KEY,
+  label TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TRIGGER site_fixed BEFORE UPDATE ON site
+BEGIN SELECT RAISE(ABORT, 'a saved site is not changed'); END;
+CREATE TRIGGER site_kept BEFORE DELETE ON site
+BEGIN SELECT RAISE(ABORT, 'a saved site is not deleted'); END;
+CREATE TABLE frame (
+  id INTEGER PRIMARY KEY,
+  video_id INTEGER NOT NULL REFERENCES video (id),
+  offset_s INTEGER NOT NULL CHECK (offset_s >= 0),
+  image_path TEXT NOT NULL UNIQUE,
+  image_sha256 TEXT NOT NULL,
+  image_bytes INTEGER NOT NULL,
+  image_width INTEGER,
+  image_height INTEGER,
+  blurred INTEGER NOT NULL CHECK (blurred = 1),
+  site_id INTEGER NOT NULL REFERENCES site (id),
+  answer TEXT NOT NULL,
+  found TEXT NOT NULL,
+  outside_boundaries INTEGER NOT NULL CHECK (outside_boundaries IN (0, 1)),
+  road_km REAL,
+  road_distance_km REAL,
+  test_period INTEGER NOT NULL CHECK (test_period IN (0, 1)),
+  test_period_reason TEXT NOT NULL,
+  test_period_accepted_at TEXT,
+  annotator TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  revision INTEGER NOT NULL
+);
+CREATE TRIGGER frame_image_fixed BEFORE UPDATE OF video_id, offset_s, image_path, image_sha256, image_bytes,
+  image_width, image_height, blurred, created_at ON frame
+BEGIN SELECT RAISE(ABORT, 'a frame keeps its video and its image'); END;
+CREATE TRIGGER frame_kept BEFORE DELETE ON frame
+BEGIN SELECT RAISE(ABORT, 'a saved frame is not deleted'); END;
+CREATE TABLE frame_history (
+  id INTEGER PRIMARY KEY,
+  frame_id INTEGER NOT NULL REFERENCES frame (id),
+  revision INTEGER NOT NULL,
+  site_id INTEGER NOT NULL,
+  answer TEXT NOT NULL,
+  found TEXT NOT NULL,
+  outside_boundaries INTEGER NOT NULL,
+  road_km REAL,
+  road_distance_km REAL,
+  test_period INTEGER NOT NULL,
+  test_period_reason TEXT NOT NULL,
+  test_period_accepted_at TEXT,
+  annotator TEXT NOT NULL,
+  saved_at TEXT NOT NULL,
+  opened_at TEXT
+);
+CREATE INDEX frame_history_frame ON frame_history (frame_id);
+CREATE TRIGGER frame_history_no_update BEFORE UPDATE ON frame_history
+BEGIN SELECT RAISE(ABORT, 'frame_history only receives additions'); END;
+CREATE TRIGGER frame_history_no_delete BEFORE DELETE ON frame_history
+BEGIN SELECT RAISE(ABORT, 'frame_history only receives additions'); END;`,
 }
 
 // schemaVersion is the version this build of the application writes.
 var schemaVersion = len(migrations) + 1
+
+// SchemaVersion is the version of the project database this build writes.
+func SchemaVersion() int { return schemaVersion }
 
 // migrateTx applies, inside tx, every migration after version from.
 func migrateTx(tx *sql.Tx, from int) error {

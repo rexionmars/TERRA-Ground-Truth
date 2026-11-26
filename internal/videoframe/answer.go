@@ -1,0 +1,463 @@
+/*
+Package videoframe holds the rules of a video-frame record: the closed lists
+its answers are chosen from, what a complete answer is, where a place may be,
+and whether a frame falls in the years held out for the test.
+
+A frame records a moment someone chose to film. It is not a measurement of
+the road, and a day without a video is unknown, not a day without trouble.
+Nothing here compares a frame with a model.
+*/
+package videoframe
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Option is one entry of a closed list.
+type Option struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// CannotTell is the answer for a question the frame does not show.
+const CannotTell = "cannot_tell"
+
+// Unknown is a date, a time or a date's source that the video does not give.
+const Unknown = "unknown"
+
+// The closed lists of the frame form. Their ids are written into the
+// project and the exports, so an id is never changed once used.
+var (
+	Platforms = []Option{
+		{"youtube", "YouTube"}, {"instagram", "Instagram"}, {"tiktok", "TikTok"},
+		{"facebook", "Facebook"}, {"kwai", "Kwai"}, {"other", "Other"},
+	}
+	DateSources = []Option{
+		{"stated_in_video", "Stated in the video"}, {"title", "Title"},
+		{"description", "Description"}, {"publication_date", "Publication date only"},
+		{Unknown, "Unknown"},
+	}
+	Precisions = []Option{
+		{PrecisionExactKm, "Exact km (\u00b11 km)"},
+		{PrecisionStretch, "Stretch between two named places"},
+		{PrecisionMunicipality, "Municipality only"},
+		{PrecisionUnknown, "Unknown"},
+	}
+	KmReferences = []Option{
+		{"from_altamira", "Counted from Altamira"},
+		{"snv_marker", "SNV km marker"},
+		{"other", "Other or not said"},
+	}
+	Mechanisms = []Option{
+		{"mud", "Mud (wheels sink)"}, {"slippery", "Slippery surface (wheels slip, no sinking)"},
+		{"dust", "Dust or loose layer"}, {"water_over_road", "Water over the road"},
+		{"bridge_or_culvert", "Bridge or culvert"}, {"crater", "Crater"},
+		{"other", "Other"}, {CannotTell, "Cannot tell"},
+	}
+	Surfaces = []Option{
+		{"dry", "Dry"}, {"wet", "Wet"}, {"raining", "Raining now"}, {CannotTell, "Cannot tell"},
+	}
+	StandingWater = []Option{
+		{"yes", "Yes"}, {"no", "No"}, {CannotTell, "Cannot tell"},
+	}
+	RutDepths = []Option{
+		{"none", "None"}, {"up_to_quarter", "Up to a quarter of the wheel"},
+		{"quarter_to_half", "A quarter to half"}, {"above_half", "Above half"},
+		{CannotTell, "Cannot tell"},
+	}
+	Vehicles = []Option{
+		{"motorcycle", "Motorcycle"}, {"car", "Car"}, {"pickup_4x4", "4x4 pickup"},
+		{"pickup_4x2", "4x2 pickup"}, {"bus", "Bus"}, {"school_bus", "School bus"},
+		{"truck_empty", "Empty truck"}, {"truck_loaded", "Loaded truck"},
+		{"tractor", "Tractor"}, {CannotTell, "Cannot tell"},
+	}
+	// Difficulty grades how a vehicle passing got through, from what the
+	// frame shows of it.
+	Difficulty = []Option{
+		{"normal", "Normal"},
+		{"slow", "Slow, no slipping"},
+		{"slipping", "Slipping or swerving, gets through alone"},
+		{"with_help", "Only with help"},
+		{CannotTell, "Cannot tell"},
+	}
+	Interventions = []Option{
+		{"none", "None"}, {"towed_by_vehicle", "Towed by a vehicle"},
+		{"towed_by_tractor", "Towed by a tractor"}, {"machine_grading", "Machine grading"},
+		{"gravel_added", "Gravel added"}, {"people_pushing", "People pushing"},
+		{CannotTell, "Cannot tell"},
+	}
+)
+
+// Lists are the closed lists, as the form reads them.
+type Lists struct {
+	Platforms     []Option `json:"platforms"`
+	DateSources   []Option `json:"date_sources"`
+	Precisions    []Option `json:"precisions"`
+	KmReferences  []Option `json:"km_references"`
+	Mechanisms    []Option `json:"mechanisms"`
+	Surfaces      []Option `json:"surfaces"`
+	StandingWater []Option `json:"standing_water"`
+	RutDepths     []Option `json:"rut_depths"`
+	Vehicles      []Option `json:"vehicles"`
+	Interventions []Option `json:"interventions"`
+	Difficulty    []Option `json:"difficulty"`
+}
+
+// AllLists returns every closed list.
+func AllLists() Lists {
+	return Lists{Platforms, DateSources, Precisions, KmReferences, Mechanisms, Surfaces,
+		StandingWater, RutDepths, Vehicles, Interventions, Difficulty}
+}
+
+func has(list []Option, id string) bool {
+	return slices.ContainsFunc(list, func(o Option) bool { return o.ID == id })
+}
+
+// The precision classes of a place.
+const (
+	PrecisionExactKm      = "exact_km"
+	PrecisionStretch      = "stretch"
+	PrecisionMunicipality = "municipality"
+	PrecisionUnknown      = "unknown"
+)
+
+// Place is where a frame was filmed, as the annotator gives it.
+type Place struct {
+	Precision string `json:"precision"`
+	// Km is the km the video gives, in the reference KmReference names;
+	// it is not the road km of TERRA-unicef's line.
+	Km          *float64 `json:"km"`
+	KmReference string   `json:"km_reference"`
+	// StretchFrom and StretchTo name the two places a stretch lies between.
+	StretchFrom string `json:"stretch_from"`
+	StretchTo   string `json:"stretch_to"`
+	// Lon and Lat are given only for an exact place.
+	Lon *float64 `json:"lon"`
+	Lat *float64 `json:"lat"`
+	// Municipalities are the IBGE codes of the municipalities the place is
+	// in: one, or those a stretch crosses.
+	Municipalities []string `json:"municipalities"`
+}
+
+// VehicleCount is a kind of vehicle seen, with how many when counted.
+//
+// A vehicle stuck carries Count. A vehicle passing carries Difficulty
+// instead: how many of the kind passed at each grade, since two cars may pass
+// one mud trap differently.
+type VehicleCount struct {
+	Kind       string       `json:"kind"`
+	Count      *int         `json:"count"`
+	Difficulty []GradeCount `json:"difficulty,omitempty"`
+}
+
+// GradeCount is a grade of difficulty with how many passed at it, when
+// counted.
+type GradeCount struct {
+	Grade string `json:"grade"`
+	Count *int   `json:"count"`
+}
+
+// Answer is what the annotator records about one frame.
+type Answer struct {
+	// RecordedDate is YYYY-MM-DD or Unknown; RecordedTime is HH:MM or Unknown.
+	RecordedDate    string         `json:"recorded_date"`
+	RecordedTime    string         `json:"recorded_time"`
+	DateSource      string         `json:"date_source"`
+	Place           Place          `json:"place"`
+	Mechanism       string         `json:"mechanism"`
+	Surface         string         `json:"surface"`
+	StandingWater   string         `json:"standing_water"`
+	RutDepth        string         `json:"rut_depth"`
+	VehiclesStuck   []VehicleCount `json:"vehicles_stuck"`
+	VehiclesPassing []VehicleCount `json:"vehicles_passing"`
+	// Interventions are every intervention the frame shows: several can
+	// act on one mud trap (towed while people push). "none" and "cannot
+	// tell" stand alone.
+	Interventions []string `json:"interventions"`
+	// NotVisible says what the frame does not show, such as the whole
+	// width of the road.
+	NotVisible string `json:"not_visible"`
+}
+
+var clock = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
+
+// CheckDate accepts a YYYY-MM-DD date that exists, or Unknown.
+func CheckDate(what, d string) error {
+	if d == Unknown {
+		return nil
+	}
+	if _, err := time.Parse("2006-01-02", d); err != nil {
+		return fmt.Errorf("the %s %q is not a date written as YYYY-MM-DD, or unknown", what, d)
+	}
+	return nil
+}
+
+func choose(what string, list []Option, id string) error {
+	if id == "" {
+		return fmt.Errorf("choose the %s", what)
+	}
+	if !has(list, id) {
+		return fmt.Errorf("%q is not one of the answers for the %s", id, what)
+	}
+	return nil
+}
+
+// Normalize trims the free text of an answer and sorts its vehicle lists in
+// the order of the closed list, so the same answer is stored the same way.
+func (a *Answer) Normalize() {
+	a.RecordedDate = strings.TrimSpace(a.RecordedDate)
+	a.RecordedTime = strings.TrimSpace(a.RecordedTime)
+	a.NotVisible = strings.TrimSpace(a.NotVisible)
+	a.Place.StretchFrom = strings.TrimSpace(a.Place.StretchFrom)
+	a.Place.StretchTo = strings.TrimSpace(a.Place.StretchTo)
+	for i := range a.Place.Municipalities {
+		a.Place.Municipalities[i] = strings.TrimSpace(a.Place.Municipalities[i])
+	}
+	order := func(v []VehicleCount) []VehicleCount {
+		out := []VehicleCount{}
+		for _, o := range Vehicles {
+			for _, c := range v {
+				if c.Kind == o.ID {
+					c.Difficulty = orderGrades(c.Difficulty)
+					out = append(out, c)
+					break
+				}
+			}
+		}
+		return out
+	}
+	a.VehiclesStuck, a.VehiclesPassing = order(a.VehiclesStuck), order(a.VehiclesPassing)
+	interventions := []string{}
+	for _, o := range Interventions {
+		if slices.Contains(a.Interventions, o.ID) {
+			interventions = append(interventions, o.ID)
+		}
+	}
+	// An id not in the list is kept, after the others, for Check to refuse.
+	for _, id := range a.Interventions {
+		if !has(Interventions, id) {
+			interventions = append(interventions, id)
+		}
+	}
+	a.Interventions = interventions
+}
+
+// orderGrades puts grades in the order of the list; a grade not in it is
+// kept after the others, for Check to refuse.
+func orderGrades(g []GradeCount) []GradeCount {
+	if len(g) == 0 {
+		return nil
+	}
+	out := []GradeCount{}
+	for _, o := range Difficulty {
+		for _, x := range g {
+			if x.Grade == o.ID {
+				out = append(out, x)
+			}
+		}
+	}
+	for _, x := range g {
+		if !has(Difficulty, x.Grade) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// Check reports the first thing that keeps an answer from being saved. It
+// does not look the place up; Resolve does.
+func (a Answer) Check() error {
+	if err := CheckDate("recording date", a.RecordedDate); err != nil {
+		return err
+	}
+	if a.RecordedTime != Unknown && !clock.MatchString(a.RecordedTime) {
+		return fmt.Errorf("the recording time %q is not a time written as HH:MM, or unknown", a.RecordedTime)
+	}
+	if err := choose("way the date is known", DateSources, a.DateSource); err != nil {
+		return err
+	}
+	if err := a.Place.Check(); err != nil {
+		return err
+	}
+	for _, c := range []struct {
+		what string
+		list []Option
+		id   string
+	}{
+		{"mechanism", Mechanisms, a.Mechanism},
+		{"surface", Surfaces, a.Surface},
+		{"water standing in ruts", StandingWater, a.StandingWater},
+		{"rut depth", RutDepths, a.RutDepth},
+	} {
+		if err := choose(c.what, c.list, c.id); err != nil {
+			return err
+		}
+	}
+	if err := checkVehicles("vehicles stuck", a.VehiclesStuck, false); err != nil {
+		return err
+	}
+	if err := checkVehicles("vehicles passing", a.VehiclesPassing, true); err != nil {
+		return err
+	}
+	return checkInterventions(a.Interventions)
+}
+
+// interventionAlone are the answers that cannot be chosen with another.
+var interventionAlone = map[string]string{"none": "none", CannotTell: "cannot tell"}
+
+func checkInterventions(list []string) error {
+	if len(list) == 0 {
+		return errors.New("choose the intervention, or none, or cannot tell")
+	}
+	seen := map[string]bool{}
+	for _, id := range list {
+		if !has(Interventions, id) {
+			return fmt.Errorf("%q is not one of the answers for the intervention", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("the intervention lists %s twice", id)
+		}
+		seen[id] = true
+		if label, alone := interventionAlone[id]; alone && len(list) > 1 {
+			return fmt.Errorf("intervention: %q cannot be chosen with another answer", label)
+		}
+	}
+	return nil
+}
+
+func checkVehicles(what string, v []VehicleCount, passing bool) error {
+	seen := map[string]bool{}
+	for _, c := range v {
+		if !has(Vehicles, c.Kind) {
+			return fmt.Errorf("%q is not a kind of vehicle in the list of %s", c.Kind, what)
+		}
+		if seen[c.Kind] {
+			return fmt.Errorf("%s lists %s twice", what, c.Kind)
+		}
+		seen[c.Kind] = true
+		if c.Count != nil && *c.Count < 1 {
+			return fmt.Errorf("%s: a count is a whole number from 1; leave it empty when not counted", what)
+		}
+		if c.Count != nil && c.Kind == CannotTell {
+			return fmt.Errorf("%s: \"cannot tell\" takes no count", what)
+		}
+		if err := checkDifficulty(what, c, passing); err != nil {
+			return err
+		}
+	}
+	if seen[CannotTell] && len(v) > 1 {
+		return fmt.Errorf("%s: \"cannot tell\" cannot be chosen with a kind of vehicle", what)
+	}
+	return nil
+}
+
+// checkDifficulty asks a vehicle passing for at least one grade, each once,
+// with counts from 1; a vehicle stuck, and "cannot tell", take none.
+func checkDifficulty(what string, c VehicleCount, passing bool) error {
+	if !passing || c.Kind == CannotTell {
+		if len(c.Difficulty) > 0 {
+			return fmt.Errorf("%s: %s takes no grade of difficulty", what, c.Kind)
+		}
+		return nil
+	}
+	if c.Count != nil {
+		return fmt.Errorf("%s: %s is counted grade by grade, not as a whole", what, c.Kind)
+	}
+	if len(c.Difficulty) == 0 {
+		return fmt.Errorf("%s: choose how %s got through", what, label(Vehicles, c.Kind))
+	}
+	seen := map[string]bool{}
+	for _, g := range c.Difficulty {
+		if !has(Difficulty, g.Grade) {
+			return fmt.Errorf("%s: %q is not a grade of difficulty", what, g.Grade)
+		}
+		if seen[g.Grade] {
+			return fmt.Errorf("%s: %s lists the grade %s twice", what, c.Kind, g.Grade)
+		}
+		seen[g.Grade] = true
+		if g.Count != nil && *g.Count < 1 {
+			return fmt.Errorf("%s: a count is a whole number from 1; leave it empty when not counted", what)
+		}
+	}
+	return nil
+}
+
+// label is an option's label, or its id when the list lacks it.
+func label(list []Option, id string) string {
+	for _, o := range list {
+		if o.ID == id {
+			return strings.ToLower(o.Label)
+		}
+	}
+	return id
+}
+
+// ErrNoMunicipality refuses a place whose municipality is not known: the
+// reserve cannot be checked for it.
+var ErrNoMunicipality = errors.New("a frame needs the municipality it was filmed in: without it the reserve cannot be checked, so the frame is not kept")
+
+// Check reports the first thing missing or out of place in a place.
+func (p Place) Check() error {
+	if err := choose("precision of the place", Precisions, p.Precision); err != nil {
+		return err
+	}
+	if p.Precision == PrecisionUnknown {
+		return ErrNoMunicipality
+	}
+	if (p.Lon == nil) != (p.Lat == nil) {
+		return errors.New("give both the longitude and the latitude, or neither")
+	}
+	if p.Lon != nil && p.Precision != PrecisionExactKm {
+		return errors.New("coordinates are kept only for an exact place; an approximate place is never stored as a point")
+	}
+	if p.Lon != nil && (math.IsNaN(*p.Lon) || math.IsNaN(*p.Lat) || math.Abs(*p.Lon) > 180 || math.Abs(*p.Lat) > 90) {
+		return errors.New("the coordinates are not a longitude and a latitude")
+	}
+	if p.Km != nil {
+		if math.IsNaN(*p.Km) || *p.Km < 0 {
+			return errors.New("the km is a number from 0")
+		}
+		if err := choose("reference of the km", KmReferences, p.KmReference); err != nil {
+			return err
+		}
+	} else if p.KmReference != "" {
+		return errors.New("a reference of the km is given without a km")
+	}
+	switch p.Precision {
+	case PrecisionExactKm:
+		if p.Km == nil && p.Lon == nil {
+			return errors.New("an exact place needs the km the video gives or the coordinates")
+		}
+		if p.StretchFrom != "" || p.StretchTo != "" {
+			return errors.New("an exact place has no stretch; choose \"stretch between two named places\" instead")
+		}
+	case PrecisionStretch:
+		if p.StretchFrom == "" || p.StretchTo == "" {
+			return errors.New("a stretch needs the two places it lies between")
+		}
+		if p.Km != nil {
+			return errors.New("a stretch has no single km; choose \"exact km\" instead")
+		}
+	case PrecisionMunicipality:
+		if p.Km != nil || p.StretchFrom != "" || p.StretchTo != "" {
+			return errors.New("a place known only by its municipality has no km and no stretch")
+		}
+	}
+	if len(p.Municipalities) == 0 && p.Lon == nil {
+		return ErrNoMunicipality
+	}
+	seen := map[string]bool{}
+	for _, c := range p.Municipalities {
+		if seen[c] {
+			return errors.New("a municipality is listed twice")
+		}
+		seen[c] = true
+	}
+	return nil
+}

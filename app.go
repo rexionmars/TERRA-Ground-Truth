@@ -14,6 +14,7 @@ import (
 
 	"terra-point-check/internal/annotation"
 	"terra-point-check/internal/gpkg"
+	"terra-point-check/internal/videoframe"
 )
 
 // App holds the open project and the GeoPackage it annotates. Every
@@ -30,6 +31,9 @@ type App struct {
 	// kept columns. It is emptied whenever the source or the hidden columns
 	// change.
 	layerJSON map[string][]byte
+	// refs are the reference files of a video-frame project once read; nil
+	// until a place is first checked, and again after a relink.
+	refs *videoframe.References
 }
 
 // NewApp creates the application.
@@ -77,6 +81,7 @@ func (a *App) closeLocked() {
 		a.project = nil
 	}
 	a.sourceErr = ""
+	a.refs = nil
 }
 
 var errNoProject = errors.New("no project is open")
@@ -150,6 +155,11 @@ func (a *App) attach(p *annotation.Project) error {
 	a.project = p
 	a.sourceErr = ""
 	a.layerJSON = nil
+	a.refs = nil
+	// A video-frame project annotates no GeoPackage.
+	if kind, err := p.Kind(); err != nil || kind == annotation.KindVideoFrames {
+		return err
+	}
 	if f, err := gpkg.Open(src.Path); err != nil {
 		a.sourceErr = err.Error()
 	} else {

@@ -147,11 +147,16 @@ const (
 	SourceSame    SourceStatus = "same"
 	SourceChanged SourceStatus = "changed"
 	SourceMissing SourceStatus = "missing"
+	// SourceNone is the status of a video-frame project, which annotates
+	// no GeoPackage.
+	SourceNone SourceStatus = "none"
 )
 
 // Info describes an open project.
 type Info struct {
-	Dir          string       `json:"dir"`
+	Dir string `json:"dir"`
+	// Kind is KindPoints or KindVideoFrames.
+	Kind         string       `json:"kind"`
 	Name         string       `json:"name"`
 	CreatedAt    string       `json:"created_at"`
 	Source       Source       `json:"source"`
@@ -165,6 +170,9 @@ type Info struct {
 	// SecondReadingOf names the project this one reads again; nil for a
 	// project that is not a second reading.
 	SecondReadingOf *Origin `json:"second_reading_of"`
+	// Video holds the files a video-frame project checks places against;
+	// nil for a project of points.
+	Video *VideoState `json:"video"`
 }
 
 // DefaultCategories are offered to a new project and can be edited in it.
@@ -232,6 +240,11 @@ func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
 // Create makes a project in dir, which must not already hold one.
 func Create(dir, name string, source Source, settings Settings) (*Project, error) {
+	return create(dir, name, source, settings, nil)
+}
+
+// create makes a project with extra rows in its project table.
+func create(dir, name string, source Source, settings Settings, extra map[string]string) (*Project, error) {
 	if err := os.MkdirAll(filepath.Join(dir, ImagesDir), 0o755); err != nil {
 		return nil, fmt.Errorf("create project folder: %w", err)
 	}
@@ -256,7 +269,7 @@ func Create(dir, name string, source Source, settings Settings) (*Project, error
 		return nil, fmt.Errorf("create project database: %w", err)
 	}
 	p := &Project{dir: dir, db: db}
-	if err := p.init(name, source, settings); err != nil {
+	if err := p.init(name, source, settings, extra); err != nil {
 		_ = db.Close()
 		_ = os.Remove(dbPath)
 		return nil, err
@@ -264,7 +277,7 @@ func Create(dir, name string, source Source, settings Settings) (*Project, error
 	return p, nil
 }
 
-func (p *Project) init(name string, source Source, settings Settings) error {
+func (p *Project) init(name string, source Source, settings Settings, extra map[string]string) error {
 	tx, err := p.db.Begin()
 	if err != nil {
 		return fmt.Errorf("create project database: %w", err)
@@ -275,13 +288,17 @@ func (p *Project) init(name string, source Source, settings Settings) error {
 	}
 	src, _ := json.Marshal(source)
 	set, _ := json.Marshal(settings)
-	for k, v := range map[string]string{
+	rows := map[string]string{
 		"schema_version": "1",
 		"name":           name,
 		"created_at":     now(),
 		"source":         string(src),
 		"settings":       string(set),
-	} {
+	}
+	for k, v := range extra {
+		rows[k] = v
+	}
+	for k, v := range rows {
 		if _, err := tx.Exec(`INSERT INTO project (key, value) VALUES (?, ?)`, k, v); err != nil {
 			return fmt.Errorf("create project database: %w", err)
 		}
@@ -376,6 +393,9 @@ func (p *Project) Info() (Info, error) {
 	if info.Name, err = p.value("name"); err != nil {
 		return info, err
 	}
+	if info.Kind, err = p.Kind(); err != nil {
+		return info, err
+	}
 	if info.CreatedAt, err = p.value("created_at"); err != nil {
 		return info, err
 	}
@@ -389,6 +409,11 @@ func (p *Project) Info() (Info, error) {
 		return info, err
 	}
 	if info.SecondReadingOf, err = p.SecondReadingOf(); err != nil {
+		return info, err
+	}
+	if info.Kind == KindVideoFrames {
+		info.SourceStatus = SourceNone
+		info.Video, err = p.videoState()
 		return info, err
 	}
 	current, err := HashFile(info.Source.Path)

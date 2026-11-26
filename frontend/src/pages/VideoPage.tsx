@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { api, errorText } from "@/lib/api"
+import { formatCount } from "@/lib/format"
+import type {
+  Frame,
+  ProjectState,
+  Reference,
+  ReferenceName,
+  VideoLists,
+  VideoRecords,
+} from "@/lib/types"
+import { formatOffset, framesBySite } from "@/lib/videoFrame"
+import {
+  FrameForm,
+  frameState,
+  newFrameState,
+  restoreFrameState,
+  type FrameFormState,
+} from "@/components/FrameForm"
+import { Plus, Warning } from "@/components/icons"
+import { BarButton, PathStep, TitleBar } from "@/components/TitleBar"
+import { Button, cn, Dialog, Panel, PanelHeader, Toast } from "@/components/ui"
+
+const REFERENCES: { name: ReferenceName; what: string }[] = [
+  { name: "road", what: "Road line" },
+  { name: "reserve", what: "Reserve list" },
+  { name: "boundaries", what: "Municipal boundaries" },
+]
+
+function baseName(path: string): string {
+  return path.split("/").filter(Boolean).pop() ?? path
+}
+
+/** The reference files of the project, each with its hash and status. */
+function ReferencesDialog({
+  project,
+  onClose,
+  onChange,
+  onError,
+}: {
+  project: ProjectState
+  onClose: () => void
+  onChange: (p: ProjectState) => void
+  onError: (text: string) => void
+}) {
+  const video = project.info.video
+  const [pending, setPending] = useState<{ name: ReferenceName; path: string } | null>(
+    null
+  )
+  if (!video) return null
+  const relink = async (name: ReferenceName, path: string, accept: boolean) => {
+    try {
+      onChange(await api.relinkReference(name, path, accept))
+      setPending(null)
+    } catch (e) {
+      const text = errorText(e)
+      if (!accept && text.includes("different SHA-256")) setPending({ name, path })
+      else onError(text)
+    }
+  }
+  const choose = async (name: ReferenceName) => {
+    try {
+      const path = await api.pickReferenceFile(name)
+      if (path) await relink(name, path, false)
+    } catch (e) {
+      onError(errorText(e))
+    }
+  }
+  const chooseExportDir = async () => {
+    try {
+      const dir = await api.pickFolder(
+        "Choose the folder exports of video frames go under"
+      )
+      if (dir) onChange(await api.setVideoExportDir(dir))
+    } catch (e) {
+      onError(errorText(e))
+    }
+  }
+  return (
+    <Dialog eyebrow="Video frames" title="Files of the project" onClose={onClose} wide>
+      <div className="flex flex-col gap-3">
+        <p className="text-label text-muted-foreground">
+          Places are checked against these files, each pinned by its SHA-256. A file
+          whose hash changed is not read until it is accepted here, since another
+          reserve list could let a reserved municipality through.
+        </p>
+        {REFERENCES.map(({ name, what }) => {
+          const r: Reference = video[name]
+          return (
+            <div
+              key={name}
+              className="flex items-center gap-3 rounded-sm border border-border px-3 py-2"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-read text-foreground">{what}</p>
+                <p
+                  className="telemetry truncate text-meta text-muted-foreground"
+                  title={r.path}
+                >
+                  {r.path}
+                </p>
+                <p className="telemetry text-meta text-muted-foreground">
+                  SHA-256 {r.sha256.slice(0, 16)}… · {formatCount(r.bytes)} bytes
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "text-label",
+                  r.status === "same" ? "text-success" : "text-destructive-quiet"
+                )}
+              >
+                {r.status === "same"
+                  ? "as recorded"
+                  : r.status === "changed"
+                    ? "changed"
+                    : "missing"}
+              </span>
+              {r.status === "changed" && (
+                <Button size="dense" onClick={() => setPending({ name, path: r.path })}>
+                  Accept this file
+                </Button>
+              )}
+              <Button size="dense" onClick={() => void choose(name)}>
+                Locate…
+              </Button>
+            </div>
+          )
+        })}
+        <div className="flex items-center gap-3 rounded-sm border border-border px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-read text-foreground">Export folder</p>
+            <p
+              className="telemetry truncate text-meta text-muted-foreground"
+              title={video.export_dir}
+            >
+              {video.export_dir || "not chosen"}
+            </p>
+          </div>
+          <Button size="dense" onClick={() => void chooseExportDir()}>
+            Choose…
+          </Button>
+        </div>
+        {pending && (
+          <div className="flex items-center gap-3 rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-label text-warning">
+            <Warning className="size-4 shrink-0" />
+            <span className="flex-1">
+              {baseName(pending.path)} is not the file the project was made with. Accept
+              it only if it is the same list or line, corrected; the previous record is
+              kept.
+            </span>
+            <Button
+              size="dense"
+              onClick={() => void relink(pending.name, pending.path, true)}
+            >
+              Accept
+            </Button>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+/**
+ * A project of video frames: the frames listed site by site, and the form.
+ * The page shows no model output, no rain and no road layer: the annotator
+ * records what the image shows before anyone compares it with a model.
+ */
+export function VideoPage({
+  project,
+  onProjectChange,
+  onClose,
+}: {
+  project: ProjectState
+  onProjectChange: (p: ProjectState) => void
+  onClose: () => void
+}) {
+  const info = project.info
+  const [lists, setLists] = useState<VideoLists | null>(null)
+  const [records, setRecords] = useState<VideoRecords>({
+    videos: [],
+    sites: [],
+    frames: [],
+  })
+  const [selected, setSelected] = useState<number | null>(null)
+  const [form, setForm] = useState<FrameFormState>(() => newFrameState())
+  const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
+  const [filesOpen, setFilesOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const reload = useCallback(async () => {
+    setRecords(await api.videoRecords())
+  }, [])
+  /*
+    The form in progress is kept in the project folder as it changes, and
+    brought back when the page opens, so closing or rebuilding the
+    application loses nothing typed. Keeping starts only once the draft has
+    been read, or the blank form would overwrite it.
+  */
+  const [draftRead, setDraftRead] = useState(false)
+  useEffect(() => {
+    void api.videoLists().then(setLists)
+    reload()
+      .then(() => api.frameDraft())
+      .then(async (text) => {
+        const kept = text ? restoreFrameState(text) : null
+        if (!kept) {
+          setDraftRead(true)
+          return
+        }
+        const { frames } = await api.videoRecords()
+        setDraftRead(true)
+        if (kept.frameId !== null && !frames.some((f) => f.id === kept.frameId)) return
+        setSelected(kept.frameId)
+        setForm(kept)
+        setNotice("The frame in progress was brought back as it was left.")
+      })
+      // A draft that could not be read is not written over.
+      .catch((e) =>
+        setError(`The frame in progress could not be read: ${errorText(e)}`)
+      )
+  }, [reload])
+  useEffect(() => {
+    if (!draftRead) return
+    const t = window.setTimeout(() => {
+      api
+        .keepFrameDraft(JSON.stringify(form))
+        .catch((e) =>
+          setError(`The frame in progress could not be kept: ${errorText(e)}`)
+        )
+    }, 400)
+    return () => window.clearTimeout(t)
+  }, [form, draftRead])
+  useEffect(() => {
+    if (!notice) return
+    const t = window.setTimeout(() => setNotice(""), 6000)
+    return () => window.clearTimeout(t)
+  }, [notice])
+
+  const frame = useMemo(
+    () => records.frames.find((f) => f.id === selected) ?? null,
+    [records.frames, selected]
+  )
+  const groups = useMemo(() => framesBySite(records.sites, records.frames), [records])
+  const videoOf = (id: number) => records.videos.find((v) => v.id === id)
+
+  const open = (f: Frame) => {
+    setSelected(f.id)
+    setForm(frameState(f))
+  }
+  const startNew = () => {
+    setSelected(null)
+    setForm(newFrameState())
+  }
+  const onSaved = async (f: Frame, next: boolean) => {
+    await reload()
+    if (next) {
+      setSelected(null)
+      setForm(newFrameState({ ...form, videoId: f.video_id, siteId: f.site_id }))
+      setNotice(
+        `Frame ${f.id} saved. The next frame keeps its video, site, date and place.`
+      )
+    } else {
+      setSelected(f.id)
+      setForm(frameState(f))
+      setNotice(`Frame ${f.id} saved, revision ${f.revision}.`)
+    }
+  }
+  const onError = useCallback((t: string) => setError(t), [])
+  const onNotice = useCallback((t: string) => setNotice(t), [])
+
+  const exportFrames = async () => {
+    setBusy(true)
+    try {
+      let state = project
+      if (!info.video?.export_dir) {
+        const dir = await api.pickFolder(
+          "Choose the folder exports of video frames go under"
+        )
+        if (!dir) return
+        state = await api.setVideoExportDir(dir)
+        onProjectChange(state)
+      }
+      const res = await api.exportVideoFrames()
+      setNotice(
+        `Exported ${res.frames} ${res.frames === 1 ? "frame" : "frames"} of ${res.sites} ${res.sites === 1 ? "site" : "sites"} to ${res.dir}.`
+      )
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const video = info.video
+  const badFiles = video
+    ? REFERENCES.filter(({ name }) => video[name].status !== "same").map(
+        ({ what }) => what
+      )
+    : []
+
+  return (
+    <div className="flex h-full flex-col bg-app">
+      <TitleBar
+        path={[
+          <PathStep key="p" title={info.dir}>
+            {info.name}
+          </PathStep>,
+          <PathStep key="k" current>
+            Video frames
+          </PathStep>,
+        ]}
+      >
+        <BarButton onClick={() => setFilesOpen(true)}>Files</BarButton>
+        <BarButton disabled={busy} onClick={() => void exportFrames()}>
+          Export
+        </BarButton>
+        <BarButton onClick={onClose}>Close project</BarButton>
+      </TitleBar>
+
+      {badFiles.length > 0 && (
+        <div className="mx-2 mb-2 flex items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+          <Warning className="size-4 shrink-0" />
+          <span className="flex-1">
+            {badFiles.join(", ")}: not the file the project was made with, or not at its
+            path. Places cannot be checked, so no frame can be saved until it is
+            relinked.
+          </span>
+          <Button size="dense" onClick={() => setFilesOpen(true)}>
+            Files…
+          </Button>
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
+        <Panel className="w-[300px] shrink-0">
+          <PanelHeader
+            title="Frames"
+            detail={
+              <>
+                <span className="telemetry">{formatCount(records.frames.length)}</span>{" "}
+                in <span className="telemetry">{formatCount(groups.length)}</span>{" "}
+                {groups.length === 1 ? "site" : "sites"}
+              </>
+            }
+          >
+            <Button size="dense" onClick={startNew}>
+              <Plus className="size-3.5" />
+              New frame
+            </Button>
+          </PanelHeader>
+          <div className="panel-scroll min-h-0 flex-1 overflow-y-auto py-1">
+            {groups.length === 0 && (
+              <p className="px-3 py-2 text-label text-muted-foreground">
+                No frame yet. A saved frame is listed under its site, in the order of
+                its recording date.
+              </p>
+            )}
+            {groups.map((g) => (
+              <div key={g.site.id} className="pb-1">
+                <p
+                  className="truncate px-3 pt-2 pb-1 text-label font-medium text-foreground"
+                  title={g.site.label}
+                >
+                  {g.site.label}
+                </p>
+                {g.frames.map((f) => {
+                  const v = videoOf(f.video_id)
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => open(f)}
+                      className={cn(
+                        "flex w-full flex-col items-start px-3 py-1 text-left hover:bg-hover",
+                        f.id === selected && "bg-selected"
+                      )}
+                    >
+                      <span className="flex w-full items-baseline gap-2 text-label">
+                        <span className="telemetry text-foreground">
+                          {f.answer.recorded_date === "unknown"
+                            ? "date unknown"
+                            : f.answer.recorded_date}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                          {
+                            lists?.mechanisms.find((m) => m.id === f.answer.mechanism)
+                              ?.label
+                          }
+                        </span>
+                        {f.test_period.in_test && (
+                          <span
+                            className="text-meta text-warning"
+                            title={f.test_period.reason}
+                          >
+                            test years
+                          </span>
+                        )}
+                      </span>
+                      <span className="telemetry w-full truncate text-meta text-muted-foreground">
+                        {v?.platform} · {formatOffset(f.offset_s)} · frame {f.id}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel className="min-w-0 flex-1">
+          <PanelHeader
+            title={frame ? `Frame ${frame.id}` : "New frame"}
+            detail={
+              frame
+                ? frame.site_label
+                : "Place first: the image is taken in only once the place passes the reserve check."
+            }
+          />
+          {lists && (
+            <FrameForm
+              key={selected ?? "new"}
+              lists={lists}
+              videos={records.videos}
+              sites={records.sites}
+              frame={frame}
+              form={form}
+              onChange={setForm}
+              onSaved={(f, next) => void onSaved(f, next)}
+              onError={onError}
+              onNotice={onNotice}
+            />
+          )}
+        </Panel>
+      </div>
+
+      {(error || notice) && (
+        <div className="pointer-events-none fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2.5">
+          {notice && (
+            <div className="pointer-events-auto">
+              <Toast tone="info" text={notice} onDismiss={() => setNotice("")} />
+            </div>
+          )}
+          {error && (
+            <div className="pointer-events-auto">
+              <Toast tone="error" text={error} onDismiss={() => setError("")} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {filesOpen && (
+        <ReferencesDialog
+          project={project}
+          onClose={() => setFilesOpen(false)}
+          onChange={onProjectChange}
+          onError={onError}
+        />
+      )}
+    </div>
+  )
+}

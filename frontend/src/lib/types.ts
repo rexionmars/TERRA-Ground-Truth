@@ -81,10 +81,14 @@ export interface Source {
   bytes: number
 }
 
-export type SourceStatus = "same" | "changed" | "missing"
+/** "none": a project of video frames, which annotates no GeoPackage */
+export type SourceStatus = "same" | "changed" | "missing" | "none"
+
+export type ProjectKind = "points" | "video_frames"
 
 export interface ProjectInfo {
   dir: string
+  kind: ProjectKind
   name: string
   created_at: string
   source: Source
@@ -95,6 +99,8 @@ export interface ProjectInfo {
   sampled_layers: string[] | null
   /** the project this one reads again; null when it is not a second reading */
   second_reading_of: Origin | null
+  /** the reference files of a video-frame project; null for a project of points */
+  video: VideoState | null
 }
 
 export interface ProjectState {
@@ -322,4 +328,231 @@ export interface AgreementResult {
   files: string[]
   second: string
   layers: AgreementLayer[]
+}
+
+/* Video frames: internal/videoframe, internal/annotation/video.go, app_video.go */
+
+export interface Reference extends Source {
+  status: SourceStatus
+  current_sha256: string
+}
+
+export type ReferenceName = "road" | "reserve" | "boundaries"
+
+export interface VideoState {
+  road: Reference
+  reserve: Reference
+  boundaries: Reference
+  export_dir: string
+}
+
+export interface NewVideoProject {
+  dir: string
+  name: string
+  annotator: string
+  road_path: string
+  reserve_path: string
+  boundaries_path: string
+  export_dir: string
+}
+
+/** The reference files where TERRA-unicef keeps them; the reserve is empty when several lists exist */
+export interface UnicefFiles {
+  road_path: string
+  reserve_path: string
+  boundaries_path: string
+  export_dir: string
+}
+
+export interface Option {
+  id: string
+  label: string
+}
+
+export interface VideoLists {
+  platforms: Option[]
+  date_sources: Option[]
+  precisions: Option[]
+  km_references: Option[]
+  mechanisms: Option[]
+  surfaces: Option[]
+  standing_water: Option[]
+  rut_depths: Option[]
+  vehicles: Option[]
+  interventions: Option[]
+  difficulty: Option[]
+}
+
+export interface Municipality {
+  code: string
+  name: string
+  state: string
+}
+
+export interface MunicipalitySearch {
+  matches: Municipality[]
+  /** the text names a reserved municipality, which is never listed */
+  reserved: boolean
+}
+
+export type Precision = "exact_km" | "stretch" | "municipality" | "unknown"
+
+export interface Place {
+  precision: Precision | ""
+  /** the km the video gives, in the reference km_reference names */
+  km: number | null
+  km_reference: string
+  stretch_from: string
+  stretch_to: string
+  lon: number | null
+  lat: number | null
+  municipalities: string[] | null
+}
+
+export interface GradeCount {
+  grade: string
+  count: number | null
+}
+
+export interface VehicleCount {
+  kind: string
+  /** for a vehicle stuck; a vehicle passing is counted grade by grade */
+  count: number | null
+  /** for a vehicle passing: how many got through at each grade */
+  difficulty?: GradeCount[] | null
+}
+
+export interface FrameAnswer {
+  /** YYYY-MM-DD or "unknown" */
+  recorded_date: string
+  /** HH:MM or "unknown" */
+  recorded_time: string
+  date_source: string
+  place: Place
+  mechanism: string
+  surface: string
+  standing_water: string
+  rut_depth: string
+  vehicles_stuck: VehicleCount[] | null
+  vehicles_passing: VehicleCount[] | null
+  /** several may hold; "none" and "cannot_tell" stand alone */
+  interventions: string[] | null
+  not_visible: string
+}
+
+export interface Video {
+  url: string
+  platform: string
+  published_as_shown: string
+  /** YYYY-MM-DD or "unknown" */
+  published_date: string
+  file_sha256: string
+  file_bytes: number | null
+}
+
+export interface VideoRow extends Video {
+  id: number
+  key: string
+  created_at: string
+  frames: number
+}
+
+export interface Site {
+  id: number
+  label: string
+  created_at: string
+  frames: number
+}
+
+export interface TestPeriod {
+  in_test: boolean
+  reason: string
+}
+
+export interface FrameState {
+  site_id: number
+  answer: FrameAnswer
+  found: Municipality[]
+  outside_boundaries: boolean
+  road_km: number | null
+  road_distance_km: number | null
+  test_period: TestPeriod
+  test_period_accepted_at: string | null
+}
+
+export interface FrameImage {
+  path: string
+  sha256: string
+  bytes: number
+  width: number | null
+  height: number | null
+}
+
+export interface Frame extends FrameState {
+  id: number
+  video_id: number
+  offset_s: number
+  image: FrameImage
+  blurred: boolean
+  site_label: string
+  annotator: string
+  created_at: string
+  updated_at: string
+  revision: number
+}
+
+export interface FrameRevision extends FrameState {
+  id: number
+  frame_id: number
+  revision: number
+  annotator: string
+  saved_at: string
+  opened_at: string | null
+}
+
+export interface FrameDraft {
+  frame_id: number | null
+  video_id: number | null
+  video: Video | null
+  offset_s: number
+  image_path: string
+  blurred: boolean
+  site_id: number | null
+  new_site_label: string
+  answer: FrameAnswer
+  accept_test_period: boolean
+  opened_at: string
+}
+
+export interface ResolvedPlace extends Place {
+  found: Municipality[] | null
+  outside_boundaries: boolean
+  road_km: number | null
+  road_distance_km: number | null
+}
+
+export interface FrameCheck {
+  reserved: boolean
+  place_error: string
+  place: ResolvedPlace | null
+  test_period: TestPeriod | null
+}
+
+export interface VideoRecords {
+  videos: VideoRow[]
+  sites: Site[]
+  frames: Frame[]
+}
+
+export interface FileHash {
+  name: string
+  sha256: string
+  bytes: number
+}
+
+export interface VideoExportResult {
+  dir: string
+  files: string[]
+  frames: number
+  sites: number
 }

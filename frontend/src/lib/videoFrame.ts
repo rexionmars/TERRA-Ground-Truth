@@ -1,0 +1,271 @@
+/*
+  The frame form without React: reading the time in the video, the dates and
+  times as videos write them, and the vehicle lists. The rules a save must
+  meet are Go's (internal/videoframe); this module only reads what is typed
+  into the shapes Go checks.
+*/
+import type { Frame, FrameAnswer, FrameDraft, Place, Site, VehicleCount } from "./types"
+
+export const UNKNOWN = "unknown"
+export const CANNOT_TELL = "cannot_tell"
+
+/** "83", "1:23" or "1:02:03" as seconds; null when it is none of those. */
+export function parseOffset(text: string): number | null {
+  const t = text.trim()
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null
+  const parts = t.split(":").map(Number)
+  if (parts.slice(1).some((p) => p > 59)) return null
+  return parts.reduce((acc, p) => acc * 60 + p, 0)
+}
+
+/** Seconds as the video player shows them: 1:23, or 1:02:03 past an hour. */
+export function formatOffset(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  const two = (n: number) => String(n).padStart(2, "0")
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`
+}
+
+function validDate(y: number, m: number, d: number): boolean {
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return (
+    dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+  )
+}
+
+/**
+ * A date as YYYY-MM-DD, read from ISO or from the day-first forms Brazilian
+ * titles use (16/04/2026, 15/04/26); "unknown" stays as it is. Null when the
+ * text is not a date that exists.
+ */
+export function normalizeDate(text: string): string | null {
+  const t = text.trim().toLowerCase()
+  if (t === UNKNOWN) return UNKNOWN
+  let y: number, m: number, d: number
+  let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  if (match) {
+    ;[y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  } else if ((match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(t))) {
+    ;[d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])]
+    if (y < 100) y += 2000
+  } else {
+    return null
+  }
+  if (!validDate(y, m, d)) return null
+  const two = (n: number) => String(n).padStart(2, "0")
+  return `${y}-${two(m)}-${two(d)}`
+}
+
+/**
+ * A time as HH:MM, read from 19:00, 7:00 PM, 19h or 19h30; "unknown" stays.
+ * Null when the text is not a time of day.
+ */
+export function normalizeTime(text: string): string | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, " ")
+  if (t === UNKNOWN) return UNKNOWN
+  const match = /^(\d{1,2})(?:[:h](\d{2})?)?(?: ?(am|pm))?$/.exec(t)
+  if (!match || (!match[2] && !match[3] && !t.includes("h"))) return null
+  let h = Number(match[1])
+  const m = match[2] ? Number(match[2]) : 0
+  if (match[3]) {
+    if (h < 1 || h > 12) return null
+    h = (h % 12) + (match[3] === "pm" ? 12 : 0)
+  }
+  if (h > 23 || m > 59) return null
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
+
+export function emptyPlace(): Place {
+  return {
+    precision: "",
+    km: null,
+    km_reference: "",
+    stretch_from: "",
+    stretch_to: "",
+    lon: null,
+    lat: null,
+    municipalities: [],
+  }
+}
+
+export function emptyAnswer(): FrameAnswer {
+  return {
+    recorded_date: "",
+    recorded_time: "",
+    date_source: "",
+    place: emptyPlace(),
+    mechanism: "",
+    surface: "",
+    standing_water: "",
+    rut_depth: "",
+    vehicles_stuck: [],
+    vehicles_passing: [],
+    interventions: [],
+    not_visible: "",
+  }
+}
+
+/** Marks or unmarks a grade of difficulty of a kind of vehicle passing. */
+export function toggleGrade(
+  list: VehicleCount[],
+  kind: string,
+  grade: string
+): VehicleCount[] {
+  return list.map((v) => {
+    if (v.kind !== kind) return v
+    const grades = v.difficulty ?? []
+    return {
+      ...v,
+      difficulty: grades.some((g) => g.grade === grade)
+        ? grades.filter((g) => g.grade !== grade)
+        : [...grades, { grade, count: null }],
+    }
+  })
+}
+
+/** Sets how many of a kind passed at a grade; empty text clears the count. */
+export function setGradeCount(
+  list: VehicleCount[],
+  kind: string,
+  grade: string,
+  text: string
+): VehicleCount[] {
+  const t = text.trim()
+  const n = t === "" ? null : Number(t)
+  const count = n !== null && Number.isInteger(n) && n > 0 ? n : null
+  return list.map((v) =>
+    v.kind === kind
+      ? {
+          ...v,
+          difficulty: (v.difficulty ?? []).map((g) =>
+            g.grade === grade ? { ...g, count } : g
+          ),
+        }
+      : v
+  )
+}
+
+/**
+ * What a draft still lacks before it can be saved, in the order of the form,
+ * so the form can say it instead of leaving the button grey. Go checks the
+ * same and more when the frame is saved.
+ */
+export function missingForSave(
+  d: FrameDraft,
+  s: { isNew: boolean; placeOK: boolean; needsAcceptance: boolean }
+): string[] {
+  const out: string[] = []
+  const a = d.answer
+  const isDate = (t: string) => normalizeDate(t) === t
+  const isTime = (t: string) => normalizeTime(t) === t
+  if (s.isNew) {
+    if (d.video_id === null) {
+      if (!d.video?.url.trim()) out.push("the address of the video")
+      if (!d.video?.platform) out.push("the platform")
+      if (!isDate(d.video?.published_date ?? "")) out.push("the publication date")
+    }
+    if (d.offset_s < 0) out.push("the time in the video")
+  }
+  if (!s.placeOK) out.push("a place that passes the reserve check")
+  if (s.isNew) {
+    if (!d.image_path) out.push("the image")
+    else if (!d.blurred) out.push("the mark that faces and plates are blurred")
+  }
+  if (d.site_id === null && !d.new_site_label.trim()) out.push("the site")
+  if (!isDate(a.recorded_date)) out.push("the recording date")
+  if (!isTime(a.recorded_time)) out.push("the recording time")
+  if (!a.date_source) out.push("how the date is known")
+  if (!a.mechanism) out.push("the mechanism")
+  if (!a.surface) out.push("the surface")
+  if (!a.standing_water) out.push("water standing in ruts")
+  if (!a.rut_depth) out.push("the rut depth")
+  if (
+    (a.vehicles_passing ?? []).some(
+      (v) => v.kind !== CANNOT_TELL && (v.difficulty ?? []).length === 0
+    )
+  )
+    out.push("how each vehicle passing got through")
+  if ((a.interventions ?? []).length === 0) out.push("the intervention")
+  if (s.needsAcceptance && !d.accept_test_period)
+    out.push("keeping it as a frame of the test years (tick the box above)")
+  return out
+}
+
+/**
+ * Marks or unmarks an intervention. "None" and "Cannot tell" stand alone:
+ * choosing one clears the others, and choosing any other clears them.
+ */
+export function toggleIntervention(list: string[], id: string): string[] {
+  if (list.includes(id)) return list.filter((x) => x !== id)
+  if (id === "none" || id === CANNOT_TELL) return [id]
+  return [...list.filter((x) => x !== "none" && x !== CANNOT_TELL), id]
+}
+
+/**
+ * Marks or unmarks a kind of vehicle. "Cannot tell" stands alone: choosing it
+ * clears the kinds, and choosing a kind clears it.
+ */
+export function toggleVehicle(list: VehicleCount[], kind: string): VehicleCount[] {
+  if (list.some((v) => v.kind === kind)) return list.filter((v) => v.kind !== kind)
+  if (kind === CANNOT_TELL) return [{ kind, count: null }]
+  return [...list.filter((v) => v.kind !== CANNOT_TELL), { kind, count: null }]
+}
+
+/** Sets how many of a marked kind were counted; empty text clears the count. */
+export function setVehicleCount(
+  list: VehicleCount[],
+  kind: string,
+  text: string
+): VehicleCount[] {
+  const t = text.trim()
+  const n = t === "" ? null : Number(t)
+  return list.map((v) =>
+    v.kind === kind
+      ? { ...v, count: n !== null && Number.isInteger(n) && n > 0 ? n : null }
+      : v
+  )
+}
+
+/** A place keeps only the fields its precision class takes. */
+export function placeForPrecision(p: Place, precision: Place["precision"]): Place {
+  const next: Place = { ...emptyPlace(), precision, municipalities: p.municipalities }
+  if (precision === "exact_km") {
+    return { ...next, km: p.km, km_reference: p.km_reference, lon: p.lon, lat: p.lat }
+  }
+  if (precision === "stretch") {
+    return { ...next, stretch_from: p.stretch_from, stretch_to: p.stretch_to }
+  }
+  return next
+}
+
+export interface SiteGroup {
+  site: Site
+  frames: Frame[]
+}
+
+/**
+ * Frames grouped by site, in the order sites were made, each site's frames in
+ * the order of their recording dates (unknown dates last), so the list reads
+ * as the sequence the export writes.
+ */
+export function framesBySite(sites: Site[], frames: Frame[]): SiteGroup[] {
+  // Unknown sorts after every date; compared by code unit, as Go does.
+  const key = (d: string) => (d === UNKNOWN ? "~" : d)
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+  return sites
+    .map((site) => ({
+      site,
+      frames: frames
+        .filter((f) => f.site_id === site.id)
+        .sort(
+          (a, b) =>
+            cmp(key(a.answer.recorded_date), key(b.answer.recorded_date)) ||
+            cmp(key(a.answer.recorded_time), key(b.answer.recorded_time)) ||
+            a.video_id - b.video_id ||
+            a.offset_s - b.offset_s ||
+            a.id - b.id
+        ),
+    }))
+    .filter((g) => g.frames.length > 0)
+}

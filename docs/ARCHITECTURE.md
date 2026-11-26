@@ -69,7 +69,8 @@ images/<layer>/<fid>/source-<UTC time>.png, reference-<UTC time>.png
 exports/<local date_time>/
 ```
 
-`annotations.sqlite` has six tables:
+`annotations.sqlite` has six tables for points, and four for video frames (see "Video
+frames"), present in every project from schema version 5:
 
 | Table | Holds |
 |---|---|
@@ -173,6 +174,69 @@ records; drawn as a probability sample before the annotation, it estimates the l
   talk about the disagreements. Observed agreement has a Wilson interval; each category
   has its specific agreement, 2 n_cc / (n_c. + n_.c). Kappa is left out, and the confusion
   table carries what any coefficient is computed from.
+
+## Video frames
+
+A project of kind `video_frames` (the `kind` row of `project`; a project without one is a
+project of points) annotates frames of public road videos instead of a GeoPackage. Its
+`source` is empty and never opened. `internal/videoframe` holds the rules,
+`internal/annotation/video.go` the storage, `app_video.go` the bound methods and
+`pages/VideoPage.tsx` the page.
+
+| Table | Holds |
+|---|---|
+| `video` | one row per video: `video_key` (`youtube:<id>`, or host and path), address, platform, publication date as shown and as YYYY-MM-DD, the hash and size of a saved copy; never changed or deleted |
+| `site` | one row per physical place on the road; never changed or deleted |
+| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON, the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
+| `frame_history` | one row per saved revision, with the same answer columns and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
+
+- **References.** Places are checked against three files recorded in `video_settings`
+  with their SHA-256: the road line (TERRA-unicef's `path_vertices.csv`), the reserve list
+  and IBGE's zipped municipal boundaries. They are read once per open project (the 80 MB
+  boundary file in about 0.8 s). A file whose hash changed is not read until it is
+  relinked, with the previous record kept under `reference_before_<time>`: a place checked
+  against another reserve list could let a reserved municipality through. On reading,
+  every reserved code must be in the boundary file, so a point outside its polygons is
+  outside the reserve.
+- **The reserve is checked first.** `SaveFrame` resolves the place before it looks at the
+  video, the site or the image, and a refused place returns `ErrReserved`, whose text names
+  no municipality, with nothing written. Every listed municipality is checked before the
+  coordinates, so a reserved one chosen is refused even when the point falls elsewhere. The
+  page clears the place and takes no image until the place has passed. A saved frame that
+  a later change would place in the reserve keeps its answer; removing it is left to a
+  person, because the tool never deletes a frame.
+- **Shapefiles** are read without GDAL (`internal/municipality`): the .shp polygon records
+  and the .dbf columns CD_MUN, NM_MUN and SIGLA_UF, from inside the zip, with counts checked
+  against the bytes left. A .prj that is not a GEOGCS is refused. A point is inside by the
+  even–odd rule over every ring, which takes holes and islands.
+- **Road km** (`internal/road`) is TERRA-unicef's: the nearest segment in its equidistant
+  cylindrical projection (standard parallel 5.5° S, central meridian 50° W), the share along
+  it clipped to the segment, and the km interpolated between the file's own vertex km. The
+  file's km is used as given: measured again with the haversine formula it ends 3.3 km off.
+  Against the km of the 14 159 CNEFE facilities of `cnefe_facilities_km.gpkg` the median
+  difference is 0.03 m and the 99th percentile 0.15 km.
+- **Test years** (`videoframe/testperiod.go`) follow TERRA-unicef's protocol of
+  2026-11-19 and 2026-11-20. A frame is out of the test only when a rule says so: recorded
+  before 2023 or after 2026, published before 2023 when the recording date is unknown, one
+  of the three videos already seen, or recorded in 2024–2025 at road km 2,500–2,700 within
+  25 km (the corridor's half-width) of the line. A frame of the test years needs the
+  annotator's confirmation, kept as `test_period_accepted_at`.
+- **The form in progress** is written to `frame-draft.json` 0.4 s after each change, through
+  a rename, and read when the page opens; the page writes nothing until it has read it, so
+  a draft that could not be read is never replaced by a blank form. Before writing,
+  `WriteFrameDraft` takes the place out when anything of it, finished or not, points at a
+  reserved municipality (`TouchesReserve`: a code, a point, or a stretch end typed as a
+  reserved name), or when the reference files cannot be read to check it.
+- **Vehicles passing** are graded: for each kind, how many got through at each grade
+  (normal; slow, no slipping; slipping or swerving but alone; only with help; cannot
+  tell), since two cars may pass one mud trap differently. A kind passing carries its
+  counts in `difficulty`, never a count of its own. `frames.csv` keeps one 0/1 column per
+  kind; the counts are in `frame_vehicles.csv`, one row per frame, group, kind and grade.
+- **Exports** (`exports/video.go`) carry no time of their own: the GeoPackage's
+  `last_change` is the latest save of a frame, and the sidecar has no date, so the same
+  project exported twice gives the same bytes. Every GeoPackage column is TEXT, as in the
+  CSV, so an empty cell stays empty. A frame or site whose place is not exact has an empty
+  geometry.
 
 ## The page
 

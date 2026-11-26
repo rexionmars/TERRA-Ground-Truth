@@ -154,6 +154,233 @@ export namespace annotation {
 		    return a;
 		}
 	}
+	export class FrameImage {
+	    path: string;
+	    sha256: string;
+	    bytes: number;
+	    width?: number;
+	    height?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FrameImage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.sha256 = source["sha256"];
+	        this.bytes = source["bytes"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	    }
+	}
+	export class Frame {
+	    id: number;
+	    video_id: number;
+	    offset_s: number;
+	    image: FrameImage;
+	    blurred: boolean;
+	    site_label: string;
+	    site_id: number;
+	    answer: videoframe.Answer;
+	    found: municipality.Municipality[];
+	    outside_boundaries: boolean;
+	    road_km?: number;
+	    road_distance_km?: number;
+	    test_period: videoframe.TestPeriod;
+	    test_period_accepted_at?: string;
+	    annotator: string;
+	    created_at: string;
+	    updated_at: string;
+	    revision: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Frame(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.video_id = source["video_id"];
+	        this.offset_s = source["offset_s"];
+	        this.image = this.convertValues(source["image"], FrameImage);
+	        this.blurred = source["blurred"];
+	        this.site_label = source["site_label"];
+	        this.site_id = source["site_id"];
+	        this.answer = this.convertValues(source["answer"], videoframe.Answer);
+	        this.found = this.convertValues(source["found"], municipality.Municipality);
+	        this.outside_boundaries = source["outside_boundaries"];
+	        this.road_km = source["road_km"];
+	        this.road_distance_km = source["road_distance_km"];
+	        this.test_period = this.convertValues(source["test_period"], videoframe.TestPeriod);
+	        this.test_period_accepted_at = source["test_period_accepted_at"];
+	        this.annotator = source["annotator"];
+	        this.created_at = source["created_at"];
+	        this.updated_at = source["updated_at"];
+	        this.revision = source["revision"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FrameCheck {
+	    reserved: boolean;
+	    place_error: string;
+	    place?: videoframe.Resolved;
+	    test_period?: videoframe.TestPeriod;
+	
+	    static createFrom(source: any = {}) {
+	        return new FrameCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reserved = source["reserved"];
+	        this.place_error = source["place_error"];
+	        this.place = this.convertValues(source["place"], videoframe.Resolved);
+	        this.test_period = this.convertValues(source["test_period"], videoframe.TestPeriod);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FrameDraft {
+	    frame_id?: number;
+	    video_id?: number;
+	    video?: videoframe.Video;
+	    offset_s: number;
+	    image_path: string;
+	    blurred: boolean;
+	    site_id?: number;
+	    new_site_label: string;
+	    answer: videoframe.Answer;
+	    accept_test_period: boolean;
+	    opened_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FrameDraft(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.frame_id = source["frame_id"];
+	        this.video_id = source["video_id"];
+	        this.video = this.convertValues(source["video"], videoframe.Video);
+	        this.offset_s = source["offset_s"];
+	        this.image_path = source["image_path"];
+	        this.blurred = source["blurred"];
+	        this.site_id = source["site_id"];
+	        this.new_site_label = source["new_site_label"];
+	        this.answer = this.convertValues(source["answer"], videoframe.Answer);
+	        this.accept_test_period = source["accept_test_period"];
+	        this.opened_at = source["opened_at"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class FrameRevision {
+	    id: number;
+	    frame_id: number;
+	    revision: number;
+	    site_id: number;
+	    answer: videoframe.Answer;
+	    found: municipality.Municipality[];
+	    outside_boundaries: boolean;
+	    road_km?: number;
+	    road_distance_km?: number;
+	    test_period: videoframe.TestPeriod;
+	    test_period_accepted_at?: string;
+	    annotator: string;
+	    saved_at: string;
+	    opened_at?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FrameRevision(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.frame_id = source["frame_id"];
+	        this.revision = source["revision"];
+	        this.site_id = source["site_id"];
+	        this.answer = this.convertValues(source["answer"], videoframe.Answer);
+	        this.found = this.convertValues(source["found"], municipality.Municipality);
+	        this.outside_boundaries = source["outside_boundaries"];
+	        this.road_km = source["road_km"];
+	        this.road_distance_km = source["road_distance_km"];
+	        this.test_period = this.convertValues(source["test_period"], videoframe.TestPeriod);
+	        this.test_period_accepted_at = source["test_period_accepted_at"];
+	        this.annotator = source["annotator"];
+	        this.saved_at = source["saved_at"];
+	        this.opened_at = source["opened_at"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class HistoryEntry {
 	    revision: number;
 	    category: string;
@@ -198,6 +425,62 @@ export namespace annotation {
 	        this.date = source["date"];
 	        this.source = source["source"];
 	    }
+	}
+	export class Reference {
+	    path: string;
+	    sha256: string;
+	    bytes: number;
+	    status: string;
+	    current_sha256: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Reference(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.sha256 = source["sha256"];
+	        this.bytes = source["bytes"];
+	        this.status = source["status"];
+	        this.current_sha256 = source["current_sha256"];
+	    }
+	}
+	export class VideoState {
+	    road: Reference;
+	    reserve: Reference;
+	    boundaries: Reference;
+	    export_dir: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new VideoState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.road = this.convertValues(source["road"], Reference);
+	        this.reserve = this.convertValues(source["reserve"], Reference);
+	        this.boundaries = this.convertValues(source["boundaries"], Reference);
+	        this.export_dir = source["export_dir"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Origin {
 	    dir: string;
@@ -291,6 +574,7 @@ export namespace annotation {
 	}
 	export class Info {
 	    dir: string;
+	    kind: string;
 	    name: string;
 	    created_at: string;
 	    source: Source;
@@ -299,6 +583,7 @@ export namespace annotation {
 	    settings: Settings;
 	    sampled_layers: string[];
 	    second_reading_of?: Origin;
+	    video?: VideoState;
 	
 	    static createFrom(source: any = {}) {
 	        return new Info(source);
@@ -307,6 +592,7 @@ export namespace annotation {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.dir = source["dir"];
+	        this.kind = source["kind"];
 	        this.name = source["name"];
 	        this.created_at = source["created_at"];
 	        this.source = this.convertValues(source["source"], Source);
@@ -315,6 +601,7 @@ export namespace annotation {
 	        this.settings = this.convertValues(source["settings"], Settings);
 	        this.sampled_layers = source["sampled_layers"];
 	        this.second_reading_of = this.convertValues(source["second_reading_of"], Origin);
+	        this.video = this.convertValues(source["video"], VideoState);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -351,6 +638,7 @@ export namespace annotation {
 	        this.median_seconds = source["median_seconds"];
 	    }
 	}
+	
 	export class Stratum {
 	    value: string;
 	    population: number;
@@ -477,6 +765,24 @@ export namespace annotation {
 	    }
 	}
 	
+	export class Site {
+	    id: number;
+	    label: string;
+	    created_at: string;
+	    frames: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Site(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	        this.created_at = source["created_at"];
+	        this.frames = source["frames"];
+	    }
+	}
 	
 	
 	export class Summary {
@@ -497,6 +803,36 @@ export namespace annotation {
 	        this.saved = source["saved"];
 	        this.has_source_image = source["has_source_image"];
 	        this.has_reference_image = source["has_reference_image"];
+	    }
+	}
+	export class VideoRow {
+	    id: number;
+	    key: string;
+	    url: string;
+	    platform: string;
+	    published_as_shown: string;
+	    published_date: string;
+	    file_sha256: string;
+	    file_bytes?: number;
+	    created_at: string;
+	    frames: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new VideoRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.key = source["key"];
+	        this.url = source["url"];
+	        this.platform = source["platform"];
+	        this.published_as_shown = source["published_as_shown"];
+	        this.published_date = source["published_date"];
+	        this.file_sha256 = source["file_sha256"];
+	        this.file_bytes = source["file_bytes"];
+	        this.created_at = source["created_at"];
+	        this.frames = source["frames"];
 	    }
 	}
 
@@ -615,6 +951,24 @@ export namespace exports {
 		    }
 		    return a;
 		}
+	}
+	export class VideoResult {
+	    dir: string;
+	    files: string[];
+	    frames: number;
+	    sites: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new VideoResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.files = source["files"];
+	        this.frames = source["frames"];
+	        this.sites = source["sites"];
+	    }
 	}
 
 }
@@ -894,6 +1248,22 @@ export namespace imagery {
 
 export namespace main {
 	
+	export class FileHash {
+	    name: string;
+	    sha256: string;
+	    bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileHash(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.sha256 = source["sha256"];
+	        this.bytes = source["bytes"];
+	    }
+	}
 	export class LayerSummary {
 	    name: string;
 	    title: string;
@@ -926,6 +1296,38 @@ export namespace main {
 	        this.spatial_index = source["spatial_index"];
 	        this.problem = source["problem"];
 	        this.points = source["points"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class MunicipalitySearch {
+	    matches: municipality.Municipality[];
+	    reserved: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new MunicipalitySearch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.matches = this.convertValues(source["matches"], municipality.Municipality);
+	        this.reserved = source["reserved"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -980,6 +1382,30 @@ export namespace main {
 	        this.name = source["name"];
 	        this.source_path = source["source_path"];
 	        this.annotator = source["annotator"];
+	    }
+	}
+	export class NewVideoProject {
+	    dir: string;
+	    name: string;
+	    annotator: string;
+	    road_path: string;
+	    reserve_path: string;
+	    boundaries_path: string;
+	    export_dir: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NewVideoProject(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.name = source["name"];
+	        this.annotator = source["annotator"];
+	        this.road_path = source["road_path"];
+	        this.reserve_path = source["reserve_path"];
+	        this.boundaries_path = source["boundaries_path"];
+	        this.export_dir = source["export_dir"];
 	    }
 	}
 	export class ProjectState {
@@ -1096,6 +1522,366 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.records = source["records"];
 	        this.from_sample = source["from_sample"];
+	    }
+	}
+	export class UnicefFiles {
+	    road_path: string;
+	    reserve_path: string;
+	    boundaries_path: string;
+	    export_dir: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UnicefFiles(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.road_path = source["road_path"];
+	        this.reserve_path = source["reserve_path"];
+	        this.boundaries_path = source["boundaries_path"];
+	        this.export_dir = source["export_dir"];
+	    }
+	}
+	export class VideoRecords {
+	    videos: annotation.VideoRow[];
+	    sites: annotation.Site[];
+	    frames: annotation.Frame[];
+	
+	    static createFrom(source: any = {}) {
+	        return new VideoRecords(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.videos = this.convertValues(source["videos"], annotation.VideoRow);
+	        this.sites = this.convertValues(source["sites"], annotation.Site);
+	        this.frames = this.convertValues(source["frames"], annotation.Frame);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace municipality {
+	
+	export class Municipality {
+	    code: string;
+	    name: string;
+	    state: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Municipality(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.code = source["code"];
+	        this.name = source["name"];
+	        this.state = source["state"];
+	    }
+	}
+
+}
+
+export namespace videoframe {
+	
+	export class GradeCount {
+	    grade: string;
+	    count?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new GradeCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.grade = source["grade"];
+	        this.count = source["count"];
+	    }
+	}
+	export class VehicleCount {
+	    kind: string;
+	    count?: number;
+	    difficulty?: GradeCount[];
+	
+	    static createFrom(source: any = {}) {
+	        return new VehicleCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.count = source["count"];
+	        this.difficulty = this.convertValues(source["difficulty"], GradeCount);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Place {
+	    precision: string;
+	    km?: number;
+	    km_reference: string;
+	    stretch_from: string;
+	    stretch_to: string;
+	    lon?: number;
+	    lat?: number;
+	    municipalities: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Place(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.precision = source["precision"];
+	        this.km = source["km"];
+	        this.km_reference = source["km_reference"];
+	        this.stretch_from = source["stretch_from"];
+	        this.stretch_to = source["stretch_to"];
+	        this.lon = source["lon"];
+	        this.lat = source["lat"];
+	        this.municipalities = source["municipalities"];
+	    }
+	}
+	export class Answer {
+	    recorded_date: string;
+	    recorded_time: string;
+	    date_source: string;
+	    place: Place;
+	    mechanism: string;
+	    surface: string;
+	    standing_water: string;
+	    rut_depth: string;
+	    vehicles_stuck: VehicleCount[];
+	    vehicles_passing: VehicleCount[];
+	    interventions: string[];
+	    not_visible: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Answer(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.recorded_date = source["recorded_date"];
+	        this.recorded_time = source["recorded_time"];
+	        this.date_source = source["date_source"];
+	        this.place = this.convertValues(source["place"], Place);
+	        this.mechanism = source["mechanism"];
+	        this.surface = source["surface"];
+	        this.standing_water = source["standing_water"];
+	        this.rut_depth = source["rut_depth"];
+	        this.vehicles_stuck = this.convertValues(source["vehicles_stuck"], VehicleCount);
+	        this.vehicles_passing = this.convertValues(source["vehicles_passing"], VehicleCount);
+	        this.interventions = source["interventions"];
+	        this.not_visible = source["not_visible"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class Option {
+	    id: string;
+	    label: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Option(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	    }
+	}
+	export class Lists {
+	    platforms: Option[];
+	    date_sources: Option[];
+	    precisions: Option[];
+	    km_references: Option[];
+	    mechanisms: Option[];
+	    surfaces: Option[];
+	    standing_water: Option[];
+	    rut_depths: Option[];
+	    vehicles: Option[];
+	    interventions: Option[];
+	    difficulty: Option[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Lists(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.platforms = this.convertValues(source["platforms"], Option);
+	        this.date_sources = this.convertValues(source["date_sources"], Option);
+	        this.precisions = this.convertValues(source["precisions"], Option);
+	        this.km_references = this.convertValues(source["km_references"], Option);
+	        this.mechanisms = this.convertValues(source["mechanisms"], Option);
+	        this.surfaces = this.convertValues(source["surfaces"], Option);
+	        this.standing_water = this.convertValues(source["standing_water"], Option);
+	        this.rut_depths = this.convertValues(source["rut_depths"], Option);
+	        this.vehicles = this.convertValues(source["vehicles"], Option);
+	        this.interventions = this.convertValues(source["interventions"], Option);
+	        this.difficulty = this.convertValues(source["difficulty"], Option);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
+	export class Resolved {
+	    precision: string;
+	    km?: number;
+	    km_reference: string;
+	    stretch_from: string;
+	    stretch_to: string;
+	    lon?: number;
+	    lat?: number;
+	    municipalities: string[];
+	    found: municipality.Municipality[];
+	    outside_boundaries: boolean;
+	    road_km?: number;
+	    road_distance_km?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Resolved(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.precision = source["precision"];
+	        this.km = source["km"];
+	        this.km_reference = source["km_reference"];
+	        this.stretch_from = source["stretch_from"];
+	        this.stretch_to = source["stretch_to"];
+	        this.lon = source["lon"];
+	        this.lat = source["lat"];
+	        this.municipalities = source["municipalities"];
+	        this.found = this.convertValues(source["found"], municipality.Municipality);
+	        this.outside_boundaries = source["outside_boundaries"];
+	        this.road_km = source["road_km"];
+	        this.road_distance_km = source["road_distance_km"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class TestPeriod {
+	    in_test: boolean;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TestPeriod(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.in_test = source["in_test"];
+	        this.reason = source["reason"];
+	    }
+	}
+	
+	export class Video {
+	    url: string;
+	    platform: string;
+	    published_as_shown: string;
+	    published_date: string;
+	    file_sha256: string;
+	    file_bytes?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Video(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.platform = source["platform"];
+	        this.published_as_shown = source["published_as_shown"];
+	        this.published_date = source["published_date"];
+	        this.file_sha256 = source["file_sha256"];
+	        this.file_bytes = source["file_bytes"];
 	    }
 	}
 

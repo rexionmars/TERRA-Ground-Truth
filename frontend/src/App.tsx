@@ -3,6 +3,7 @@ import { api } from "@/lib/api"
 import type { ProjectState } from "@/lib/types"
 import { AnnotatePage } from "@/pages/AnnotatePage"
 import { StartPage } from "@/pages/StartPage"
+import { VideoPage } from "@/pages/VideoPage"
 
 export default function App() {
   const [project, setProject] = useState<ProjectState | null>(null)
@@ -19,14 +20,24 @@ export default function App() {
 
   if (!checked) return null
   if (!project) return <StartPage onOpen={setProject} />
+  const close = () => {
+    void api.closeProject().then(() => setProject(null))
+  }
+  if (project.info.kind === "video_frames")
+    return (
+      <VideoPage
+        key={project.info.dir}
+        project={project}
+        onProjectChange={setProject}
+        onClose={close}
+      />
+    )
   return (
     <AnnotatePage
       key={project.info.dir}
       project={project}
       onProjectChange={setProject}
-      onClose={() => {
-        void api.closeProject().then(() => setProject(null))
-      }}
+      onClose={close}
     />
   )
 }

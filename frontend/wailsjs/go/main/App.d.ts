@@ -5,8 +5,11 @@ import {exports} from '../models';
 import {gpkg} from '../models';
 import {main} from '../models';
 import {imagery} from '../models';
+import {videoframe} from '../models';
 
 export function CaptureScreenRegion(arg1:string,arg2:number,arg3:string):Promise<annotation.Image>;
+
+export function CheckFrame(arg1:annotation.FrameDraft):Promise<annotation.FrameCheck>;
 
 export function CloseProject():Promise<void>;
 
@@ -17,6 +20,8 @@ export function ContextFeatures(arg1:string,arg2:gpkg.BBox):Promise<gpkg.Feature
 export function CreateProject(arg1:main.NewProject):Promise<main.ProjectState>;
 
 export function CreateSecondReading(arg1:annotation.SecondReading):Promise<main.SecondReadingMade>;
+
+export function CreateVideoProject(arg1:main.NewVideoProject):Promise<main.ProjectState>;
 
 export function CurrentProject():Promise<main.ProjectState>;
 
@@ -30,13 +35,25 @@ export function EsriImagery(arg1:number,arg2:number):Promise<Array<imagery.Sourc
 
 export function Export():Promise<exports.Result>;
 
+export function ExportVideoFrames():Promise<exports.VideoResult>;
+
 export function FilterLayer(arg1:string,arg2:string):Promise<Array<number>>;
+
+export function FindUnicefFiles(arg1:string):Promise<main.UnicefFiles>;
+
+export function FrameDraft():Promise<string>;
+
+export function FrameHistory(arg1:number):Promise<Array<annotation.FrameRevision>>;
+
+export function HashVideoFile():Promise<main.FileHash>;
 
 export function History(arg1:string,arg2:number):Promise<Array<annotation.HistoryEntry>>;
 
 export function ImportImageFile(arg1:string,arg2:number,arg3:string,arg4:string):Promise<annotation.Image>;
 
 export function InspectGeoPackage(arg1:string):Promise<Array<main.LayerSummary>>;
+
+export function KeepFrameDraft(arg1:string):Promise<void>;
 
 export function LoadLayer(arg1:string):Promise<gpkg.Table>;
 
@@ -50,15 +67,23 @@ export function PasteImage(arg1:string,arg2:number,arg3:string):Promise<annotati
 
 export function PickFolder(arg1:string):Promise<string>;
 
+export function PickFrameImage():Promise<string>;
+
 export function PickGeoPackage():Promise<string>;
 
 export function PickImageFile(arg1:string,arg2:number,arg3:string):Promise<annotation.Image>;
+
+export function PickReferenceFile(arg1:string):Promise<string>;
+
+export function PreviewImage(arg1:string):Promise<string>;
 
 export function PreviewSample(arg1:annotation.SampleDesign):Promise<annotation.Sample>;
 
 export function RecentProjects():Promise<Array<main.RecentProject>>;
 
 export function Record(arg1:string,arg2:number):Promise<annotation.Entry>;
+
+export function RelinkReference(arg1:string,arg2:string,arg3:boolean):Promise<main.ProjectState>;
 
 export function RelinkSource(arg1:string,arg2:boolean):Promise<main.ProjectState>;
 
@@ -68,10 +93,22 @@ export function Reveal(arg1:string):Promise<void>;
 
 export function SaveAnnotation(arg1:annotation.Draft):Promise<annotation.Entry>;
 
+export function SaveFrame(arg1:annotation.FrameDraft):Promise<annotation.Frame>;
+
 export function SaveMapCapture(arg1:string,arg2:number,arg3:string,arg4:string,arg5:annotation.Imagery):Promise<annotation.Image>;
 
+export function SearchMunicipalities(arg1:string):Promise<main.MunicipalitySearch>;
+
 export function SecondReadingSource(arg1:string):Promise<main.SecondReadingSource>;
+
+export function SetVideoExportDir(arg1:string):Promise<main.ProjectState>;
 
 export function Summaries(arg1:string):Promise<Array<annotation.Summary>>;
 
 export function UpdateSettings(arg1:annotation.Settings):Promise<main.ProjectState>;
+
+export function VideoLists():Promise<videoframe.Lists>;
+
+export function VideoPlatform(arg1:string):Promise<string>;
+
+export function VideoRecords():Promise<main.VideoRecords>;

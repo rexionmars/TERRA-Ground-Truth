@@ -140,6 +140,68 @@ interval, each category's specific agreement, the table, and the list of disagre
 First answers are compared because they are the ones given without the other reading in
 view. Kappa is not computed; the confusion table holds what any coefficient needs.
 
+## Video frames
+
+A second kind of project annotates **frames taken from public videos** of the road
+(BR-230 blockages and daily road conditions), one frame at a time. Choose **Video frames**
+under New project and press **Choose folder…** beside TERRA-unicef folder: the three
+files it needs, each only read and pinned by its SHA-256, and the export folder are filled
+in from it. Each can still be chosen by hand:
+
+- the road line, TERRA-unicef's `results/layers/br230_map/path_vertices.csv` (lon, lat and
+  the km of each vertex);
+- the reserve list, a CSV with `municipality_code` (TERRA-unicef's
+  `results/tables/data_use/reserve_<date>.csv`);
+- IBGE's municipal boundaries as a zipped shapefile (`Mun_Amazonia_Legal_2024_shp.zip`),
+  which must hold every reserved municipality.
+
+One video has many frames, and each frame belongs to a **site**, the same physical place on
+the road, so that frames of one site on different days form a sequence. For each frame the
+form asks the video (address, platform, publication date as shown, the hash of a saved copy
+if there is one), the time in the video, the place, the image, the site, the recording
+date and time and how the date is known, the mechanism, surface, water in ruts, rut depth,
+vehicles stuck (with optional counts) and passing (for each kind, how many got through at
+each grade: normal; slow, no slipping; slipping or swerving but alone; only with help;
+cannot tell), the interventions (several can act on
+one mud trap, such as towing while people push), and what the frame
+does not show. Every save adds a row to `frame_history`, which takes additions only.
+The form in progress is kept in `frame-draft.json` in the project folder as it is typed,
+and brought back when the project opens again, so closing the application or installing a
+new build loses nothing. It is a scratch file, never exported; a place that points at a
+reserved municipality is taken out before it is written.
+
+- **The place comes first.** Its precision is one of exact km (±1 km), stretch between
+  two named places, or municipality only; the municipality is always needed. The km is
+  stored as the video gives it ("KM 147", counted from Altamira), not converted. Coordinates
+  can be pasted only for an exact place: the municipality is then found from the boundaries
+  and the road km from the road line. An approximate place is never stored as a point.
+  For a stretch, an end named exactly as one open municipality (Uruará, Placas) is added to
+  the municipalities it crosses; others are chosen from the list.
+- **Reserved municipalities are refused.** A place in one, chosen or found from the
+  coordinates, is cleared from the form; the frame, its video and its site are not stored,
+  and the municipality is not named. The image can only be chosen or dropped once the place
+  has passed; until then the image area says what the place still needs.
+  A place whose municipality is unknown is refused too, since the reserve cannot be checked.
+- **Only blurred images.** Faces and plates are blurred before the frame is chosen; a frame
+  cannot be saved until that is confirmed. The image can be seen before saving, because once
+  saved it is never overwritten or deleted.
+- **Test years.** A frame recorded in 2023–2026 is flagged, after a warning that has to be
+  confirmed, unless it is one of the three 2026 videos already seen, or was recorded in
+  2024–2025 at road km 2,500–2,700 within 25 km of the road. When the recording date or the
+  road km is not known, the frame is flagged.
+- **Blind reading.** The page shows no map, no model output and no rain.
+
+**Export** writes a new folder under the export folder chosen for the project (for
+TERRA-unicef, `results/reading/video_frames/`, which git ignores): `frames.csv` (site by
+site, each site's frames in recording order, with their position and the days since the
+previous one), `frame_vehicles.csv` (one row per frame, vehicle group, kind and grade, with the count),
+`frame_history.csv`, `sites.csv`, `video_frames.gpkg` (layers `frames` and
+`sites`, with a point only where the place is exact) and `export.json` (the SHA-256 of
+each file, the schema version, the reference files and the test-year rule). No file holds
+the moment of the export, so exporting the same project twice gives the same bytes. Images
+are not copied; their paths are relative to the project folder, which should stay out of
+git.
+
 ## What a project folder holds
 
 ```
@@ -147,6 +209,8 @@ project/
   annotations.sqlite       the project: settings, answers, history, screenshot index
   annotations.schema-<n>.sqlite   the project as it was before an upgrade from version n
   images/<layer>/<fid>/    source-<time>.png, reference-<time>.png
+  images/frames/<video>/   frame-<time>.png, in a project of video frames
+  frame-draft.json         the frame form in progress, in a project of video frames
   exports/<date_time>/     one folder per export
 ```
 
@@ -224,7 +288,10 @@ lists. Send that file with a description of what was on screen.
 | `internal/gpkg` | reads GeoPackages (GP header and WKB) and writes the exported one |
 | `internal/annotation` | the project folder: settings, answers, history, screenshots |
 | `internal/exports` | CSV, GeoPackage and HTML exports |
-| `frontend/src/lib` | logic without React (list order, coordinates, formats, Google Maps links, the map picture), tested with Vitest |
+| `internal/videoframe` | the rules of a video frame: closed lists, places, the reserve check, the test years |
+| `internal/municipality` | IBGE municipal boundaries (zipped shapefile) and the reserve list |
+| `internal/road` | the road km of a position, along TERRA-unicef's road line |
+| `frontend/src/lib` | logic without React (list order, coordinates, formats, Google Maps links, the map picture, the frame form), tested with Vitest |
 | `frontend/src/components`, `pages` | the interface |
 | `frontend/wailsjs` | bindings generated by `wails build` and `wails dev` from the bound Go methods |
 

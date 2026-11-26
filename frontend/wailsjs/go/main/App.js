@@ -6,6 +6,10 @@ export function CaptureScreenRegion(arg1, arg2, arg3) {
   return window['go']['main']['App']['CaptureScreenRegion'](arg1, arg2, arg3);
 }
 
+export function CheckFrame(arg1) {
+  return window['go']['main']['App']['CheckFrame'](arg1);
+}
+
 export function CloseProject() {
   return window['go']['main']['App']['CloseProject']();
 }
@@ -24,6 +28,10 @@ export function CreateProject(arg1) {
 
 export function CreateSecondReading(arg1) {
   return window['go']['main']['App']['CreateSecondReading'](arg1);
+}
+
+export function CreateVideoProject(arg1) {
+  return window['go']['main']['App']['CreateVideoProject'](arg1);
 }
 
 export function CurrentProject() {
@@ -50,8 +58,28 @@ export function Export() {
   return window['go']['main']['App']['Export']();
 }
 
+export function ExportVideoFrames() {
+  return window['go']['main']['App']['ExportVideoFrames']();
+}
+
 export function FilterLayer(arg1, arg2) {
   return window['go']['main']['App']['FilterLayer'](arg1, arg2);
+}
+
+export function FindUnicefFiles(arg1) {
+  return window['go']['main']['App']['FindUnicefFiles'](arg1);
+}
+
+export function FrameDraft() {
+  return window['go']['main']['App']['FrameDraft']();
+}
+
+export function FrameHistory(arg1) {
+  return window['go']['main']['App']['FrameHistory'](arg1);
+}
+
+export function HashVideoFile() {
+  return window['go']['main']['App']['HashVideoFile']();
 }
 
 export function History(arg1, arg2) {
@@ -64,6 +92,10 @@ export function ImportImageFile(arg1, arg2, arg3, arg4) {
 
 export function InspectGeoPackage(arg1) {
   return window['go']['main']['App']['InspectGeoPackage'](arg1);
+}
+
+export function KeepFrameDraft(arg1) {
+  return window['go']['main']['App']['KeepFrameDraft'](arg1);
 }
 
 export function LoadLayer(arg1) {
@@ -90,12 +122,24 @@ export function PickFolder(arg1) {
   return window['go']['main']['App']['PickFolder'](arg1);
 }
 
+export function PickFrameImage() {
+  return window['go']['main']['App']['PickFrameImage']();
+}
+
 export function PickGeoPackage() {
   return window['go']['main']['App']['PickGeoPackage']();
 }
 
 export function PickImageFile(arg1, arg2, arg3) {
   return window['go']['main']['App']['PickImageFile'](arg1, arg2, arg3);
+}
+
+export function PickReferenceFile(arg1) {
+  return window['go']['main']['App']['PickReferenceFile'](arg1);
+}
+
+export function PreviewImage(arg1) {
+  return window['go']['main']['App']['PreviewImage'](arg1);
 }
 
 export function PreviewSample(arg1) {
@@ -108,6 +152,10 @@ export function RecentProjects() {
 
 export function Record(arg1, arg2) {
   return window['go']['main']['App']['Record'](arg1, arg2);
+}
+
+export function RelinkReference(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RelinkReference'](arg1, arg2, arg3);
 }
 
 export function RelinkSource(arg1, arg2) {
@@ -126,12 +174,24 @@ export function SaveAnnotation(arg1) {
   return window['go']['main']['App']['SaveAnnotation'](arg1);
 }
 
+export function SaveFrame(arg1) {
+  return window['go']['main']['App']['SaveFrame'](arg1);
+}
+
 export function SaveMapCapture(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['SaveMapCapture'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function SearchMunicipalities(arg1) {
+  return window['go']['main']['App']['SearchMunicipalities'](arg1);
+}
+
 export function SecondReadingSource(arg1) {
   return window['go']['main']['App']['SecondReadingSource'](arg1);
+}
+
+export function SetVideoExportDir(arg1) {
+  return window['go']['main']['App']['SetVideoExportDir'](arg1);
 }
 
 export function Summaries(arg1) {
@@ -140,4 +200,16 @@ export function Summaries(arg1) {
 
 export function UpdateSettings(arg1) {
   return window['go']['main']['App']['UpdateSettings'](arg1);
+}
+
+export function VideoLists() {
+  return window['go']['main']['App']['VideoLists']();
+}
+
+export function VideoPlatform(arg1) {
+  return window['go']['main']['App']['VideoPlatform'](arg1);
+}
+
+export function VideoRecords() {
+  return window['go']['main']['App']['VideoRecords']();
 }
