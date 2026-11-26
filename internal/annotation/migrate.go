@@ -136,6 +136,13 @@ CREATE TRIGGER frame_history_no_update BEFORE UPDATE ON frame_history
 BEGIN SELECT RAISE(ABORT, 'frame_history only receives additions'); END;
 CREATE TRIGGER frame_history_no_delete BEFORE DELETE ON frame_history
 BEGIN SELECT RAISE(ABORT, 'frame_history only receives additions'); END;`,
+	// 6: the TERRA account signed in at each save (terra-account), beside
+	// the annotator's name. Rows saved before it, or with nobody signed in,
+	// hold ''. Columns only: no existing row is rewritten.
+	`ALTER TABLE annotation ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
+ALTER TABLE annotation_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
+ALTER TABLE frame ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
+ALTER TABLE frame_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';`,
 }
 
 // schemaVersion is the version this build of the application writes.

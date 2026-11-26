@@ -163,6 +163,8 @@ export interface Annotation {
   reference_date: string
   notes: string
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   created_at: string
   updated_at: string
   revision: number
@@ -190,6 +192,8 @@ export interface HistoryEntry {
   reference_date: string
   notes: string
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   source_image_id: number | null
   reference_image_id: number | null
   /** when the record was opened before this save; null before it was kept */
@@ -496,6 +500,8 @@ export interface Frame extends FrameState {
   blurred: boolean
   site_label: string
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   created_at: string
   updated_at: string
   revision: number
@@ -506,6 +512,8 @@ export interface FrameRevision extends FrameState {
   frame_id: number
   revision: number
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   saved_at: string
   opened_at: string | null
 }

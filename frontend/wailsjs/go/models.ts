@@ -13,6 +13,7 @@ export namespace annotation {
 	    reference_date: string;
 	    notes: string;
 	    annotator: string;
+	    annotator_account: string;
 	    created_at: string;
 	    updated_at: string;
 	    revision: number;
@@ -35,6 +36,7 @@ export namespace annotation {
 	        this.reference_date = source["reference_date"];
 	        this.notes = source["notes"];
 	        this.annotator = source["annotator"];
+	        this.annotator_account = source["annotator_account"];
 	        this.created_at = source["created_at"];
 	        this.updated_at = source["updated_at"];
 	        this.revision = source["revision"];
@@ -190,6 +192,7 @@ export namespace annotation {
 	    test_period: videoframe.TestPeriod;
 	    test_period_accepted_at?: string;
 	    annotator: string;
+	    annotator_account: string;
 	    created_at: string;
 	    updated_at: string;
 	    revision: number;
@@ -215,6 +218,7 @@ export namespace annotation {
 	        this.test_period = this.convertValues(source["test_period"], videoframe.TestPeriod);
 	        this.test_period_accepted_at = source["test_period_accepted_at"];
 	        this.annotator = source["annotator"];
+	        this.annotator_account = source["annotator_account"];
 	        this.created_at = source["created_at"];
 	        this.updated_at = source["updated_at"];
 	        this.revision = source["revision"];
@@ -338,6 +342,7 @@ export namespace annotation {
 	    test_period: videoframe.TestPeriod;
 	    test_period_accepted_at?: string;
 	    annotator: string;
+	    annotator_account: string;
 	    saved_at: string;
 	    opened_at?: string;
 	
@@ -359,6 +364,7 @@ export namespace annotation {
 	        this.test_period = this.convertValues(source["test_period"], videoframe.TestPeriod);
 	        this.test_period_accepted_at = source["test_period_accepted_at"];
 	        this.annotator = source["annotator"];
+	        this.annotator_account = source["annotator_account"];
 	        this.saved_at = source["saved_at"];
 	        this.opened_at = source["opened_at"];
 	    }
@@ -388,6 +394,7 @@ export namespace annotation {
 	    reference_date: string;
 	    notes: string;
 	    annotator: string;
+	    annotator_account: string;
 	    source_image_id?: number;
 	    reference_image_id?: number;
 	    opened_at?: string;
@@ -405,6 +412,7 @@ export namespace annotation {
 	        this.reference_date = source["reference_date"];
 	        this.notes = source["notes"];
 	        this.annotator = source["annotator"];
+	        this.annotator_account = source["annotator_account"];
 	        this.source_image_id = source["source_image_id"];
 	        this.reference_image_id = source["reference_image_id"];
 	        this.opened_at = source["opened_at"];
