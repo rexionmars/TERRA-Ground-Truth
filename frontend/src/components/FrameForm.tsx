@@ -1172,12 +1172,7 @@ export function FrameForm({
                 New frame from this video
               </Button>
             )}
-            <Button
-              tone="primary"
-              size="commit"
-              disabled={!canSave}
-              onClick={() => void save(false)}
-            >
+            <Button tone="primary" disabled={!canSave} onClick={() => void save(false)}>
               {isNew ? "Save frame" : "Save changes"}
             </Button>
           </div>
