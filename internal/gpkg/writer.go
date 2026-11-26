@@ -54,6 +54,10 @@ CREATE TABLE gpkg_geometry_columns (
 // Writer creates a GeoPackage of point layers in EPSG:4326.
 type Writer struct {
 	db *sql.DB
+	// LastChange, when set, is written as every layer's last_change in
+	// gpkg_contents instead of the moment of writing, so the same rows
+	// written twice give the same file.
+	LastChange string
 }
 
 // Create makes a new GeoPackage at path. It refuses a path that exists.
@@ -87,10 +91,12 @@ func Create(path string) (*Writer, error) {
 func (w *Writer) Close() error { return w.db.Close() }
 
 // PointRow is one point to write, with values in the order of the layer's
-// columns.
+// columns. A row with NoGeometry is written with an empty geometry column,
+// for a record whose place is not a point.
 type PointRow struct {
-	Lon, Lat float64
-	Values   []any
+	Lon, Lat   float64
+	NoGeometry bool
+	Values     []any
 }
 
 // geoPackageTypes are the column types the standard allows (table 1 of
@@ -137,25 +143,35 @@ func (w *Writer) AddPointLayer(name, description string, columns []Column, rows 
 	}
 	defer func() { _ = stmt.Close() }()
 	bb := BBox{MinX: math.Inf(1), MinY: math.Inf(1), MaxX: math.Inf(-1), MaxY: math.Inf(-1)}
+	points := 0
 	for _, r := range rows {
 		if len(r.Values) != len(columns) {
 			return fmt.Errorf("write layer %s: a row has %d values for %d columns", name, len(r.Values), len(columns))
 		}
-		args := append([]any{EncodePoint(r.Lon, r.Lat)}, r.Values...)
+		var geom any
+		if !r.NoGeometry {
+			geom = EncodePoint(r.Lon, r.Lat)
+			bb.MinX, bb.MinY = math.Min(bb.MinX, r.Lon), math.Min(bb.MinY, r.Lat)
+			bb.MaxX, bb.MaxY = math.Max(bb.MaxX, r.Lon), math.Max(bb.MaxY, r.Lat)
+			points++
+		}
+		args := append([]any{geom}, r.Values...)
 		if _, err := stmt.Exec(args...); err != nil {
 			return fmt.Errorf("write layer %s: %w", name, err)
 		}
-		bb.MinX, bb.MinY = math.Min(bb.MinX, r.Lon), math.Min(bb.MinY, r.Lat)
-		bb.MaxX, bb.MaxY = math.Max(bb.MaxX, r.Lon), math.Max(bb.MaxY, r.Lat)
 	}
 	var minX, minY, maxX, maxY any
-	if len(rows) > 0 {
+	if points > 0 {
 		minX, minY, maxX, maxY = bb.MinX, bb.MinY, bb.MaxX, bb.MaxY
+	}
+	lastChange := w.LastChange
+	if lastChange == "" {
+		lastChange = time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 	}
 	if _, err := tx.Exec(`INSERT INTO gpkg_contents
 		(table_name, data_type, identifier, description, last_change, min_x, min_y, max_x, max_y, srs_id)
 		VALUES (?, 'features', ?, ?, ?, ?, ?, ?, ?, 4326)`,
-		name, name, description, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), minX, minY, maxX, maxY); err != nil {
+		name, name, description, lastChange, minX, minY, maxX, maxY); err != nil {
 		return fmt.Errorf("write layer %s: %w", name, err)
 	}
 	if _, err := tx.Exec(`INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', 'POINT', 4326, 0, 0)`, name); err != nil {
