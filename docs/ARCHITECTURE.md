@@ -236,6 +236,11 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   `WriteFrameDraft` takes the place out when anything of it, finished or not, points at a
   reserved municipality (`TouchesReserve`: a code, a point, or a stretch end typed as a
   reserved name), or when the reference files cannot be read to check it.
+- **Observations** are a second free-text field of the answer, up to 4 000 characters:
+  what the video reports around the frame (a fall, how the stretch is described), in the
+  annotator's words. They live in the answer's JSON, so frames saved before them read as
+  empty and the schema did not change; `frames.csv` and `frame_history.csv` carry them in
+  `observations`.
 - **Vehicles passing** are graded: for each kind, how many got through at each grade
   (normal; slow, no slipping; slipping or swerving but alone; only with help; cannot
   tell), since two cars may pass one mud trap differently. A kind passing carries its

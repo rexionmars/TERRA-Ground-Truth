@@ -1837,6 +1837,7 @@ export namespace videoframe {
 	    vehicles_passing: VehicleCount[];
 	    interventions: string[];
 	    not_visible: string;
+	    observations: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Answer(source);
@@ -1856,6 +1857,7 @@ export namespace videoframe {
 	        this.vehicles_passing = this.convertValues(source["vehicles_passing"], VehicleCount);
 	        this.interventions = source["interventions"];
 	        this.not_visible = source["not_visible"];
+	        this.observations = source["observations"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -162,6 +162,7 @@ export function frameState(f: Frame): FrameFormState {
       ...a,
       vehicles_stuck: a.vehicles_stuck ?? [],
       vehicles_passing: a.vehicles_passing ?? [],
+      observations: a.observations ?? "",
       interventions: a.interventions ?? [],
       place: { ...place, municipalities: place.municipalities ?? [] },
     },
@@ -1095,6 +1096,23 @@ export function FrameForm({
                 onChange={(e) => setAnswer({ not_visible: e.target.value })}
               />
             </Field>
+          </Section>
+
+          <Section title="Observations">
+            <Field
+              label="What the video reports around this frame"
+              hint="In your own words: a fall, a vehicle overturning, how the stretch looks or is described, how long it has been like this. No names of people; what someone says is told, not transcribed."
+            >
+              <textarea
+                className={cn(inputClass, "h-28 resize-y py-1.5")}
+                maxLength={4000}
+                value={form.answer.observations ?? ""}
+                onChange={(e) => setAnswer({ observations: e.target.value })}
+              />
+            </Field>
+            <span className="telemetry self-end text-meta text-muted-foreground">
+              {(form.answer.observations ?? "").length} / 4000
+            </span>
           </Section>
         </div>
 

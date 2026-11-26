@@ -84,7 +84,8 @@ func videoProject(t *testing.T) *annotation.Project {
 			Mechanism: "mud", Surface: "wet", StandingWater: "yes", RutDepth: "above_half",
 			VehiclesStuck: []videoframe.VehicleCount{{Kind: "truck_loaded", Count: ptr(3)}},
 			VehiclesPassing: []videoframe.VehicleCount{{Kind: "car", Difficulty: []videoframe.GradeCount{
-				{Grade: "normal", Count: ptr(2)}, {Grade: "with_help", Count: ptr(1)}}}}, Interventions: []string{"machine_grading", "towed_by_tractor"}}
+				{Grade: "normal", Count: ptr(2)}, {Grade: "with_help", Count: ptr(1)}}}}, Interventions: []string{"machine_grading", "towed_by_tractor"},
+			Observations: "  A motorcycle falls in the ruts; the driver says the stretch has been like this for a week.  "}
 	}
 	byMunicipality := videoframe.Place{Precision: videoframe.PrecisionMunicipality, Municipalities: []string{"1500001"}}
 	exact := videoframe.Place{Precision: videoframe.PrecisionExactKm, Km: ptr(147.0), KmReference: "from_altamira",
@@ -156,6 +157,9 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 		second["intervention_towed_by_tractor"] != "1" || second["intervention_machine_grading"] != "1" ||
 		second["intervention_people_pushing"] != "0" {
 		t.Fatalf("answer columns: %v", second)
+	}
+	if second["observations"] != "A motorcycle falls in the ruts; the driver says the stretch has been like this for a week." {
+		t.Fatalf("observations: %q", second["observations"])
 	}
 	if second["passing_car"] != "1" {
 		t.Fatalf("the car passing is not marked: %v", second)

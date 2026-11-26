@@ -489,6 +489,8 @@ export interface FrameAnswer {
   /** several may hold; "none" and "cannot_tell" stand alone */
   interventions: string[] | null
   not_visible: string
+  /** reports around the frame in the annotator's words; missing in frames saved before it existed */
+  observations?: string
 }
 
 export interface Video {

@@ -183,6 +183,11 @@ type Answer struct {
 	// NotVisible says what the frame does not show, such as the whole
 	// width of the road.
 	NotVisible string `json:"not_visible"`
+	// Observations are what the annotator reports around the frame in
+	// their own words: a fall, how the stretch looks or is described in the
+	// video. Free text is never counted; no names of people, and speech is
+	// told, not transcribed.
+	Observations string `json:"observations"`
 }
 
 var clock = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
@@ -214,6 +219,7 @@ func (a *Answer) Normalize() {
 	a.RecordedDate = strings.TrimSpace(a.RecordedDate)
 	a.RecordedTime = strings.TrimSpace(a.RecordedTime)
 	a.NotVisible = strings.TrimSpace(a.NotVisible)
+	a.Observations = strings.TrimSpace(a.Observations)
 	a.Place.StretchFrom = strings.TrimSpace(a.Place.StretchFrom)
 	a.Place.StretchTo = strings.TrimSpace(a.Place.StretchTo)
 	for i := range a.Place.Municipalities {
@@ -270,9 +276,16 @@ func orderGrades(g []GradeCount) []GradeCount {
 	return out
 }
 
+// MaxObservations bounds the observations of a frame: a few paragraphs,
+// enough for what a video reports, and a guard against a paste by mistake.
+const MaxObservations = 4000
+
 // Check reports the first thing that keeps an answer from being saved. It
 // does not look the place up; Resolve does.
 func (a Answer) Check() error {
+	if n := len([]rune(a.Observations)); n > MaxObservations {
+		return fmt.Errorf("the observations have %d characters; the limit is %d", n, MaxObservations)
+	}
 	if err := CheckDate("recording date", a.RecordedDate); err != nil {
 		return err
 	}

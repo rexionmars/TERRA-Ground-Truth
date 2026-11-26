@@ -103,6 +103,7 @@ export function emptyAnswer(): FrameAnswer {
     vehicles_passing: [],
     interventions: [],
     not_visible: "",
+    observations: "",
   }
 }
 

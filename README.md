@@ -197,8 +197,10 @@ date and time and how the date is known, the mechanism, surface, water in ruts, 
 vehicles stuck (with optional counts) and passing (for each kind, how many got through at
 each grade: normal; slow, no slipping; slipping or swerving but alone; only with help;
 cannot tell), the interventions (several can act on
-one mud trap, such as towing while people push), and what the frame
-does not show. Every save adds a row to `frame_history`, which takes additions only.
+one mud trap, such as towing while people push), what the frame does not show, and
+observations: what the video reports around the frame in the annotator's own words (a
+fall, how the stretch looks or is described), with no names of people and speech told,
+not transcribed. Free text is exported as written and never counted. Every save adds a row to `frame_history`, which takes additions only.
 **Save and next frame**, or **New frame from this video** under a saved frame, starts a
 frame with the same video, site, recording date and time, and place; the time in the video,
 the image and the answers about the road start blank. **New frame** starts blank.
