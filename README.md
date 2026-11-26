@@ -44,6 +44,10 @@ wails dev                    # development, with the frontend reloading
 open -a "build/bin/TERRA Point Check.app" --args /path/to/project-folder   # open a project directly
 ```
 
+Started without a folder, the application opens the project used last and goes straight
+to its annotation page; **Close project** returns to the start screen. When that project's
+folder has moved, the start screen comes up instead.
+
 The application was called TERRA Notation until version 0.1.0. Project folders made under
 that name open unchanged, and its list of recent projects carries over. macOS asks once
 more for Screen Recording permission, since the permission belongs to the application's

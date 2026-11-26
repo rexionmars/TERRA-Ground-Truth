@@ -40,17 +40,16 @@ type App struct {
 func NewApp() *App { return &App{} }
 
 /*
-startup opens the project folder given as the first argument, if there is
-one (open -a "TERRA Point Check" --args <folder>). The page asks for the open
-project when it loads, so it starts there instead of on the start screen.
+startup opens a project, so the page starts on it instead of on the start
+screen: the folder given as the first argument (open -a "TERRA Point Check"
+--args <folder>), or else the project opened last. A folder that no longer
+holds a project, or a project that cannot be opened, leaves the start screen,
+which lists it with the reason.
 */
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	if len(os.Args) < 2 {
-		return
-	}
-	dir := os.Args[1]
-	if _, err := os.Stat(filepath.Join(dir, annotation.DBFile)); err != nil {
+	dir := startupProject(os.Args[1:], readRecent())
+	if dir == "" {
 		return
 	}
 	if p, err := annotation.Open(dir); err == nil {
@@ -63,6 +62,25 @@ func (a *App) startup(ctx context.Context) {
 			rememberProject(dir, st.Info.Name)
 		}
 	}
+}
+
+// startupProject is the folder startup opens: the first argument when it
+// holds a project, or else the most recent project whose folder still does.
+func startupProject(args []string, recent []RecentProject) string {
+	holds := func(dir string) bool {
+		_, err := os.Stat(filepath.Join(dir, annotation.DBFile))
+		return err == nil
+	}
+	if len(args) > 0 {
+		if holds(args[0]) {
+			return args[0]
+		}
+		return ""
+	}
+	if len(recent) > 0 && holds(recent[0].Dir) {
+		return recent[0].Dir
+	}
+	return ""
 }
 
 func (a *App) shutdown(context.Context) {
