@@ -368,6 +368,7 @@ export function FrameForm({
   form,
   onChange,
   onSaved,
+  onNextFrom,
   onError,
   onNotice,
 }: {
@@ -379,6 +380,8 @@ export function FrameForm({
   form: FrameFormState
   onChange: (f: FrameFormState) => void
   onSaved: (f: Frame, next: boolean) => void
+  /** a new frame keeping a saved frame's video, site, date and place */
+  onNextFrom: (f: Frame) => void
   onError: (text: string) => void
   onNotice: (text: string) => void
 }) {
@@ -1140,6 +1143,15 @@ export function FrameForm({
             {isNew && (
               <Button disabled={!canSave} onClick={() => void save(true)}>
                 Save and next frame
+              </Button>
+            )}
+            {frame && (
+              <Button
+                disabled={busy}
+                onClick={() => onNextFrom(frame)}
+                title="A new frame with this frame's video, site, date and place"
+              >
+                New frame from this video
               </Button>
             )}
             <Button

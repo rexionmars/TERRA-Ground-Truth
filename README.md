@@ -172,6 +172,9 @@ each grade: normal; slow, no slipping; slipping or swerving but alone; only with
 cannot tell), the interventions (several can act on
 one mud trap, such as towing while people push), and what the frame
 does not show. Every save adds a row to `frame_history`, which takes additions only.
+**Save and next frame**, or **New frame from this video** under a saved frame, starts a
+frame with the same video, site, recording date and time, and place; the time in the video,
+the image and the answers about the road start blank. **New frame** starts blank.
 The form in progress is kept in `frame-draft.json` in the project folder as it is typed,
 and brought back when the project opens again, so closing the application or installing a
 new build loses nothing. It is a scratch file, never exported; a place that points at a

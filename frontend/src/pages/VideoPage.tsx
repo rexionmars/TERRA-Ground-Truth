@@ -268,6 +268,15 @@ export function VideoPage({
       setNotice(`Frame ${f.id} saved, revision ${f.revision}.`)
     }
   }
+  // A saved frame's video, site, date and place carry over, as after
+  // "Save and next frame"; its own answers about the road do not.
+  const nextFrom = (f: Frame) => {
+    setSelected(null)
+    setForm(newFrameState(frameState(f)))
+    setNotice(
+      "New frame from the same video: its video, site, date and place are kept."
+    )
+  }
   const onError = useCallback((t: string) => setError(t), [])
   const onNotice = useCallback((t: string) => setNotice(t), [])
 
@@ -355,7 +364,11 @@ export function VideoPage({
               </>
             }
           >
-            <Button size="dense" onClick={startNew}>
+            <Button
+              size="dense"
+              onClick={startNew}
+              title="A blank frame. To keep a frame's video, site, date and place, open it and use New frame from this video."
+            >
               <Plus className="size-3.5" />
               New frame
             </Button>
@@ -438,6 +451,7 @@ export function VideoPage({
               form={form}
               onChange={setForm}
               onSaved={(f, next) => void onSaved(f, next)}
+              onNextFrom={nextFrom}
               onError={onError}
               onNotice={onNotice}
             />
