@@ -33,11 +33,16 @@ export function TitleBar({
       )}
     >
       <div className="flex shrink-0 items-center gap-2 pr-1">
+        {/*
+          The application's mark: a pickup in a mud trap, under a road sign,
+          over the forest. 96 px, three times the 28 px it is drawn at, so it
+          stays sharp on a Retina screen.
+        */}
         <img
-          src="/terra-logo.png"
+          src="/app-mark.png"
           alt=""
           draggable={false}
-          className="size-6 shrink-0 object-contain"
+          className="size-7 shrink-0 object-contain"
         />
         <span className="font-display text-heading font-semibold tracking-[0.14em] whitespace-nowrap">
           TERRA <span className="text-muted-foreground">Point Check</span>

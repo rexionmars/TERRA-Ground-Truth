@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="67" y="67" width="890" height="890" data-vc-blend="multiply" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dx="0" dy="10" result="shadow"/><feFlood flood-color="#000000" flood-opacity="0.35"/><feComposite in2="shadow" operator="in" result="paint"/><feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="clip-path-1">
+      <path d="M285 148 L739 148 C814.663 148 876 209.337 876 285 L876 739 C876 814.663 814.663 876 739 876 L285 876 C209.337 876 148 814.663 148 739 L148 285 C148 209.337 209.337 148 285 148 Z"/>
+    </clipPath>
+    <mask id="mask-1" maskUnits="userSpaceOnUse" color-interpolation="sRGB" x="316.99" y="222.998" width="390.019" height="573.142">
+      <rect x="316.99" y="222.998" width="390.019" height="573.142" fill="#fff"/>
+      <path d="M358.42 495.45 C321.94 423.09 340.9 335.09 403.94 284.18 C466.99 233.27 557.01 233.27 620.06 284.18 C683.1 335.09 702.06 423.09 665.58 495.45 L531.64 761.05 C527.9 768.46 520.31 773.14 512 773.14 C503.69 773.14 496.1 768.46 492.36 761.05 Z" fill="#000"/>
+    </mask>
+  </defs>
+  <title>Artboard 1</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g filter="url(#filter-1)">
+      <path id="Tile" d="M285 100 L739 100 C841.173 100 924 182.827 924 285 L924 739 C924 841.173 841.173 924 739 924 L285 924 C182.827 924 100 841.173 100 739 L100 285 C100 182.827 182.827 100 285 100 Z" fill="#181818"/>
+    </g>
+    <g id="Imagery" clip-path="url(#clip-path-1)">
+      <path id="Field__north-west" data-name="Field, north-west" d="M0 0 L778.97 0 L737.74 555.91 L0 621.56 Z" fill="#00612f"/>
+      <path id="Field__north-east" data-name="Field, north-east" d="M778.97 0 L1024 0 L1024 530.44 L737.74 555.91 Z" fill="#f6c212"/>
+      <path id="Field__south-west" data-name="Field, south-west" d="M0 621.56 L737.74 555.91 L703.03 1024 L0 1024 Z" fill="#f6c212"/>
+      <path id="Field__south-east" data-name="Field, south-east" d="M737.74 555.91 L1024 530.44 L1024 1024 L703.03 1024 Z" fill="#658637"/>
+      <path id="Road__east-west" data-name="Road, east-west" d="M40 618 L984 534" fill="none" stroke="#181818" stroke-width="28" stroke-miterlimit="10"/>
+      <path id="Road__north-south" data-name="Road, north-south" d="M776 40 L706 984" fill="none" stroke="#181818" stroke-width="28" stroke-miterlimit="10"/>
+    </g>
+    <g id="Pin">
+      <path d="M358.42 495.45 C321.94 423.09 340.9 335.09 403.94 284.18 C466.99 233.27 557.01 233.27 620.06 284.18 C683.1 335.09 702.06 423.09 665.58 495.45 L531.64 761.05 C527.9 768.46 520.31 773.14 512 773.14 C503.69 773.14 496.1 768.46 492.36 761.05 Z" fill="#fc6f20"/>
+      <path d="M358.42 495.45 C321.94 423.09 340.9 335.09 403.94 284.18 C466.99 233.27 557.01 233.27 620.06 284.18 C683.1 335.09 702.06 423.09 665.58 495.45 L531.64 761.05 C527.9 768.46 520.31 773.14 512 773.14 C503.69 773.14 496.1 768.46 492.36 761.05 Z" fill="none" stroke="#181818" stroke-width="44" stroke-linejoin="round" mask="url(#mask-1)"/>
+    </g>
+    <path id="Check" d="M434 422 L490 478 L594 362" fill="none" stroke="#141414" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -349,9 +349,14 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
 
 - **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is. The page draws a
   32 pt bar (`components/TitleBar.tsx`) whose centre line is where macOS puts the traffic
-  lights, 16 pt down; it holds TERRA's mark (`public/terra-logo.png`), the path (the project, then the layer, chosen on
-  the step itself) and the project's actions. Panels sit on the window's ground with 8 px
-  between them.
+  lights, 16 pt down; it holds the application's mark, the path (the project, then the
+  layer, each chosen on the step itself) and the project's actions. Panels sit on the
+  window's ground with 8 px between them.
+- **The mark** (`public/app-mark.png`) is the application's own, not TERRA's: a pickup in
+  a mud trap under a road sign, over the forest. It is cut from a 1536 × 1024 drawing to its
+  visible content, centred on a transparent square and reduced to 96 px by area averaging,
+  three times the 28 px it is drawn at. TERRA's mark (`public/terra-logo.png`) is no longer
+  drawn. The application's icon is a separate drawing (below).
 - **Over the map.** The location field, the legend, the column of map buttons with its
   panels (`components/MapTools.tsx`), and MapLibre's credit and scale are TERRA's map
   material, `.map-chrome`: ink at 0.82 behind a blur, the ground dimmed to 0.7 first, which
@@ -367,6 +372,16 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   `dangerouslySetInnerHTML` by identity, and a new object on each render rewrites the svg's
   children; a render between a press and its release then removed the path the press began
   on, and the button never received the click.
+- **Application icon.** The mark's drawing, a pickup in a mud trap under a road sign, on
+  TERRA Open Energy's dark tile (#181818), the drawing 790 px wide inside the tile and
+  clipped to it. `build/appicon.png` keeps Apple's macOS grid (an 824 px tile with a
+  corner of 185 px in a 1024 px canvas, with its own shadow), because `wails build` makes
+  the `.icns` from it as it is, and a shape outside that grid is put on a grey tile by
+  macOS 26. `build/windows/icon.ico` is the tile alone, without the margin or the shadow,
+  which Windows icons do not have, as PNG entries at 16 to 256 px; `wails build` only makes
+  that file when it is missing, so it is made again with every change. At 16 to 32 px the
+  pickup does not read; the circle, the mud and the sign do. `build/appicon.vectorcraft`
+  and `build/appicon.svg` are the previous icon, a pin with a check mark over fields.
 - **Not taken.** TERRA's light theme, its pointer set and its splash.
 
 ## Screenshots of other windows
