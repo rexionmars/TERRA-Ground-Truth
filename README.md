@@ -52,9 +52,9 @@ path (the application, the project, the layer) in its top right corner and the p
 actions on the rail down the left, whose names the control at its foot shows. The
 project's name in the path opens the list of recent projects and **Close project**, which
 returns to the start screen. When that project's folder has moved, the start screen comes
-up instead. The application's name in the path opens the theme, TERRA's or Frosted (dark
-glass panels over the desktop's wallpaper, which shows through the window); the choice is
-kept for the next start.
+up instead. The application's name in the path opens the TERRA account (see below) and the
+theme, TERRA's or Frosted (dark glass panels over the desktop's wallpaper, which shows
+through the window); the choice is kept for the next start.
 
 The application was called TERRA Notation until version 0.1.0. Project folders made under
 that name open unchanged, and its list of recent projects carries over. macOS asks once
@@ -71,7 +71,8 @@ It is kept in `TERRA-Account` under the user's configuration folder
 (`~/Library/Application Support/TERRA-Account` on macOS): the email, the display name, the
 password as a bcrypt hash, the photo, the cover and the badge of an institution. Nothing of
 it leaves the computer. The top right of the start screen signs in, registers and opens
-the profile, which signs out.
+the profile, which signs out; the menu under the application's name in the path does the
+same on every page.
 
 Signed in:
 

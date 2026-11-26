@@ -18,7 +18,8 @@ import {
 import { applyTheme, cachedTheme, isTheme, THEMES, type Theme } from "@/lib/theme"
 import type { RecentProject } from "@/lib/types"
 import { CaretRight } from "@/components/icons"
-import { MenuGroup, MenuItem, MenuPopover, MenuRule } from "@/components/Menu"
+import { useAccount } from "@/components/AccountProvider"
+import { MenuGroup, MenuItem, MenuNote, MenuPopover, MenuRule } from "@/components/Menu"
 import { cn } from "@/components/ui"
 
 /*
@@ -198,10 +199,22 @@ function FrameCorners({
  * Where the reader is, as one path from the application to the place: the
  * mark and the application's name, then the steps the page gives. The mark
  * opens the application's menu, which holds what belongs to the application
- * rather than to the project: the theme.
+ * rather than to the project: the TERRA account and the theme.
  */
 function WindowPath({ steps }: { steps: ReactNode[] }) {
   const [open, setOpen] = useState(false)
+  const account = useAccount()
+  const showAccount = (view: "sign-in" | "register" | "profile") => {
+    setOpen(false)
+    account.show(view)
+  }
+  const signOut = () => {
+    setOpen(false)
+    void api
+      .signOut()
+      .then(() => account.setUser(null))
+      .catch(() => account.refresh())
+  }
   const [theme, setTheme] = useState<Theme>(cachedTheme)
   useEffect(() => {
     void api.theme().then((t) => {
@@ -258,6 +271,30 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
           </button>
         )}
       >
+        <MenuGroup label="TERRA account">
+          {account.user ? (
+            <>
+              <MenuItem
+                label={account.user.display_name}
+                note={account.user.email}
+                title="Open the profile"
+                onSelect={() => showAccount("profile")}
+              />
+              <MenuItem label="Sign out" onSelect={signOut} />
+            </>
+          ) : account.problem ? (
+            <MenuNote>{account.problem}</MenuNote>
+          ) : (
+            <>
+              <MenuItem label="Sign in…" onSelect={() => showAccount("sign-in")} />
+              <MenuItem
+                label="Create an account…"
+                onSelect={() => showAccount("register")}
+              />
+            </>
+          )}
+        </MenuGroup>
+        <MenuRule />
         <MenuGroup label="Theme">
           {THEMES.map((t) => (
             <MenuItem

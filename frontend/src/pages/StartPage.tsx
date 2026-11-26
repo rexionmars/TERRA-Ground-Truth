@@ -504,7 +504,8 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
 /**
  * Who is signed in, at the start screen's top right: the photo and the name,
- * which open the profile, or the way to sign in. The account is optional.
+ * which open the profile, or the way to sign in. The account is optional, and
+ * the menu under the application's mark holds the same choices.
  */
 function AccountChip() {
   const { user, problem, show } = useAccount()

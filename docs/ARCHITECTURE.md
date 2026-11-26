@@ -278,7 +278,8 @@ folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Obser
   projects read-only, never upgrades one, and counts its history rows with the account's
   id. A project it cannot read is returned with the reason, not counted as zero.
 - **A folder that cannot be opened** (one written by a newer format, say) leaves the
-  application with nobody signed in and the reason on the start screen; saves go on recording
+  application with nobody signed in and the reason on the start screen and in the
+  application's menu; saves go on recording
   `''`. A folder that opened but cannot say who is signed in at a save refuses the save,
   since the row would claim nobody was.
 
@@ -398,7 +399,8 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   card's top corners, in TERRA's construction (`lib/frameCorners.ts`, copied with its
   tests): sides falling at 60 degrees, a convex corner at the foot and a concave fillet at
   the top. The left piece holds the traffic lights on its centre line, 16 pt down; the right
-  one holds the path: the mark and the name, which open the application's menu (the theme),
+  one holds the path: the mark and the name, which open the application's menu (the TERRA
+  account and the theme),
   then the project, whose menu lists the recent projects and closes this one, then the
   place, the layer with its own menu or "Video frames". The menus are TERRA's
   (`components/Menu.tsx`). The card's content starts below the pieces; the band above it,
