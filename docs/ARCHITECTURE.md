@@ -413,17 +413,21 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   the labels pair are TERRA's glyphs; Sample, Export and Files are drawn here in TERRA's line
   grammar (`components/icons.tsx`). How far the annotation has gone, which the bar used to
   carry, is at the foot of the records panel.
-- **The mark** (`public/app-mark.png`) is the application's own, not TERRA's: a pickup
-  sunk in a mud trap under a road sign, before the forest at night, drawn as TERRA EO's
-  round patches are (a grey contour, a dark band, a grey fillet, a dark interior, flat
-  fills from TERRA EO's palette, with three browns added for the mud). Only the sign crosses
-  the ring, as TERRA EO's bird crosses its frame. The pickup carries no make: its grille is
-  plain bars. Its source is `docs/img/mark/terra-point-check.vectorcraft`, a
-  VectorCraft document with two artboards: the patch, with TERRA and POINT CHECK in Exo 2
-  outlines on the band, and the icon, without words, with a thin band and a larger scene.
-  The mark is the icon artboard exported by VectorCraft at 2000 px, cut to its visible
-  content, centred on a transparent square and reduced to 96 px by area averaging, three
-  times the 28 px it is drawn at. TERRA's mark (`public/terra-logo.png`) is no longer drawn.
+- **The mark** (`public/app-mark.png`) is the application's own, not TERRA's, in TERRA
+  EO's rounded-triangle mission patch: the same triangle, bands, corner radii, faces and
+  colours, rebuilt with the parameters of TERRA EO's patch (a grey contour, a dark band, a
+  grey fillet, a dark interior, flat fills from TERRA EO's palette, with three browns added
+  for the mud). Where TERRA EO has EARTH and OBSERVATION on the sides, POINT runs up the
+  left and CHECK down the right, with TERRA along the base. The scene is a pickup sunk in a
+  mud trap before the forest at night, with the moon and, at the apex, TERRA EO's
+  satellite. Nothing crosses the frame. The pickup carries no make: its grille is plain
+  bars. Its source is
+  `docs/img/mark/terra-point-check.vectorcraft`, a VectorCraft document with two
+  artboards: the patch, with the words in Exo 2 outlines on the band, and the icon, without
+  words, with TERRA EO's icon frame (a 22 px band) and a larger scene. The mark is the icon
+  artboard exported by VectorCraft at 2000 px, cut to its visible content, centred on a
+  transparent square and reduced to 96 px by area averaging, three times the 28 px it is
+  drawn at. TERRA's mark (`public/terra-logo.png`) is no longer drawn.
 - **Over the map.** The location field, the legend, the column of map buttons with its
   panels (`components/MapTools.tsx`), and MapLibre's credit and scale are TERRA's map
   material, `.map-chrome`: ink at 0.82 behind a blur, the ground dimmed to 0.7 first, which
@@ -440,14 +444,18 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   children; a render between a press and its release then removed the path the press began
   on, and the button never received the click.
 - **Application icon.** The icon artboard of the mark's document, the same 2000 px export,
-  on a dark tile (#181818), the drawing 790 px wide inside the tile and clipped to it. `build/appicon.png` keeps Apple's macOS grid (an 824 px tile with a
-  corner of 185 px in a 1024 px canvas, with its own shadow), because `wails build` makes
-  the `.icns` from it as it is, and a shape outside that grid is put on a grey tile by
-  macOS 26. `build/windows/icon.ico` is the tile alone, without the margin or the shadow,
-  which Windows icons do not have, as PNG entries at 16 to 256 px; `wails build` only makes
-  that file when it is missing, so it is made again with every change. At 16 to 32 px the
-  pickup does not read; the circle, the mud and the sign do. `build/appicon.vectorcraft`
-  and `build/appicon.svg` are the previous icon, a pin with a check mark over fields.
+  on a dark tile (#181818): the triangle with 80 px of the export around it on every side,
+  fitted to 790 px inside the tile, so the triangle is about 724 px wide and its base clears
+  the tile's rounded corners, which cut it at 790 px. `build/appicon.png` keeps Apple's
+  macOS grid (an 824 px tile with a corner of 185 px in a 1024 px canvas, with its own
+  shadow), because `wails build` makes the `.icns` from it as it is, and a shape outside
+  that grid is put on a grey tile by macOS 26; this is why the icon keeps the tile that
+  TERRA EO's triangle icon does without. `build/windows/icon.ico` is the tile alone,
+  without the margin or the shadow, which Windows icons do not have, as PNG entries at 16 to
+  256 px; `wails build` only makes that file when it is missing, so it is made again with
+  every change. At 16 px the pickup does not read; the triangle and the mud do.
+  `build/appicon.vectorcraft` and `build/appicon.svg` are an earlier icon, a pin with a
+  check mark over fields.
 - **Frosted theme.** A second theme, chosen in the menu the mark opens, redefines
   the roles under `:root[data-theme="frosted"]` (`index.css`), so every component draws
   under both and TERRA's stays the default. The window and its web view are translucent

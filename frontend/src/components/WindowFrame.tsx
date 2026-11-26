@@ -255,9 +255,9 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
             )}
           >
             {/*
-              The application's mark: a pickup in a mud trap, under a road sign,
-              over the forest. 96 px, three times the 28 px it is drawn at, so it
-              stays sharp on a Retina screen.
+              The application's mark: a pickup in a mud trap before the forest, in
+              TERRA EO's triangle patch. 96 px, three times the 28 px it is drawn
+              at, so it stays sharp on a Retina screen.
             */}
             <img
               src="/app-mark.png"
