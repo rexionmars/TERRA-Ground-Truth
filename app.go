@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	account "terra-account"
 
 	"terra-point-check/internal/annotation"
 	"terra-point-check/internal/gpkg"
@@ -34,6 +35,11 @@ type App struct {
 	// refs are the reference files of a video-frame project once read; nil
 	// until a place is first checked, and again after a relink.
 	refs *videoframe.References
+	// accounts is the account folder TERRA's applications share
+	// (app_account.go), or nil when it could not be opened, with the reason
+	// in accountsErr.
+	accounts    *account.Store
+	accountsErr string
 }
 
 // NewApp creates the application.
@@ -48,7 +54,9 @@ which lists it with the reason.
 */
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	dir := startupProject(os.Args[1:], readRecent())
+	a.openAccounts()
+	id, _ := a.accountID()
+	dir := startupProject(os.Args[1:], projectsOf(readRecent(), id))
 	if dir == "" {
 		return
 	}
@@ -59,7 +67,7 @@ func (a *App) startup(ctx context.Context) {
 		}
 		st, err := a.state()
 		if err == nil {
-			rememberProject(dir, st.Info.Name)
+			rememberProject(dir, st.Info.Name, id)
 		}
 	}
 }
@@ -87,6 +95,10 @@ func (a *App) shutdown(context.Context) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.closeLocked()
+	if a.accounts != nil {
+		_ = a.accounts.Close()
+		a.accounts = nil
+	}
 }
 
 func (a *App) closeLocked() {
@@ -255,9 +267,12 @@ type NewProject struct {
 	Annotator  string `json:"annotator"`
 }
 
-// DefaultAnnotator is the name of the account the application runs under,
-// offered as the annotator's name.
+// DefaultAnnotator is the name offered as the annotator's: the TERRA account
+// signed in, or else the system account the application runs under.
 func (a *App) DefaultAnnotator() string {
+	if u, err := a.signedIn(); err == nil && u != nil {
+		return u.DisplayName
+	}
 	if u, err := user.Current(); err == nil {
 		if u.Name != "" {
 			return u.Name
@@ -302,7 +317,8 @@ func (a *App) CreateProject(req NewProject) (*ProjectState, error) {
 		_ = p.Close()
 		return nil, err
 	}
-	rememberProject(req.Dir, req.Name)
+	id, _ := a.accountID()
+	rememberProject(req.Dir, req.Name, id)
 	return a.state()
 }
 
@@ -320,7 +336,8 @@ func (a *App) OpenProject(dir string) (*ProjectState, error) {
 	if err != nil {
 		return nil, err
 	}
-	rememberProject(dir, st.Info.Name)
+	id, _ := a.accountID()
+	rememberProject(dir, st.Info.Name, id)
 	return st, nil
 }
 

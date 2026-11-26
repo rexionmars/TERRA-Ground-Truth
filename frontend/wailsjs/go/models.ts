@@ -1,3 +1,40 @@
+export namespace account {
+	
+	export class User {
+	    id: string;
+	    email: string;
+	    display_name: string;
+	    avatar_path?: string;
+	    avatar_uri?: string;
+	    cover_path?: string;
+	    cover_uri?: string;
+	    badge_path?: string;
+	    badge_uri?: string;
+	    created_at: string;
+	    updated_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new User(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.email = source["email"];
+	        this.display_name = source["display_name"];
+	        this.avatar_path = source["avatar_path"];
+	        this.avatar_uri = source["avatar_uri"];
+	        this.cover_path = source["cover_path"];
+	        this.cover_uri = source["cover_uri"];
+	        this.badge_path = source["badge_path"];
+	        this.badge_uri = source["badge_uri"];
+	        this.created_at = source["created_at"];
+	        this.updated_at = source["updated_at"];
+	    }
+	}
+
+}
+
 export namespace annotation {
 	
 	export class Annotation {
@@ -1256,6 +1293,125 @@ export namespace imagery {
 
 export namespace main {
 	
+	export class UnreadProject {
+	    dir: string;
+	    name: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new UnreadProject(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.name = source["name"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class ActivityDay {
+	    day: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ActivityDay(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.day = source["day"];
+	        this.count = source["count"];
+	    }
+	}
+	export class RecentProject {
+	    dir: string;
+	    name: string;
+	    opened_at: string;
+	    account?: string;
+	    exists: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RecentProject(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.name = source["name"];
+	        this.opened_at = source["opened_at"];
+	        this.account = source["account"];
+	        this.exists = source["exists"];
+	    }
+	}
+	export class AccountProfile {
+	    projects: RecentProject[];
+	    days: ActivityDay[];
+	    since: string;
+	    unread: UnreadProject[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AccountProfile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projects = this.convertValues(source["projects"], RecentProject);
+	        this.days = this.convertValues(source["days"], ActivityDay);
+	        this.since = source["since"];
+	        this.unread = this.convertValues(source["unread"], UnreadProject);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AccountState {
+	    user?: account.User;
+	    problem: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AccountState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.user = this.convertValues(source["user"], account.User);
+	        this.problem = source["problem"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class FileHash {
 	    name: string;
 	    sha256: string;
@@ -1450,24 +1606,7 @@ export namespace main {
 		    return a;
 		}
 	}
-	export class RecentProject {
-	    dir: string;
-	    name: string;
-	    opened_at: string;
-	    exists: boolean;
 	
-	    static createFrom(source: any = {}) {
-	        return new RecentProject(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.dir = source["dir"];
-	        this.name = source["name"];
-	        this.opened_at = source["opened_at"];
-	        this.exists = source["exists"];
-	    }
-	}
 	export class SampleState {
 	    sample?: annotation.Sample;
 	    fids: number[];
@@ -1550,6 +1689,7 @@ export namespace main {
 	        this.export_dir = source["export_dir"];
 	    }
 	}
+	
 	export class VideoRecords {
 	    videos: annotation.VideoRow[];
 	    sites: annotation.Site[];

@@ -52,6 +52,9 @@ func (a *App) SaveAnnotation(d annotation.Draft) (*annotation.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	if d.Account, err = a.accountID(); err != nil {
+		return nil, err
+	}
 	return p.Save(d, snap)
 }
 

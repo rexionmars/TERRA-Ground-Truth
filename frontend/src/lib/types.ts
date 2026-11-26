@@ -223,7 +223,54 @@ export interface RecentProject {
   dir: string
   name: string
   opened_at: string
+  /** The TERRA account it was opened under; absent with nobody signed in. */
+  account?: string
   exists: boolean
+}
+
+/** A TERRA account, as terra-account's User. Each picture is a data URI. */
+export interface AccountUser {
+  id: string
+  email: string
+  display_name: string
+  avatar_path?: string
+  avatar_uri?: string
+  cover_path?: string
+  cover_uri?: string
+  badge_path?: string
+  badge_uri?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AccountState {
+  /** The account signed in on this machine, or null when nobody is. */
+  user: AccountUser | null
+  /** Why the account folder could not be read, when it could not. */
+  problem: string
+}
+
+export type AccountPicture = "photo" | "cover" | "badge"
+
+export interface ActivityDay {
+  /** The local calendar date, YYYY-MM-DD. */
+  day: string
+  count: number
+}
+
+export interface UnreadProject {
+  dir: string
+  name: string
+  reason: string
+}
+
+export interface AccountProfile {
+  projects: RecentProject[]
+  /** The days with at least one answer or frame saved, from since on. */
+  days: ActivityDay[]
+  since: string
+  /** The projects whose saves are missing from days, and why. */
+  unread: UnreadProject[]
 }
 
 export interface NewProject {

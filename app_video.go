@@ -88,7 +88,8 @@ func (a *App) CreateVideoProject(req NewVideoProject) (*ProjectState, error) {
 	a.mu.Lock()
 	a.refs = refs
 	a.mu.Unlock()
-	rememberProject(req.Dir, req.Name)
+	id, _ := a.accountID()
+	rememberProject(req.Dir, req.Name, id)
 	return a.state()
 }
 
@@ -308,6 +309,9 @@ func (a *App) CheckFrame(d annotation.FrameDraft) (*annotation.FrameCheck, error
 func (a *App) SaveFrame(d annotation.FrameDraft) (*annotation.Frame, error) {
 	p, refs, err := a.references()
 	if err != nil {
+		return nil, err
+	}
+	if d.Account, err = a.accountID(); err != nil {
 		return nil, err
 	}
 	return p.SaveFrame(d, refs)
