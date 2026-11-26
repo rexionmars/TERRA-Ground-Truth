@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/videoframe"
 )
 
 // The kinds of project. A project made before kinds existed has no kind

@@ -9,7 +9,7 @@ import (
 
 	account "terra-account"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 /*
@@ -341,7 +341,7 @@ func accountMessage(err error) string {
 	case errors.Is(err, account.ErrNotSignedIn):
 		return "nobody is signed in; sign in first"
 	case errors.Is(err, account.ErrNewerFormat):
-		return "the account folder was written by a newer TERRA application; update TERRA Point Check to use it"
+		return "the account folder was written by a newer TERRA application; update TERRA Ground Truth to use it"
 	}
 	return err.Error()
 }

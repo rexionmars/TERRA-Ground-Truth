@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/road"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/road"
 )
 
 func ptr[T any](v T) *T { return &v }

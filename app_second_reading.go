@@ -5,8 +5,8 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/exports"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/exports"
 )
 
 // SecondReadingSource says what a second reading of a layer would be drawn

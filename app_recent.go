@@ -25,12 +25,14 @@ const maxRecent = 12
 
 /*
 appFolder names the application's folders under the user's configuration,
-cache and log folders. legacyAppFolder is the name the application had
-before (TERRA Notation): its recent list is read until the first project
-opened under the new name writes one of its own.
+cache and log folders. Folders under formerAppFolder, the name before it
+(TERRA Point Check), are moved to appFolder when the application starts
+(folders.go). legacyAppFolder is an older name (TERRA Notation): its recent
+list is read until the first project opened writes one of its own.
 */
 const (
-	appFolder       = "TERRA-Point-Check"
+	appFolder       = "TERRA-Ground-Truth"
+	formerAppFolder = "TERRA-Point-Check"
 	legacyAppFolder = "TERRA-Notation"
 )
 

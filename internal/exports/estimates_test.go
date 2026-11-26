@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 func near(a, b float64) bool { return math.Abs(a-b) < 5e-4 }

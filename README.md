@@ -1,4 +1,4 @@
-# TERRA Point Check
+# TERRA Ground Truth
 
 A desktop application for checking the points of a GeoPackage against current imagery,
 one record at a time. It was written to check the schools and health facilities of the
@@ -16,7 +16,7 @@ to be a restaurant, an empty lot or an abandoned building. For each record it ke
 The GeoPackage is opened read-only and never written. Answers and screenshots go to a
 project folder of their own.
 
-![TERRA Point Check with a school of the CNEFE open: the list of records on the left, the layer's point on Esri World Imagery beside a Google Maps screenshot of the same place, and the answer form and attributes below](docs/img/annotate-live-map.png)
+![TERRA Ground Truth with a school of the CNEFE open: the list of records on the left, the layer's point on Esri World Imagery beside a Google Maps screenshot of the same place, and the answer form and attributes below](docs/img/annotate-live-map.png)
 
 *A school of the CNEFE in Humaitá (AM). Left, the layer's point under the yellow crosshair
 on Esri World Imagery of 2024-07-10 (WorldView-3, 0.31 m); right, Google Maps at the same
@@ -30,7 +30,7 @@ driver; GDAL is not needed.
 ![The same school in TERRA: a CBERS-4A scene laid over Esri World Imagery around the point, and the record's attributes in the side panel](docs/img/terra-cbers-4a.png)
 
 *The same record (`cnefe_id` 101640491) in TERRA, over a CBERS-4A scene (INPE, CC BY 4.0)
-on Esri World Imagery. TERRA Point Check draws each layer in the color TERRA keeps for it
+on Esri World Imagery. TERRA Ground Truth draws each layer in the color TERRA keeps for it
 in the GeoPackage.*
 
 ## Build and run
@@ -41,9 +41,9 @@ Go 1.26, Node 20.19 or later (Vite 7 needs it), and the Wails CLI v2.13.0
 there first.
 
 ```sh
-wails build                  # build/bin/TERRA Point Check.app
+wails build                  # build/bin/TERRA Ground Truth.app
 wails dev                    # development, with the frontend reloading
-open -a "build/bin/TERRA Point Check.app" --args /path/to/project-folder   # open a project directly
+open -a "build/bin/TERRA Ground Truth.app" --args /path/to/project-folder   # open a project directly
 ```
 
 Started without a folder, the application opens the project used last and goes straight
@@ -56,10 +56,13 @@ up instead. The application's name in the path opens the TERRA account (see belo
 theme, TERRA's or Frosted (dark glass panels over the desktop's wallpaper, which shows
 through the window); the choice is kept for the next start.
 
-The application was called TERRA Notation until version 0.1.0. Project folders made under
-that name open unchanged, and its list of recent projects carries over. macOS asks once
-more for Screen Recording permission, since the permission belongs to the application's
-identifier, which changed with the name and is now fixed in `build/darwin/Info.plist`.
+The application was called TERRA Notation until version 0.1.0, and TERRA Point Check until
+2026-11-26. Project folders made under either name open unchanged. The list of recent
+projects carries over from both; the preferences, the page log, the kept video frames and
+the page's own storage (the theme, the basemap, the zoom, the last record) move from TERRA
+Point Check's folders the first time TERRA Ground Truth starts. macOS asks once more for
+Screen Recording permission after each rename, since the permission belongs to the
+application's identifier, which changed with the name (`build/darwin/Info.plist`).
 
 ## The account
 
@@ -313,7 +316,7 @@ enlarged.
 ## When something goes wrong
 
 The page writes what fails (map and tile errors, a map that stays loading for more than
-20 s, uncaught errors) to `~/Library/Logs/TERRA-Point-Check/page.log`, which Console.app also
+20 s, uncaught errors) to `~/Library/Logs/TERRA-Ground-Truth/page.log`, which Console.app also
 lists. Send that file with a description of what was on screen.
 
 ## Limits

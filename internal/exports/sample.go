@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 // The status of a sample record at export time.

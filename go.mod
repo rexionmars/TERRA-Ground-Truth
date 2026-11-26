@@ -1,4 +1,4 @@
-module terra-point-check
+module terra-ground-truth
 
 go 1.26.0
 

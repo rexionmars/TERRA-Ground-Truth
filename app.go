@@ -13,9 +13,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	account "terra-account"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
+	"terra-ground-truth/internal/videoframe"
 )
 
 // App holds the open project and the GeoPackage it annotates. Every
@@ -47,7 +47,7 @@ func NewApp() *App { return &App{} }
 
 /*
 startup opens a project, so the page starts on it instead of on the start
-screen: the folder given as the first argument (open -a "TERRA Point Check"
+screen: the folder given as the first argument (open -a "TERRA Ground Truth"
 --args <folder>), or else the project opened last. A folder that no longer
 holds a project, or a project that cannot be opened, leaves the start screen,
 which lists it with the reason.

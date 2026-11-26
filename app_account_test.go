@@ -139,7 +139,7 @@ func TestASaveRecordsTheAccountOnlyWhenSomeoneIsSignedIn(t *testing.T) {
 }
 
 func TestWithoutTheAccountFolderTheApplicationWorksWithNobodySignedIn(t *testing.T) {
-	a := &App{accountsErr: "the account folder was written by a newer TERRA application; update TERRA Point Check to use it"}
+	a := &App{accountsErr: "the account folder was written by a newer TERRA application; update TERRA Ground Truth to use it"}
 	if id, err := a.accountID(); err != nil || id != "" {
 		t.Fatalf("accountID = %q, %v; want saves to go on with no account", id, err)
 	}

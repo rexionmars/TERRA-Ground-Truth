@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
 )
 
 func TestAnExportCarriesTheAnswersTheHistoryAndTheSourceAttributes(t *testing.T) {

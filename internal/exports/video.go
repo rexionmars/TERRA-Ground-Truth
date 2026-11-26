@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
+	"terra-ground-truth/internal/videoframe"
 )
 
 // VideoResult lists what an export of video frames wrote.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 func TestARecordWithoutAnAnswerBeforeTheLastAnswerWasPassedOver(t *testing.T) {

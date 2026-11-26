@@ -1,5 +1,5 @@
 /*
-Command TERRA-Point-Check checks the points of a GeoPackage against current
+Command TERRA-Ground-Truth checks the points of a GeoPackage against current
 map imagery.
 
 For each record (a school or a health facility in the CNEFE, for example) it
@@ -12,6 +12,7 @@ package main
 
 import (
 	"embed"
+	"log"
 	"net/http"
 	"os"
 
@@ -25,9 +26,13 @@ import (
 var assets embed.FS
 
 func main() {
+	// Before the window: the web view opens its storage when it starts.
+	for _, err := range moveFormerFolders() {
+		log.Print(err)
+	}
 	app := NewApp()
 	err := wails.Run(&options.App{
-		Title:     "TERRA Point Check",
+		Title:     "TERRA Ground Truth",
 		Width:     1480,
 		Height:    920,
 		MinWidth:  1100,
@@ -40,12 +45,12 @@ func main() {
 		*/
 		BackgroundColour: &options.RGBA{R: 14, G: 14, B: 14, A: 0},
 		/*
-			TERRA_POINT_CHECK_START_HIDDEN=1 keeps the window off the screen. Under
+			TERRA_GROUND_TRUTH_START_HIDDEN=1 keeps the window off the screen. Under
 			wails dev the page is also served at http://localhost:34115 with
 			working bindings, so it can be driven from a headless browser while
 			someone else is using the machine.
 		*/
-		StartHidden: os.Getenv("TERRA_POINT_CHECK_START_HIDDEN") == "1",
+		StartHidden: os.Getenv("TERRA_GROUND_TRUTH_START_HIDDEN") == "1",
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 			/*
@@ -81,7 +86,7 @@ func main() {
 			WebviewIsTransparent: true,
 			WindowIsTranslucent:  true,
 			About: &mac.AboutInfo{
-				Title:   "TERRA Point Check",
+				Title:   "TERRA Ground Truth",
 				Message: "Checks the points of a GeoPackage against current map imagery",
 			},
 		},

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 // z95 is the standard normal quantile for a two-sided 95 % interval.

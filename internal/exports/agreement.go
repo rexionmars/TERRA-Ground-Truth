@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 /*

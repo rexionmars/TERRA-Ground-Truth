@@ -1,6 +1,6 @@
 # Architecture
 
-TERRA Point Check is a local desktop application. A Wails v2 binary hosts a React page in the
+TERRA Ground Truth is a local desktop application. A Wails v2 binary hosts a React page in the
 system web view; the page calls Go methods through generated bindings. There is no server,
 and the only network traffic is basemap tiles.
 
@@ -325,7 +325,7 @@ tested with Vitest.
     `wails://`, did not reproduce it.
 - **Page log** (`lib/pageLog.ts`, `app_pagelog.go`). Uncaught errors, map errors, tile
   errors (counted, written every 10 s) and a map still loading after 20 s, with the state
-  of every source's tiles, are appended to `~/Library/Logs/TERRA-Point-Check/page.log`. The
+  of every source's tiles, are appended to `~/Library/Logs/TERRA-Ground-Truth/page.log`. The
   web view's console cannot be opened in the packaged application; this file can be
   read after a failure.
 - **Basemaps** (`lib/basemaps.ts`) all serve CORS headers, without which the canvas could
@@ -417,12 +417,12 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   EO's rounded-triangle mission patch: the same triangle, bands, corner radii, faces and
   colours, rebuilt with the parameters of TERRA EO's patch (a grey contour, a dark band, a
   grey fillet, a dark interior, flat fills from TERRA EO's palette, with three browns added
-  for the mud). Where TERRA EO has EARTH and OBSERVATION on the sides, POINT runs up the
-  left and CHECK down the right, with TERRA along the base. The scene is a pickup sunk in a
+  for the mud). Where TERRA EO has EARTH and OBSERVATION on the sides, GROUND runs up the
+  left and TRUTH down the right, with TERRA along the base. The scene is a pickup sunk in a
   mud trap before the forest at night, with the moon and, at the apex, TERRA EO's
   satellite. Nothing crosses the frame. The pickup carries no make: its grille is plain
   bars. Its source is
-  `docs/img/mark/terra-point-check.vectorcraft`, a VectorCraft document with two
+  `docs/img/mark/terra-ground-truth.vectorcraft`, a VectorCraft document with two
   artboards: the patch, with the words in Exo 2 outlines on the band, and the icon, without
   words, with TERRA EO's icon frame (a 22 px band) and a larger scene. The mark is the icon
   artboard exported by VectorCraft at 2000 px, cut to its visible content, centred on a

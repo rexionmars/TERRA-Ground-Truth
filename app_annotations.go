@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
 )
 
 // Summaries lists the records of a layer that have an annotation or a

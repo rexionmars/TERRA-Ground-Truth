@@ -247,8 +247,8 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
             onClick={p.onClick}
             aria-expanded={p["aria-expanded"]}
             aria-haspopup={p["aria-haspopup"]}
-            aria-label="TERRA Point Check"
-            title="TERRA Point Check"
+            aria-label="TERRA Ground Truth"
+            title="TERRA Ground Truth"
             className={cn(
               "app-no-drag flex h-7 shrink-0 items-center gap-1.5 rounded-sm pr-1.5 pl-0.5 transition-colors hover:bg-hover",
               p["aria-expanded"] && "bg-hover"
@@ -266,7 +266,7 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
               className="size-7 shrink-0 object-contain"
             />
             <span className="font-display text-heading font-semibold tracking-[0.14em] whitespace-nowrap">
-              TERRA <span className="text-muted-foreground">Point Check</span>
+              TERRA <span className="text-muted-foreground">Ground Truth</span>
             </span>
           </button>
         )}

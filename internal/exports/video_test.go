@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/road"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/road"
+	"terra-ground-truth/internal/videoframe"
 )
 
 func ptr[T any](v T) *T { return &v }
