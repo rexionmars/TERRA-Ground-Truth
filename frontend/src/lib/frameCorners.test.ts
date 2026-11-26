@@ -6,7 +6,9 @@ import {
   FRAME_REACH,
   LIGHTS_END,
   leftCorner,
+  leftPieceExtent,
   rightCorner,
+  rightPieceExtent,
   risingTab,
 } from "./frameCorners"
 
@@ -58,6 +60,29 @@ describe("rightCorner", () => {
   it("keeps its foot clear of what it holds", () => {
     const foot = Number(rightCorner(1200, 1432).match(/Q([\d.]+) 32 /)?.[1])
     expect(foot).toBeLessThan(1200)
+  })
+})
+
+describe("the pieces' reach along the card's top edge", () => {
+  // The piece's side, extended, crosses the frame's edge at the control point
+  // of the fillet that joins them.
+  const crossing = (d: string) =>
+    Number(d.match(new RegExp(`Q([\\d.]+) ${FRAME_EDGE} `))?.[1])
+
+  it("ends the left piece where its side meets the card's top edge", () => {
+    expect(leftPieceExtent(52)).toBeCloseTo(crossing(leftCorner(52)!), 1)
+  })
+
+  it("puts the end of the left piece past the traffic lights", () => {
+    expect(leftPieceExtent(52)).toBeGreaterThan(LIGHTS_END)
+  })
+
+  it("reaches nowhere where the open rail holds the lights and no piece is drawn", () => {
+    expect(leftPieceExtent(208)).toBeNull()
+  })
+
+  it("starts the right piece where its side meets the card's top edge", () => {
+    expect(rightPieceExtent(1200)).toBeCloseTo(crossing(rightCorner(1200, 1432)), 1)
   })
 })
 

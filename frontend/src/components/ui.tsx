@@ -1,5 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react"
 import { Check, Info, Warning, X } from "@/components/icons"
+import { useCardTopRow } from "@/components/CardTopRow"
 
 export function cn(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ")
@@ -124,7 +125,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-panel",
+        "panel flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-panel",
         className
       )}
     >
@@ -135,7 +136,9 @@ export function Panel({
 
 /**
  * A panel's header: what it is in the face of the mark, what it holds beside
- * it in the muted tone, and its controls at the right.
+ * it in the muted tone, and its controls at the right. Along the card's top
+ * edge it moves the window and keeps clear of the frame's corner pieces
+ * (CardTopRow).
  */
 export function PanelHeader({
   title,
@@ -146,8 +149,16 @@ export function PanelHeader({
   detail?: ReactNode
   children?: ReactNode
 }) {
+  const edge = useCardTopRow<HTMLElement>()
   return (
-    <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+    <header
+      ref={edge.ref}
+      style={edge.style}
+      className={cn(
+        "flex h-10 shrink-0 items-center gap-2 border-b border-border px-3",
+        edge.top && "app-draggable"
+      )}
+    >
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
         <h2 className="shrink-0 font-display text-read font-semibold tracking-wide text-foreground">
           {title}

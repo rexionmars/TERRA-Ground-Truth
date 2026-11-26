@@ -404,8 +404,13 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   the recent projects and closes this one, then the
   place, the layer with its own menu or "Video frames". The menus are TERRA's
   (`components/Menu.tsx`). The card's content starts below the pieces; the band above it,
-  the frame's edge and the pieces move the window. Panels lie in the card with 8 px between
-  them and around them.
+  the frame's edge and the pieces move the window. On a project's page, whose card holds
+  only panels, the panels lie edge to edge from the card's top edge with a hairline
+  between neighbours (`.card-panels` in `src/index.css`), tried here before TERRA, whose
+  panels keep 8 px between and around them. The pieces then reach over the ends of the top
+  row; its headers move the window in place of the band and pad their content clear of the
+  pieces (`components/CardTopRow.tsx`, from `leftPieceExtent` and `rightPieceExtent` in
+  `lib/frameCorners.ts`). The start screen and Settings keep the band and the 8 px.
 - **Rail.** TERRA's rail (`components/Rail.tsx`, ShellRail there): where a reader can go,
   as against what can be done where they are. The places are Projects (the start screen)
   and the open project, and at the foot the account, a 28 px square with the photo or the

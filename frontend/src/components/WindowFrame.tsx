@@ -2,7 +2,6 @@ import {
   Fragment,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -18,6 +17,7 @@ import {
 import type { RecentProject } from "@/lib/types"
 import { CaretRight, type Icon } from "@/components/icons"
 import { useAccount } from "@/components/AccountProvider"
+import { CardTop } from "@/components/CardTopRow"
 import { MenuGroup, MenuItem, MenuNote, MenuPopover, MenuRule } from "@/components/Menu"
 import { useNavigation } from "@/components/Navigation"
 import { cn } from "@/components/ui"
@@ -38,12 +38,15 @@ export const RESERVES_TRAFFIC_LIGHTS = /Mac/i.test(navigator.platform)
  *
  * The card's content starts below the depth those pieces reach, so nothing
  * under them is covered; the band above it moves the window, as the title bar
- * did.
+ * did. A page whose card holds only panels says so (`panels`), and its panels
+ * are laid edge to edge from the card's top edge (index.css); their headers
+ * then move the window and keep clear of the pieces themselves (CardTopRow).
  */
 export function WindowFrame({
   path = [],
   pathEnd,
   rail,
+  panels = false,
   children,
 }: {
   /** The steps after the application's mark; the last is where the reader is. */
@@ -52,14 +55,17 @@ export function WindowFrame({
   pathEnd?: ReactNode
   /** The rail down the left; none where there is nothing to reach from it. */
   rail?: ReactNode
+  /** The card holds only panels, which are laid edge to edge. */
+  panels?: boolean
   /** The card's content, laid in a column 8 px apart. */
   children: ReactNode
 }) {
-  // State rather than a ref, so the corners watch the card once it is in the document.
+  // State rather than refs, so the corners watch the card once it is in the document.
   const [card, setCard] = useState<HTMLElement | null>(null)
+  const [held, setHeld] = useState<HTMLDivElement | null>(null)
   return (
     <div className="window-root relative flex h-full flex-col bg-app">
-      <FrameCorners card={card}>
+      <FrameCorners card={card} held={held} heldRef={setHeld}>
         <WindowPath steps={path} />
         {pathEnd}
       </FrameCorners>
@@ -69,15 +75,16 @@ export function WindowFrame({
           ref={setCard}
           className={cn(
             "window-card app-no-drag relative m-2 flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-field px-2 pt-[calc(var(--frame-reach)+0.5rem)] pb-2",
-            rail !== undefined && "ml-0"
+            rail !== undefined && "ml-0",
+            panels && "card-panels"
           )}
           style={{ "--frame-reach": `${FRAME_REACH - FRAME_EDGE}px` } as CSSProperties}
         >
           <div
             aria-hidden
-            className="app-draggable absolute inset-x-0 top-0 h-[calc(var(--frame-reach)+0.5rem)]"
+            className="card-drag-band app-draggable absolute inset-x-0 top-0 h-[calc(var(--frame-reach)+0.5rem)]"
           />
-          {children}
+          <CardTop.Provider value={{ card, held }}>{children}</CardTop.Provider>
         </main>
       </div>
     </div>
@@ -105,17 +112,20 @@ const HELD_INSET = 10
  */
 function FrameCorners({
   card,
+  held: h,
+  heldRef,
   children,
 }: {
   card: HTMLElement | null
+  /** What the right piece holds, once it is in the document. */
+  held: HTMLDivElement | null
+  heldRef: (el: HTMLDivElement | null) => void
   children: ReactNode
 }) {
-  const held = useRef<HTMLDivElement>(null)
   const [cardLeft, setCardLeft] = useState<number | null>(null)
   const [heldWidth, setHeldWidth] = useState<number | null>(null)
 
   useLayoutEffect(() => {
-    const h = held.current
     if (!card || !h) return
     const measure = () => {
       setCardLeft(card.getBoundingClientRect().left)
@@ -126,7 +136,7 @@ function FrameCorners({
     watch.observe(card)
     watch.observe(h)
     return () => watch.disconnect()
-  }, [card])
+  }, [card, h])
 
   const left =
     cardLeft !== null && RESERVES_TRAFFIC_LIGHTS ? leftCorner(cardLeft) : null
@@ -168,7 +178,7 @@ function FrameCorners({
         </svg>
       )}
       <div
-        ref={held}
+        ref={heldRef}
         className="app-draggable pointer-events-auto absolute top-0 flex items-center gap-0.5"
         style={{ right: FRAME_EDGE + HELD_INSET, height: FRAME_REACH }}
       >

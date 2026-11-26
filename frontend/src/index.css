@@ -355,6 +355,11 @@
   .app-no-drag {
     --wails-draggable: no-drag;
   }
+  /* What can be pressed in a band that moves the window is pressed, not dragged. */
+  .app-draggable
+    :is(button, a, input, select, textarea, [role="button"], [role="tab"]) {
+    --wails-draggable: no-drag;
+  }
 }
 
 /* Wails marks a drop target while a file is dragged over it. */
@@ -517,4 +522,55 @@
 
 .toast-warning {
   --toast-status: var(--warning);
+}
+
+/*
+  PANELS EDGE TO EDGE, tried here before TERRA, whose card keeps 8 px between
+  and around its panels: a card that holds only panels (WindowFrame's
+  `panels`) lays them edge to edge from its top edge, a hairline between
+  neighbours, so its own ground is never seen. The corner pieces reach down
+  over the top row, whose bands move the window and keep their content clear
+  of the pieces (CardTopRow), so the band above the card is not drawn. A
+  notice above the panels needs that room, and keeps it.
+*/
+.window-card.card-panels {
+  gap: 0;
+  padding: 0;
+}
+
+.card-panels:not(:has(> .card-notice)) > .card-drag-band {
+  display: none;
+}
+
+.card-panels > .card-notice {
+  margin: calc(var(--frame-reach) + 0.5rem) 0.5rem 0.5rem;
+}
+
+.card-panels :is(.panel-row, .panel-column) {
+  gap: 0;
+}
+
+.card-panels :is(.panel, .panel-band) {
+  border-width: 0;
+  border-radius: 0;
+}
+
+/* As tall as a panel's header beside it, so the hairlines under them meet. */
+.card-panels .panel-band {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  background: var(--s-panel);
+}
+
+.card-panels .panel-row > * + * {
+  border-left: 1px solid var(--border);
+}
+
+.card-panels .panel-column > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* The slot a paste goes to, ringed inside its edge, since it has no border here. */
+.card-panels .panel[data-active] {
+  box-shadow: inset 0 0 0 1px rgb(var(--p-accent) / 0.6);
 }

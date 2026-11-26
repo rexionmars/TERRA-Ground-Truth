@@ -347,9 +347,10 @@ export function VideoPage({
         </PathPlace>,
       ]}
       rail={<Rail />}
+      panels
     >
       {badFiles.length > 0 && (
-        <div className="flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="card-notice flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1">
             {badFiles.join(", ")}: not the file the project was made with, or not at its
@@ -362,7 +363,7 @@ export function VideoPage({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-2">
+      <div className="panel-row flex min-h-0 flex-1 gap-2">
         <Panel className="w-[300px] shrink-0">
           <PanelHeader
             title="Frames"

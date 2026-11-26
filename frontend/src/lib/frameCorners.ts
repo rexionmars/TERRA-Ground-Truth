@@ -85,6 +85,26 @@ export function rightCorner(contentLeft: number, cardRight: number): string {
 }
 
 /**
+ * How far the left piece reaches into the card along its top edge, in px from
+ * the window's left: where the piece's side meets that edge. Content laid
+ * along the card's top edge starts past it. Null where no left piece is drawn.
+ */
+export function leftPieceExtent(cardLeft: number): number | null {
+  const foot = LIGHTS_END + CLEARANCE
+  if (cardLeft >= foot) return null
+  return foot + RUN
+}
+
+/**
+ * How far the right piece, holding content that starts at `contentLeft`,
+ * reaches into the card along its top edge: where its side meets that edge.
+ * Content laid along the card's top edge ends before it.
+ */
+export function rightPieceExtent(contentLeft: number): number {
+  return contentLeft - CLEARANCE - RUN
+}
+
+/**
  * A tab rising from a picture's foot at its left, in the corner pieces'
  * construction at the rise `rise`: the ground under the picture reaching up
  * into it to hold a title, as the splash's base reaches up to hold the name.

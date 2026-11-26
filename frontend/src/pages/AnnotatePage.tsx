@@ -70,6 +70,7 @@ import { SampleDialog } from "@/components/SampleDialog"
 import { SecondReadingDialog } from "@/components/SecondReadingDialog"
 import { SettingsDialog } from "@/components/SettingsDialog"
 import { Slot } from "@/components/Slot"
+import { CardBand } from "@/components/CardTopRow"
 import { MenuItem, MenuNote } from "@/components/Menu"
 import { useBeforeLeave, useNavigation } from "@/components/Navigation"
 import { Rail } from "@/components/Rail"
@@ -1206,9 +1207,10 @@ export function AnnotatePage({
         </PathCrumb>,
       ]}
       rail={<Rail />}
+      panels
     >
       {sourceWarning && (
-        <div className="flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="card-notice flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1 select-text">{sourceWarning}</span>
           {info.source_status === "changed" && (
@@ -1222,7 +1224,7 @@ export function AnnotatePage({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-2">
+      <div className="panel-row flex min-h-0 flex-1 gap-2">
         {/* record list */}
         <Panel className="w-[300px] shrink-0">
           <PanelHeader
@@ -1397,8 +1399,11 @@ export function AnnotatePage({
         </Panel>
 
         {/* the record */}
-        <section aria-label="Record" className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex shrink-0 items-center gap-3 px-1">
+        <section
+          aria-label="Record"
+          className="panel-column flex min-w-0 flex-1 flex-col gap-2"
+        >
+          <CardBand className="flex shrink-0 items-center gap-3 px-1">
             <div className="min-w-0 flex-1">
               <h1 className="truncate font-display text-display font-semibold tracking-wide select-text">
                 {selected ? titleOf(selected) : "No record selected"}
@@ -1464,9 +1469,9 @@ export function AnnotatePage({
                 Next <Kbd>⌥↓</Kbd>
               </Button>
             </div>
-          </div>
+          </CardBand>
 
-          <div className="flex min-h-0 flex-[3] gap-2">
+          <div className="panel-row flex min-h-0 flex-[3] gap-2">
             <Slot
               side="source"
               active={activeSide === "source"}
@@ -1603,7 +1608,7 @@ export function AnnotatePage({
             />
           </div>
 
-          <div className="grid min-h-[230px] flex-[2] grid-cols-[1fr_300px] gap-2">
+          <div className="panel-row grid min-h-[230px] flex-[2] grid-cols-[1fr_300px] gap-2">
             <Panel>
               <PanelHeader title="Answer" />
               <div className="flex min-h-0 flex-1 flex-col p-3">
