@@ -135,6 +135,7 @@ export const api = {
   frameHistory: (id: number) => as<FrameRevision[]>(App.FrameHistory(id)),
   pickFrameImage: () => App.PickFrameImage(),
   previewImage: (path: string) => App.PreviewImage(path),
+  saveBlurredImage: (pngDataURL: string) => App.SaveBlurredImage(pngDataURL),
   hashVideoFile: () => as<FileHash | null>(App.HashVideoFile()),
   frameDraft: () => App.FrameDraft(),
   keepFrameDraft: (text: string) => App.KeepFrameDraft(text),

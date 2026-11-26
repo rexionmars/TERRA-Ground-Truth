@@ -93,6 +93,8 @@ export function Reveal(arg1:string):Promise<void>;
 
 export function SaveAnnotation(arg1:annotation.Draft):Promise<annotation.Entry>;
 
+export function SaveBlurredImage(arg1:string):Promise<string>;
+
 export function SaveFrame(arg1:annotation.FrameDraft):Promise<annotation.Frame>;
 
 export function SaveMapCapture(arg1:string,arg2:number,arg3:string,arg4:string,arg5:annotation.Imagery):Promise<annotation.Image>;

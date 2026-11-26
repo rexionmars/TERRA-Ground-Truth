@@ -40,6 +40,7 @@ import {
   UNKNOWN,
 } from "@/lib/videoFrame"
 import { ChoiceGroup, Choices, ToggleChip } from "@/components/Choices"
+import { BlurEditor } from "@/components/BlurEditor"
 import { Check, Warning } from "@/components/icons"
 import { MunicipalityPicker } from "@/components/MunicipalityPicker"
 import { Button, cn, Field, inputClass } from "@/components/ui"
@@ -385,6 +386,22 @@ export function FrameForm({
   const [checkError, setCheckError] = useState("")
   const [preview, setPreview] = useState("")
   const [busy, setBusy] = useState(false)
+  const [masking, setMasking] = useState(false)
+
+  /*
+    The mask hands back the blurred frame, which Go keeps in the cache folder;
+    that file becomes the frame's image, so the one chosen first never enters
+    the project. The blurred box stays for the annotator to tick, once every
+    face and plate is covered.
+  */
+  const useBlurred = async (png: string) => {
+    const path = await api.saveBlurredImage(png)
+    onChange({ ...formRef.current, imagePath: path, blurred: false })
+    setMasking(false)
+    onNotice(
+      "The blurred frame replaces the one chosen. Tick the box once every face and plate is covered."
+    )
+  }
   const formRef = useRef(form)
   formRef.current = form
   const set = (patch: Partial<FrameFormState>) => onChange({ ...form, ...patch })
@@ -905,6 +922,13 @@ export function FrameForm({
               <Button disabled={!placeOK} onClick={() => void chooseImage()}>
                 Choose image…
               </Button>
+              <Button
+                disabled={!placeOK || !form.imagePath || !preview}
+                onClick={() => setMasking(true)}
+                title="Drag rectangles over faces and plates to blur them"
+              >
+                Blur faces and plates…
+              </Button>
               <label className="flex items-center gap-2 text-label text-foreground">
                 <input
                   type="checkbox"
@@ -1129,6 +1153,13 @@ export function FrameForm({
           </div>
         </footer>
       </div>
+      {masking && preview && (
+        <BlurEditor
+          src={preview}
+          onApply={useBlurred}
+          onClose={() => setMasking(false)}
+        />
+      )}
     </div>
   )
 }

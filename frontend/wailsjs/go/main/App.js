@@ -174,6 +174,10 @@ export function SaveAnnotation(arg1) {
   return window['go']['main']['App']['SaveAnnotation'](arg1);
 }
 
+export function SaveBlurredImage(arg1) {
+  return window['go']['main']['App']['SaveBlurredImage'](arg1);
+}
+
 export function SaveFrame(arg1) {
   return window['go']['main']['App']['SaveFrame'](arg1);
 }

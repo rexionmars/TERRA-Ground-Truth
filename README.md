@@ -189,8 +189,10 @@ reserved municipality is taken out before it is written.
   and the municipality is not named. The image can only be chosen or dropped once the place
   has passed; until then the image area says what the place still needs.
   A place whose municipality is unknown is refused too, since the reserve cannot be checked.
-- **Only blurred images.** Faces and plates are blurred before the frame is chosen; a frame
-  cannot be saved until that is confirmed. The image can be seen before saving, because once
+- **Only blurred images.** Faces and plates are blurred before the frame is saved, outside
+  the application or with **Blur faces and plates…**, where each rectangle dragged over the
+  picture is blurred and only the blurred copy enters the project; a frame cannot be saved
+  until the blur is confirmed. The image can be seen before saving, because once
   saved it is never overwritten or deleted.
 - **Test years.** A frame recorded in 2023–2026 is flagged, after a warning that has to be
   confirmed, unless it is one of the three 2026 videos already seen, or was recorded in

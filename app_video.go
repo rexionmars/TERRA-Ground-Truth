@@ -1,13 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"mime"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -446,4 +449,61 @@ func (a *App) KeepFrameDraft(text string) error {
 		refs = nil
 	}
 	return p.WriteFrameDraft(text, refs)
+}
+
+/*
+SaveBlurredImage keeps a frame the page has blurred, sent as a PNG data URL,
+in the application's cache folder, and returns its path for the form to take
+as the frame's image. It is not the project's yet: SaveFrame copies it in
+when the frame is saved, so only the blurred picture ever enters the project.
+Each file gets a name never used before.
+*/
+func (a *App) SaveBlurredImage(dataURL string) (string, error) {
+	const prefix = "data:image/png;base64,"
+	if !strings.HasPrefix(dataURL, prefix) {
+		return "", errors.New("the blurred frame did not arrive as a PNG")
+	}
+	data, err := base64.StdEncoding.DecodeString(dataURL[len(prefix):])
+	if err != nil {
+		return "", fmt.Errorf("read the blurred frame: %w", err)
+	}
+	if len(data) > annotation.MaxImageBytes {
+		return "", fmt.Errorf("the blurred frame has %d MB; the limit is %d MB", len(data)>>20, annotation.MaxImageBytes>>20)
+	}
+	if !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
+		return "", errors.New("the blurred frame is not a PNG image")
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("keep the blurred frame: %w", err)
+	}
+	dir := filepath.Join(cache, appFolder, "blurred-frames")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("keep the blurred frame: %w", err)
+	}
+	stem := "frame-" + time.Now().UTC().Format("20060102T150405.000Z")
+	for n := 1; n <= 100; n++ {
+		name := stem + ".png"
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d.png", stem, n)
+		}
+		path := filepath.Join(dir, name)
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("keep the blurred frame: %w", err)
+		}
+		if _, err := f.Write(data); err != nil {
+			_ = f.Close()
+			_ = os.Remove(path)
+			return "", fmt.Errorf("keep the blurred frame: %w", err)
+		}
+		if err := f.Close(); err != nil {
+			return "", fmt.Errorf("keep the blurred frame: %w", err)
+		}
+		return path, nil
+	}
+	return "", errors.New("keep the blurred frame: 100 frames already have this millisecond's name")
 }

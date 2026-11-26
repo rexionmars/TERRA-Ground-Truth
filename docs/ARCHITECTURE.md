@@ -221,6 +221,13 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   of the three videos already seen, or recorded in 2024–2025 at road km 2,500–2,700 within
   25 km (the corridor's half-width) of the line. A frame of the test years needs the
   annotator's confirmation, kept as `test_period_accepted_at`.
+- **The mask** (`components/BlurEditor.tsx`, `lib/blurRegions.ts`) blurs faces and plates
+  in a new frame's image: each rectangle dragged over the picture is drawn down to 8 px on
+  its longest side and back up with smoothing, which leaves no feature to read back, as a
+  blur filter of a few pixels might. The result goes to Go as a PNG and is kept in the
+  application's cache folder (`SaveBlurredImage`), and that file becomes the frame's
+  image, so the picture it was made from never enters the project. The blurred box is
+  still the annotator's to tick, once every face and plate is covered.
 - **The form in progress** is written to `frame-draft.json` 0.4 s after each change, through
   a rename, and read when the page opens; the page writes nothing until it has read it, so
   a draft that could not be read is never replaced by a blank form. Before writing,
