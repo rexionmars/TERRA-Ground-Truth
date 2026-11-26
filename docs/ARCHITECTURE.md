@@ -389,12 +389,14 @@ The dark theme's ramp, roles, type scale and radii (`src/index.css`), its button
 dialog (`components/ui.tsx`), its icons (`components/icons.tsx`: KDE's Breeze glyphs,
 LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headings, Inter,
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
-`docs/DESIGN.md`. A change to a token is made in TERRA first and copied here. The fonts are
+`docs/DESIGN.md`. A change to a token is made in TERRA first and copied here, except the
+greys, which are tried here first: TERRA's lightness at each depth, in the blue-grey of the
+mark's frame (`src/index.css` says how they were made). The fonts are
 bundled from `@fontsource-variable`, so basemap tiles stay the only network traffic.
 
 - **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is, and the page
   draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of the window's ground
-  (`app`, #0E0E0E) around one card a step lighter (`field`, #141414), 8 px at the top, the
+  (`app`, #0C0E12) around one card a step lighter (`field`, #111418), 8 px at the top, the
   right and the foot, with the rail as its left side. The frame reaches 32 pt down into the
   card's top corners, in TERRA's construction (`lib/frameCorners.ts`, copied with its
   tests): sides falling at 60 degrees, a convex corner at the foot and a concave fillet at

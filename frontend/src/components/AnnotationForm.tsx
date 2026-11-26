@@ -76,7 +76,7 @@ export function AnnotationForm({
               className={cn(
                 "flex h-8 shrink-0 items-center gap-2 rounded-sm border px-2 text-left text-label transition-colors",
                 on
-                  ? "border-primary/55 bg-accent-dim text-foreground"
+                  ? "border-primary/80 bg-accent-dim text-foreground"
                   : "border-transparent text-foreground/90 hover:bg-hover hover:text-foreground"
               )}
             >

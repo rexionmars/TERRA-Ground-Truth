@@ -9,7 +9,7 @@ import { cn } from "@/components/ui"
 */
 const CHIP =
   "inline-flex h-7 shrink-0 items-center rounded-sm border px-2 text-label transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
-const ON = "border-primary/55 bg-accent-dim text-foreground"
+const ON = "border-primary/80 bg-accent-dim text-foreground"
 const OFF =
   "border-line/40 bg-control text-foreground/90 hover:bg-hover hover:text-foreground"
 

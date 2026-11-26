@@ -3,16 +3,19 @@
 /*
   TERRA's design system, so that this application and TERRA read as one family.
 
-  The ramp, the roles, the type scale, the radii, the fonts and the map's
+  The roles, the accent, the type scale, the radii, the fonts and the map's
   floating material are TERRA's dark theme, copied value for value from
-  frontend/src/index.css and docs/DESIGN.md in TERRA's repository; the ratios
-  quoted beside them are TERRA's measurements of these values. A change to one
-  of them is made in TERRA first and copied here, or the two drift apart.
+  frontend/src/index.css and docs/DESIGN.md in TERRA's repository. A change to
+  one of them is made in TERRA first and copied here, or the two drift apart.
 
-  The greys carry no hue, so the accent and the data are the only colour on
-  screen. The categorical colours on the map and on the answers are Okabe and
-  Ito's (lib/palette.ts, CATEGORY_COLORS), as TERRA's are, and every use of one
-  also carries a label or a shape.
+  The greys are the exception, tried here before TERRA: each keeps the OKLCH
+  lightness of TERRA's grey at its depth, in the blue-grey of the mark's frame
+  (the hue of TERRA EO's G3, #6B737E) at a chroma of 0.008 to 0.018. So little
+  that the accent and the data stay the only colour on screen. The ratios
+  quoted beside the ramp are measured on these values (WCAG 2.x). The
+  categorical colours on the map and on the answers are Okabe and Ito's
+  (lib/palette.ts, CATEGORY_COLORS), as TERRA's are, and every use of one also
+  carries a label or a shape.
 */
 
 :root {
@@ -21,26 +24,35 @@
     read the roles, so one role can be moved without moving every surface that
     happens to share its depth.
   */
-  --p-sunk: 14 14 14;
-  --p-ink: 20 20 20;
-  --p-control: 27 27 27;
-  --p-surface: 33 33 33;
-  --p-head: 39 39 39;
-  --p-surface-raised: 50 50 50;
-  /* A boundary that clears 3:1 on every surface (3.47 on the raised one); never text. */
-  --p-line: 85 85 85;
-  --p-line-strong: 133 133 133;
-  --p-text: 217 211 209;
-  /* Clears 4.5:1 on the raised surface (4.61): a text colour, never a ground. */
-  --p-muted: 155 155 155;
+  --p-sunk: 12 14 18;
+  --p-ink: 17 20 24;
+  --p-control: 24 27 32;
+  --p-surface: 30 33 38;
+  --p-head: 35 39 45;
+  --p-surface-raised: 46 50 57;
+  /* The strong line clears 3:1 on every surface (3.49 on the raised one); never text. */
+  --p-line: 79 86 94;
+  --p-line-strong: 126 134 144;
+  --p-text: 209 213 218;
+  /* Clears 4.5:1 on the raised surface (4.64): a text colour, never a ground. */
+  --p-muted: 149 156 165;
   /*
     The accent is a fill, a focus ring and an active state. A filled accent
-    takes the ink as its label (6.52; white measures 2.82). Text that has to
-    read as the accent uses the quiet tone, which clears 4.5 on every surface.
+    takes the ink as its label (6.54; white measures 2.82). Text that has to
+    read as the accent uses the quiet tone, which clears 4.5 on every surface
+    (4.77 on the raised one).
   */
   --p-accent: 252 111 32;
   --p-accent-quiet: 255 116 40;
-  --p-accent-dim: 74 33 13;
+  /*
+    The plate of a chosen answer, under an edge of the accent at 80 %. Tried
+    here before TERRA, whose plate is 74 33 13: the accent's hue at an OKLCH
+    chroma of 0.045, so it reads less brown on the blue-grey ramp, at a
+    lightness that keeps the muted tone on it legible (4.53; the label 8.51).
+    The edge measures 4.37 against the panel and 3.49 against the raised
+    surface; at 55 % it fell under 3:1, and the choice was told by hue alone.
+  */
+  --p-accent-dim: 72 45 33;
 
   /* The window's ground: the frame around the card, and the rail on it. */
   --s-app: rgb(var(--p-sunk));
@@ -70,14 +82,19 @@
   --accent-quiet: rgb(var(--p-accent-quiet));
   /*
     Destructive splits like the accent: the fill is dark enough to carry a
-    light label (5.33), and the quiet tone reads as text on every surface (5.17
+    light label (4.94), and the quiet tone reads as text on every surface (6.11
     on the raised one).
   */
   --destructive: #9f2b3a;
   --destructive-foreground: rgb(var(--p-text));
   --destructive-quiet: #f8989e;
-  /* A yellow of its own, so a warning never reads as the accent's "act on this". */
-  --warning: #f0cf4c;
+  /*
+    An amber of its own, tried here before TERRA, whose warning is #f0cf4c:
+    livelier on the blue-grey ramp. It keeps apart from the accent by hue
+    (OKLCH 74 against the accent's 44.5) and by lightness (1.41 against the
+    quiet tone), and clears 4.5 on every surface (6.74 on the raised one).
+  */
+  --warning: #faac27;
   --success: #6ad895;
 
   --border: rgb(var(--p-line) / 0.28);

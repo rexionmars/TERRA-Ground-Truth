@@ -304,7 +304,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                     className={cn(
                       "inline-flex h-7 items-center rounded-sm border px-2 text-label transition-colors",
                       kind === k
-                        ? "border-primary/55 bg-accent-dim text-foreground"
+                        ? "border-primary/80 bg-accent-dim text-foreground"
                         : "border-line/40 bg-control text-muted-foreground hover:bg-hover hover:text-foreground"
                     )}
                   >
