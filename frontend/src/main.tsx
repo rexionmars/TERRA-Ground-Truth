@@ -11,10 +11,6 @@ import "@fontsource-variable/jetbrains-mono"
 import "@fontsource-variable/exo-2"
 import "./index.css"
 import App from "./App"
-import { applyTheme, cachedTheme } from "./lib/theme"
-
-// The theme drawn last, before the first frame; the window's path asks Go next.
-applyTheme(cachedTheme())
 
 const root = document.getElementById("root")
 if (!root) throw new Error("index.html has no #root element")

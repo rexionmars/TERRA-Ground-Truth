@@ -116,8 +116,6 @@ export function SetAccountName(arg1:string):Promise<account.User>;
 
 export function SetAccountPicture(arg1:string,arg2:string):Promise<account.User>;
 
-export function SetTheme(arg1:string):Promise<void>;
-
 export function SetVideoExportDir(arg1:string):Promise<main.ProjectState>;
 
 export function SignIn(arg1:string,arg2:string):Promise<account.User>;
@@ -125,8 +123,6 @@ export function SignIn(arg1:string,arg2:string):Promise<account.User>;
 export function SignOut():Promise<void>;
 
 export function Summaries(arg1:string):Promise<Array<annotation.Summary>>;
-
-export function Theme():Promise<string>;
 
 export function UpdateSettings(arg1:annotation.Settings):Promise<main.ProjectState>;
 

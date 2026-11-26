@@ -15,11 +15,11 @@ import {
   leftCorner,
   rightCorner,
 } from "@/lib/frameCorners"
-import { applyTheme, cachedTheme, isTheme, THEMES, type Theme } from "@/lib/theme"
 import type { RecentProject } from "@/lib/types"
-import { CaretRight } from "@/components/icons"
+import { CaretRight, type Icon } from "@/components/icons"
 import { useAccount } from "@/components/AccountProvider"
 import { MenuGroup, MenuItem, MenuNote, MenuPopover, MenuRule } from "@/components/Menu"
+import { useNavigation } from "@/components/Navigation"
 import { cn } from "@/components/ui"
 
 /*
@@ -44,7 +44,6 @@ export function WindowFrame({
   path = [],
   pathEnd,
   rail,
-  backed = false,
   children,
 }: {
   /** The steps after the application's mark; the last is where the reader is. */
@@ -53,21 +52,13 @@ export function WindowFrame({
   pathEnd?: ReactNode
   /** The rail down the left; none where there is nothing to reach from it. */
   rail?: ReactNode
-  /**
-   * The card's text is laid straight on it rather than on panels, so in the
-   * Frosted theme the card takes the further dark layer (frost-backing).
-   */
-  backed?: boolean
   /** The card's content, laid in a column 8 px apart. */
   children: ReactNode
 }) {
   // State rather than a ref, so the corners watch the card once it is in the document.
   const [card, setCard] = useState<HTMLElement | null>(null)
   return (
-    <div
-      className="relative flex h-full flex-col bg-app"
-      data-backed={backed || undefined}
-    >
+    <div className="window-root relative flex h-full flex-col bg-app">
       <FrameCorners card={card}>
         <WindowPath steps={path} />
         {pathEnd}
@@ -78,8 +69,7 @@ export function WindowFrame({
           ref={setCard}
           className={cn(
             "window-card app-no-drag relative m-2 flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-md bg-field px-2 pt-[calc(var(--frame-reach)+0.5rem)] pb-2",
-            rail !== undefined && "ml-0",
-            backed && "frost-backing"
+            rail !== undefined && "ml-0"
           )}
           style={{ "--frame-reach": `${FRAME_REACH - FRAME_EDGE}px` } as CSSProperties}
         >
@@ -150,8 +140,7 @@ function FrameCorners({
     heldWidth === null
       ? null
       : rightCorner(span - FRAME_EDGE - HELD_INSET - heldWidth, span - FRAME_EDGE)
-  // Cut at the frame's edge: above it a piece would lie over the frame itself,
-  // which in the Frosted theme is darkened already.
+  // Cut at the frame's edge: above it a piece would lie over the frame itself.
   const clipPath = `inset(${FRAME_EDGE}px 0 0 0)`
 
   return (
@@ -166,10 +155,7 @@ function FrameCorners({
       />
       {left && (
         <svg className="absolute inset-0 size-full" style={{ clipPath }} aria-hidden>
-          <path
-            d={left}
-            className="frame-piece app-draggable pointer-events-auto fill-app"
-          />
+          <path d={left} className="app-draggable pointer-events-auto fill-app" />
         </svg>
       )}
       {right && (
@@ -178,10 +164,7 @@ function FrameCorners({
           style={{ width: span, clipPath }}
           aria-hidden
         >
-          <path
-            d={right}
-            className="frame-piece app-draggable pointer-events-auto fill-app"
-          />
+          <path d={right} className="app-draggable pointer-events-auto fill-app" />
         </svg>
       )}
       <div
@@ -199,14 +182,15 @@ function FrameCorners({
  * Where the reader is, as one path from the application to the place: the
  * mark and the application's name, then the steps the page gives. The mark
  * opens the application's menu, which holds what belongs to the application
- * rather than to the project: the TERRA account and the theme.
+ * rather than to the project: the TERRA account and Settings, as in TERRA.
  */
 function WindowPath({ steps }: { steps: ReactNode[] }) {
   const [open, setOpen] = useState(false)
   const account = useAccount()
-  const showAccount = (view: "sign-in" | "register" | "profile") => {
+  const nav = useNavigation()
+  const go = (then: () => void) => () => {
     setOpen(false)
-    account.show(view)
+    then()
   }
   const signOut = () => {
     setOpen(false)
@@ -214,21 +198,6 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
       .signOut()
       .then(() => account.setUser(null))
       .catch(() => account.refresh())
-  }
-  const [theme, setTheme] = useState<Theme>(cachedTheme)
-  useEffect(() => {
-    void api.theme().then((t) => {
-      if (isTheme(t)) {
-        setTheme(t)
-        applyTheme(t)
-      }
-    })
-  }, [])
-  const choose = (t: Theme) => {
-    setOpen(false)
-    setTheme(t)
-    applyTheme(t)
-    void api.setTheme(t)
   }
   return (
     <nav
@@ -278,33 +247,25 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
                 label={account.user.display_name}
                 note={account.user.email}
                 title="Open the profile"
-                onSelect={() => showAccount("profile")}
+                onSelect={go(() => nav.goSettings("profile"))}
               />
               <MenuItem label="Sign out" onSelect={signOut} />
             </>
           ) : account.problem ? (
             <MenuNote>{account.problem}</MenuNote>
           ) : (
-            <>
-              <MenuItem label="Sign in…" onSelect={() => showAccount("sign-in")} />
-              <MenuItem
-                label="Create an account…"
-                onSelect={() => showAccount("register")}
-              />
-            </>
+            <MenuItem
+              label="Sign in or register…"
+              onSelect={go(() => nav.goSettings("profile"))}
+            />
           )}
         </MenuGroup>
         <MenuRule />
-        <MenuGroup label="Theme">
-          {THEMES.map((t) => (
-            <MenuItem
-              key={t.id}
-              label={t.label}
-              checked={t.id === theme}
-              onSelect={() => choose(t.id)}
-            />
-          ))}
-        </MenuGroup>
+        <MenuItem
+          label="Settings…"
+          title="The profile and the TERRA account"
+          onSelect={go(() => nav.goSettings())}
+        />
       </MenuPopover>
       {steps.map((step, i) => (
         <Fragment key={i}>
@@ -406,14 +367,31 @@ export function PathPlace({
  * The project's step: the recent projects, and closing this one, which goes to
  * the start screen, where every project is listed and a new one is made.
  */
+/** One of the project's actions, in its menu in the path. */
+export interface ProjectAction {
+  icon: Icon
+  label: string
+  /** The tooltip, where it has to say more than the label. */
+  title?: string
+  disabled?: boolean
+  onSelect: () => void
+}
+
 export function ProjectCrumb({
   name,
   dir,
+  actions = [],
   onOpen,
   onClose,
 }: {
   name: string
   dir: string
+  /**
+   * What can be done with the project, listed under its name. As in TERRA,
+   * the rail holds only where a reader can go; what is done where they are is
+   * on that place, and the project's place in the path is its name.
+   */
+  actions?: ProjectAction[]
   onOpen: (dir: string) => void
   onClose: () => void
 }) {
@@ -423,10 +401,33 @@ export function ProjectCrumb({
   }, [dir])
   const others = recent.filter((r) => r.dir !== dir && r.exists)
   return (
-    <PathCrumb label={name} title={`${dir}\nOther projects, or close this one`}>
+    <PathCrumb
+      label={name}
+      title={`${dir}\nThe project's actions, other projects, or close this one`}
+    >
       {(close) => (
         <>
           <MenuItem label={name} title={dir} checked onSelect={close} />
+          {actions.length > 0 && (
+            <>
+              <MenuRule />
+              <MenuGroup label="Project">
+                {actions.map((a) => (
+                  <MenuItem
+                    key={a.label}
+                    icon={a.icon}
+                    label={a.label}
+                    title={a.title}
+                    disabled={a.disabled}
+                    onSelect={() => {
+                      close()
+                      a.onSelect()
+                    }}
+                  />
+                ))}
+              </MenuGroup>
+            </>
+          )}
           {others.length > 0 && (
             <>
               <MenuRule />

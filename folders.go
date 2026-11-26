@@ -12,7 +12,7 @@ import (
 /*
 bundleID is the CFBundleIdentifier in build/darwin/Info.plist and
 Info.dev.plist; formerBundleID is the one before it. The system web view keeps
-the page's storage (the theme, the basemap, the zoom, the last record) in a
+the page's storage (the basemap, the zoom, the last record) in a
 folder named after the identifier, so that folder is moved with the others.
 */
 const (

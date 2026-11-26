@@ -10,16 +10,11 @@ import {
 import { api, errorText } from "@/lib/api"
 import type { AccountUser } from "@/lib/types"
 
-/** Which of the account's dialogs is open. */
-export type AccountView = "sign-in" | "register" | "profile" | null
-
 export interface AccountContextValue {
   /** The TERRA account signed in on this machine, or null when nobody is. */
   user: AccountUser | null
   /** Why the account folder could not be read, when it could not. */
   problem: string
-  view: AccountView
-  show: (view: AccountView) => void
   /** Takes an account a call has just returned, or null after signing out. */
   setUser: (user: AccountUser | null) => void
   /** Reads who is signed in again. */
@@ -36,7 +31,6 @@ const AccountContext = createContext<AccountContextValue | null>(null)
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AccountUser | null>(null)
   const [problem, setProblem] = useState("")
-  const [view, show] = useState<AccountView>(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -62,8 +56,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ user, problem, view, show, setUser, refresh }),
-    [user, problem, view, refresh]
+    () => ({ user, problem, setUser, refresh }),
+    [user, problem, refresh]
   )
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>
 }

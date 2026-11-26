@@ -58,3 +58,14 @@ export function formatDuration(seconds: number): string {
   if (seconds < 90 * 60) return `${Math.round(seconds / 60)} min`
   return `${formatNumber(seconds / 3600, seconds < 10 * 3600 ? 1 : 0)} h`
 }
+
+/** Up to two letters of a name, for the square that stands for an account. */
+export function initials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("")
+}

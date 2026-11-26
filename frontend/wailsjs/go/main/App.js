@@ -218,10 +218,6 @@ export function SetAccountPicture(arg1, arg2) {
   return window['go']['main']['App']['SetAccountPicture'](arg1, arg2);
 }
 
-export function SetTheme(arg1) {
-  return window['go']['main']['App']['SetTheme'](arg1);
-}
-
 export function SetVideoExportDir(arg1) {
   return window['go']['main']['App']['SetVideoExportDir'](arg1);
 }
@@ -236,10 +232,6 @@ export function SignOut() {
 
 export function Summaries(arg1) {
   return window['go']['main']['App']['Summaries'](arg1);
-}
-
-export function Theme() {
-  return window['go']['main']['App']['Theme']();
 }
 
 export function UpdateSettings(arg1) {

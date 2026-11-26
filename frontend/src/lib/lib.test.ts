@@ -6,6 +6,7 @@ import {
   formatLength,
   formatNumber,
   formatValue,
+  initials,
 } from "./format"
 import { googlePin, googleSatellite } from "./links"
 import {
@@ -151,5 +152,16 @@ describe("record list", () => {
     ])
     expect(seededOrder([5, 3, 100, 42, 8, 1], 7)).toEqual([42, 3, 5, 8, 100, 1])
     expect(seededOrder([10, 20, 30, 40], 0)).toEqual([40, 30, 10, 20])
+  })
+})
+
+describe("initials", () => {
+  it("takes the first letters of the first two words, in capitals", () => {
+    expect(initials("  ana  lima souza ")).toBe("AL")
+    expect(initials("bruno")).toBe("B")
+  })
+
+  it("is empty for a name with no letters to take", () => {
+    expect(initials("   ")).toBe("")
   })
 })

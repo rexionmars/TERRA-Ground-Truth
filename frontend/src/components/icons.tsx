@@ -183,3 +183,55 @@ export const LineLabelsHide = line(
 export const LineLabelsShow = line(
   `<rect x="1.5" y="2.5" width="13.0" height="11.0" rx="1.5" ${STROKE}/><path d="M6 2.5 V13.5 M9 5.5 L11.5 8 L9 10.5" ${STROKE}/>`
 )
+
+/*
+  TERRA's line icons for the rail and the settings (lineIcons.tsx there),
+  copied value for value: the projects (an open folder), the open project of
+  points (Explore's compass, since its page is the map), and signing out.
+*/
+export const LineFolderOpen = line(
+  '<path d="M2.5 12.5 V3.5 Q2.5 2.5 3.5 2.5 H5.75 L7.25 4 H11.5 Q12.5 4 12.5 5 V6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 12.5 L4.5 7.5 Q4.75 6.5 5.75 6.5 H14 Q15 6.5 14.6 7.5 L12.5 12.5 Q12.25 13.5 11.25 13.5 H3.5 Q2.5 13.5 2.5 12.5 Z" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
+)
+
+export const LineExplore = line(
+  '<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.9 5.1 L8.85 8.85 L7.15 7.15 Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5.1 10.9 L7.15 7.15 L8.85 8.85 Z" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
+)
+
+export const LineSignOut = line(
+  '<path d="M6.5 2.5 H3.5 Q2.5 2.5 2.5 3.5 V12.5 Q2.5 13.5 3.5 13.5 H6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 8 H13.5 M11 5.5 L13.5 8 L11 10.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
+)
+
+/** actions/16/user */
+export const User = breeze(
+  '<path d="m429.71429 533.79074a3 3 0 0 0 -3 3 3 3 0 0 0 3 3 3 3 0 0 0 3 -3 3 3 0 0 0 -3 -3m0 1a2 2 0 0 1 2 2 2 2 0 0 1 -2 2 2 2 0 0 1 -2 -2 2 2 0 0 1 2 -2m0 6a5 4.5 0 0 0 -5 4.5 5 4.5 0 0 0 .0332 .5h9.93a5 4.5 0 0 0 .0371 -.5 5 4.5 0 0 0 -5 -4.5m.00005 1a4 3.5 0 0 1 3.95508 3h-7.91a4 3.5 0 0 1 3.95508 -3" transform="translate(-421.71-531.79)"/>'
+)
+
+/* The glyphs the profile uses, copied from TERRA (icons.tsx and lineIcons.tsx there). */
+
+/** devices/16/camera-photo */
+export const Camera = breeze(
+  '<path d="M 11 2 L 11 3 L 1 3 L 1 13 L 15 13 L 15 3 L 14 3 L 14 2 L 11 2 z M 2 4 L 14 4 L 14 12 L 2 12 L 2 4 z M 6 5 A 3 3 0 0 0 3 8 A 3 3 0 0 0 6 11 A 3 3 0 0 0 9 8 A 3 3 0 0 0 6 5 z M 6 6 A 2 2 0 0 1 8 8 A 2 2 0 0 1 6 10 A 2 2 0 0 1 4 8 A 2 2 0 0 1 6 6 z"/>'
+)
+
+/** status/16/process-working-symbolic */
+export const CircleNotch = breeze(
+  '<path d="m7.3085938 2c-0.1278459 0-0.2324219 0.102623-0.2324219 0.2304688l-0.4082031 1.8398437c-0.1735519 0.0578594-0.3433921 0.1268202-0.5078126 0.2070313l-1.5859374-1.0097657c-0.1078591-0.06864-0.2357706-0.090401-0.3261719 0l-0.9804688 0.9804688c-0.090401 0.0904-0.090401 0.2357719 0 0.3261719l1.0117188 1.5898437c-0.0810224 0.1634737-0.1501348 0.3312072-0.2089844 0.5039063l-1.8398437 0.4082031c-0.1278457 0-0.2304688 0.1045759-0.2304688 0.2324219v1.3828124c0 0.127846 0.1056672 0.2046879 0.2304688 0.2324219l1.8398437 0.4082031c0.056982 0.1710104 0.1244331 0.3378304 0.203125 0.5l-1.0136719 1.5937498c-0.06864 0.107859-0.090401 0.235771 0 0.326172l0.9785156 0.980469c0.090401 0.0904 0.2377237 0.0904 0.328125 0l1.59375-1.015625c0.1648671 0.08213 0.3335122 0.153348 0.5078126 0.212891l0.4082031 1.839843c0 0.127846 0.1045761 0.230469 0.2324219 0.230469h1.3828124c0.1278457 0 0.2046884-0.105668 0.2324219-0.230469l0.4082031-1.839843c0.1735519-0.05786 0.3433919-0.126821 0.5078126-0.207032l1.5859372 1.009766c0.0904 0.0904 0.23577 0.0904 0.326172 0l0.980469-0.980469c0.0904-0.0904 0.06864-0.218313 0-0.326172l-1.011719-1.5898435c0.08102-0.163474 0.150135-0.3312067 0.208985-0.5039063l1.839843-0.4082031c0.124802-0.0277339 0.230469-0.1045758 0.230469-0.2324219v-1.3828124c0-0.127846-0.102623-0.2324219-0.230469-0.2324219l-1.839843-0.4082031c-0.058477-0.1757657-0.129548-0.3472727-0.210938-0.5136719l1.005859-1.5800781c0.0904-0.0904 0.0904-0.2357699 0-0.3261719l-0.978515-0.9804688c-0.0904-0.090401-0.218313-0.06864-0.326172 0l-1.5878908 1.0097657c-0.1620565-0.080227-0.3288785-0.1485836-0.5-0.2070313l-0.4082031-1.8398437c-0.027734-0.1248015-0.1045761-0.2304688-0.2324219-0.2304688h-1.3828124zm0.6914062 4a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2z"/>'
+)
+
+/** actions/16/document-import */
+export const UploadSimple = breeze(
+  '<path d="M 13 5 L 13 12 L 8.91406 12 L 10.5352 13.6211 L 9.82812 14.3281 L 7 11.5 L 9.82812 8.67188 L 10.5352 9.37891 L 8.91406 11 L 12 11 L 12 6 L 9 6 L 9 3 L 4 3 L 4 13 L 7 13 L 7 14 L 3 14 L 3 2 L 10 2 L 13 5 Z"/>'
+)
+
+/** actions/16/insert-image */
+export const ImageSquare = breeze(
+  '<path d="M 2 2 L 2 13.28125 L 2 14 L 8 14 L 8 10 L 7.65625 10.34375 L 6.3125 9 L 6.28125 9 L 3 12.28125 L 3 3 L 13 3 L 13 8 L 14 8 L 14 2 L 2 2 z M 6 4 C 4.8954305 4 4 4.8954305 4 6 C 4 7.1045695 4.8954305 8 6 8 C 7.1045695 8 8 7.1045695 8 6 C 8 4.8954305 7.1045695 4 6 4 z M 11 9 L 11 11 L 9 11 L 9 12 L 11 12 L 11 14 L 12 14 L 12 12 L 14 12 L 14 11 L 12 11 L 12 9 L 11 9 z"/>'
+)
+
+export const LineSave = line(
+  '<path d="M2.5 3.5 Q2.5 2.5 3.5 2.5 H11 L13.5 5 V12.5 Q13.5 13.5 12.5 13.5 H3.5 Q2.5 13.5 2.5 12.5 Z" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 2.5 V5.5 H10 V2.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><rect x="4.5" y="8.5" width="7" height="5" rx="0.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
+)
+
+export const LineDelete = line(
+  '<path d="M2.5 4.5 H13.5 M6.25 4.5 V2.5 H9.75 V4.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4.5 L4.75 13.5 Q4.85 14.5 5.85 14.5 H10.15 Q11.15 14.5 11.25 13.5 L12 4.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.75 7 V12 M9.25 7 V12" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
+)

@@ -48,18 +48,21 @@ open -a "build/bin/TERRA Ground Truth.app" --args /path/to/project-folder   # op
 
 Started without a folder, the application opens the project used last and goes straight
 to its annotation page. The window is drawn as TERRA's: a frame around one card, with the
-path (the application, the project, the layer) in its top right corner and the project's
-actions on the rail down the left, whose names the control at its foot shows. The
-project's name in the path opens the list of recent projects and **Close project**, which
-returns to the start screen. When that project's folder has moved, the start screen comes
-up instead. The application's name in the path opens the TERRA account (see below) and the
-theme, TERRA's or Frosted (dark glass panels over the desktop's wallpaper, which shows
-through the window); the choice is kept for the next start.
+path (the application, the project, the layer) in its top right corner and the rail down
+the left. The rail holds the places, as TERRA's does: **Projects**, the start screen, and
+the open project; at its foot, the control that shows their names and the account, which
+opens **Settings**. The project's page stays as it was while another place is open over it.
+The project's name in the path opens what is done with it (**Sample…**, **Second
+reading…**, **Export** and **Project settings…**; **Files…** and **Export** for video
+frames), the list of recent projects and **Close project**, which returns to the start
+screen. When that project's folder has moved, the start screen comes up instead. The
+application's name in the path opens the TERRA account (see below) and Settings, which
+holds the profile.
 
 The application was called TERRA Notation until version 0.1.0, and TERRA Point Check until
 2026-11-26. Project folders made under either name open unchanged. The list of recent
-projects carries over from both; the preferences, the page log, the kept video frames and
-the page's own storage (the theme, the basemap, the zoom, the last record) move from TERRA
+projects carries over from both; the page log, the kept video frames and the page's own
+storage (the basemap, the zoom, the last record) move from TERRA
 Point Check's folders the first time TERRA Ground Truth starts. macOS asks once more for
 Screen Recording permission after each rename, since the permission belongs to the
 application's identifier, which changed with the name (`build/darwin/Info.plist`).
@@ -73,9 +76,11 @@ optional. With nobody signed in, the application works as it always has.
 It is kept in `TERRA-Account` under the user's configuration folder
 (`~/Library/Application Support/TERRA-Account` on macOS): the email, the display name, the
 password as a bcrypt hash, the photo, the cover and the badge of an institution. Nothing of
-it leaves the computer. The top right of the start screen signs in, registers and opens
-the profile, which signs out; the menu under the application's name in the path does the
-same on every page.
+it leaves the computer. The account at the foot of the rail opens Settings on the profile,
+in TERRA's form: a banner on one of TERRA's scenes or on a cover of one's own, the photo,
+the badge and the name, then the identity, the year's saves and the latest projects. With
+nobody signed in, the profile signs in or registers. The menu under the application's name
+in the path holds the same.
 
 Signed in:
 
@@ -101,7 +106,7 @@ in TERRA Earth Observation shows here.
    searched (accents ignored), filtered by category, by "without a reference screenshot", or
    by an SQL condition on the layer's own columns (`matched = 0 AND distance_to_road_km > 5`),
    and ordered by feature id or in a random order drawn from the project's seed.
-3. **Draw a sample** (Sample, on the rail) before looking at the records, when the shares
+3. **Draw a sample** (Sample, in the project's menu) before looking at the records, when the shares
    of categories are to be estimates for the layer. Choose the population (every record, or
    an SQL condition), and either a number of records or a column to stratify by, with the
    same number from each stratum or a total shared in proportion to their sizes. Preview
@@ -165,7 +170,7 @@ capture shows the desktop and no windows.
 ## Reading records again
 
 How much an answer depends on who gives it, or when, is measured with a **second
-reading** (Second reading, on the rail). It makes a project of its own in a new folder:
+reading** (Second reading, in the project's menu). It makes a project of its own in a new folder:
 the same GeoPackage, categories, hidden columns and seed, no answers, and as its sample a
 number of records drawn at random from those answered here (from the sample's, when the
 layer has one). Another person opens it, or the same one some weeks later, and works

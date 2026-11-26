@@ -34,13 +34,8 @@ func main() {
 		Height:    920,
 		MinWidth:  1100,
 		MinHeight: 700,
-		/*
-			Transparent, with a translucent window and webview (Mac below), so
-			macOS draws the wallpaper, blurred, behind the page. TERRA's theme
-			paints an opaque ground over it; the Frosted theme lets it show
-			(index.css).
-		*/
-		BackgroundColour: &options.RGBA{R: 14, G: 14, B: 14, A: 0},
+		// The page's ground, --p-sunk, drawn before the page is.
+		BackgroundColour: &options.RGBA{R: 14, G: 14, B: 14, A: 255},
 		/*
 			TERRA_GROUND_TRUTH_START_HIDDEN=1 keeps the window off the screen. Under
 			wails dev the page is also served at http://localhost:34115 with
@@ -78,10 +73,8 @@ func main() {
 				centred 16 pt down, on the centre line of the 32 pt corner piece
 				the frame reaches into the card to hold them.
 			*/
-			TitleBar:             mac.TitleBarHidden(),
-			Appearance:           mac.NSAppearanceNameDarkAqua,
-			WebviewIsTransparent: true,
-			WindowIsTranslucent:  true,
+			TitleBar:   mac.TitleBarHidden(),
+			Appearance: mac.NSAppearanceNameDarkAqua,
 			About: &mac.AboutInfo{
 				Title:   "TERRA Ground Truth",
 				Message: "Checks the points of a GeoPackage against current map imagery",

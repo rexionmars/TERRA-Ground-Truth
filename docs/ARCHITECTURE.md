@@ -278,7 +278,7 @@ folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Obser
   projects read-only, never upgrades one, and counts its history rows with the account's
   id. A project it cannot read is returned with the reason, not counted as zero.
 - **A folder that cannot be opened** (one written by a newer format, say) leaves the
-  application with nobody signed in and the reason on the start screen and in the
+  application with nobody signed in and the reason in Settings › Profile and in the
   application's menu; saves go on recording
   `''`. A folder that opened but cannot say who is signed in at a save refuses the save,
   since the row would claim nobody was.
@@ -400,19 +400,39 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   tests): sides falling at 60 degrees, a convex corner at the foot and a concave fillet at
   the top. The left piece holds the traffic lights on its centre line, 16 pt down; the right
   one holds the path: the mark and the name, which open the application's menu (the TERRA
-  account and the theme),
-  then the project, whose menu lists the recent projects and closes this one, then the
+  account and Settings), then the project, whose menu holds the project's actions, lists
+  the recent projects and closes this one, then the
   place, the layer with its own menu or "Video frames". The menus are TERRA's
   (`components/Menu.tsx`). The card's content starts below the pieces; the band above it,
   the frame's edge and the pieces move the window. Panels lie in the card with 8 px between
   them and around them.
-- **Rail.** The project's actions are TERRA's rail (`components/Rail.tsx`), 52 px of round
-  glyphs on the frame's ground, 208 px with their names when the control at its foot shows
-  them; the choice is kept in the browser's storage. Points: Sample, Second reading and
-  Export, with Settings at the foot; video frames: Files and Export. Compare, Settings and
-  the labels pair are TERRA's glyphs; Sample, Export and Files are drawn here in TERRA's line
-  grammar (`components/icons.tsx`). How far the annotation has gone, which the bar used to
-  carry, is at the foot of the records panel.
+- **Rail.** TERRA's rail (`components/Rail.tsx`, ShellRail there): where a reader can go,
+  as against what can be done where they are. The places are Projects (the start screen)
+  and the open project, and at the foot the account, a 28 px square with the photo or the
+  initials, which opens Settings. 52 px of round glyphs on the frame's ground, 208 px with
+  their names when the control at its foot shows them; the choice is kept in the browser's
+  storage. The place the reader is at takes a raised ground, not the accent, which the
+  palette spends on what can be acted on.
+- **Places.** `App.tsx` holds where the reader is (`components/Navigation.tsx`). The open
+  project's page stays mounted while the reader is at another place, so the map, the
+  record and the form are as they were. The projects and Settings are a window of their
+  own over it in the same frame, and the page under them is hidden and inert, so neither a
+  press nor a key reaches it. Go opens a project in the same call that closes the one open,
+  so before the start screen or the profile opens another, the page of points saves the
+  answer being edited (`useBeforeLeave`), and nothing is opened when that save is refused.
+- **The project's actions** are in its menu in the path: Sample, Second reading, Export and
+  Project settings; for video frames, Files and Export. Sample, Export and Files are drawn
+  in TERRA's line grammar (`components/icons.tsx`). How far the annotation has gone, which
+  the bar used to carry, is at the foot of the records panel.
+- **Settings** (`components/SettingsScreen.tsx`) is TERRA's: a column of pages, for now the
+  Profile alone, and the page beside it. The profile is TERRA's (`components/ProfileSection.tsx`):
+  a banner on one of TERRA's scenes (`lib/orbitScenes.ts`, its files copied into
+  `public/terra-catalogue` with their credits) or on the account's own cover, chosen per
+  account and kept in the browser's storage, with the photo and the name on the page's
+  ground where it rises into the banner (`components/TabbedBanner.tsx`, `risingTab` in
+  `lib/frameCorners.ts`); then the identity, the year's saves and the latest projects, in
+  TERRA's setting cards (`components/SettingGroup.tsx`). With nobody signed in, the profile
+  signs in or registers.
 - **The mark** (`public/app-mark.png`) is the application's own, not TERRA's, in TERRA
   EO's rounded-triangle mission patch: the same triangle, bands, corner radii, faces and
   colours, rebuilt with the parameters of TERRA EO's patch (a grey contour, a dark band, a
@@ -456,23 +476,9 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   every change. At 16 px the pickup does not read; the triangle and the mud do.
   `build/appicon.vectorcraft` and `build/appicon.svg` are an earlier icon, a pin with a
   check mark over fields.
-- **Frosted theme.** A second theme, chosen in the menu the mark opens, redefines
-  the roles under `:root[data-theme="frosted"]` (`index.css`), so every component draws
-  under both and TERRA's stays the default. The window and its web view are translucent
-  (`main.go`), so macOS draws the desktop's wallpaper, blurred, behind the page; TERRA's
-  theme paints an opaque ground over it, `<html>` included (index.html paints it before the
-  bundle loads). The Frosted ground is a dark veil at 62 % over the wallpaper, so 38 % of it
-  shows in the gaps and 19 % through panels, which are darker glass at 50 % with an SVG
-  grain, a light rim and a top highlight; the accent is the mark's amber, and the radii grow
-  to 7 and 14 px. Text never sits on the bare veil: the frame around the card (a spread
-  shadow of the card, so it follows its radius) and its corner pieces, which hold the rail
-  and the path, the start screen's card and a warning band carry `frost-backing`'s further
-  45 %, so the card reads lighter than its frame, as in TERRA's theme. The wallpaper is
-  unknown, so contrast is computed for a plain white one with no dimming by macOS; the
-  lowest is muted text on a control, 4.61:1 (every ratio is in the stylesheet). The choice
-  is kept in `preferences.json` beside the recent list (`app_preferences.go`); the
-  browser's storage holds a copy only so the first frame is drawn in it.
-- **Not taken.** TERRA's light theme, its pointer set and its splash.
+- **Not taken.** TERRA's light theme, its pointer set and its splash, and TERRA Sim's
+  translucent window: the window is opaque, its ground drawn before the page
+  (`BackgroundColour` in `main.go`).
 
 ## Screenshots of other windows
 

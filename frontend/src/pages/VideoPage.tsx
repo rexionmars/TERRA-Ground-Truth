@@ -317,6 +317,23 @@ export function VideoPage({
           key="p"
           name={info.name}
           dir={info.dir}
+          actions={[
+            {
+              icon: LineFiles,
+              label: "Files…",
+              title:
+                "Files: the road line, the reserve list and the municipal boundaries the places are checked against",
+              onSelect: () => setFilesOpen(true),
+            },
+            {
+              icon: LineExport,
+              label: "Export",
+              title:
+                "Export: the frames, their sites and their history, to a new folder",
+              disabled: busy,
+              onSelect: () => void exportFrames(),
+            },
+          ]}
           onOpen={(dir) =>
             void api
               .openProject(dir)
@@ -329,30 +346,10 @@ export function VideoPage({
           Video frames
         </PathPlace>,
       ]}
-      rail={
-        <Rail
-          actions={[
-            {
-              icon: LineFiles,
-              label: "Files",
-              title:
-                "Files: the road line, the reserve list and the municipal boundaries the places are checked against",
-              onClick: () => setFilesOpen(true),
-            },
-            {
-              icon: LineExport,
-              label: "Export",
-              title:
-                "Export: the frames, their sites and their history, to a new folder",
-              disabled: busy,
-              onClick: () => void exportFrames(),
-            },
-          ]}
-        />
-      }
+      rail={<Rail />}
     >
       {badFiles.length > 0 && (
-        <div className="frost-backing flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1">
             {badFiles.join(", ")}: not the file the project was made with, or not at its

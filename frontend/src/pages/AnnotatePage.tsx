@@ -71,6 +71,7 @@ import { SecondReadingDialog } from "@/components/SecondReadingDialog"
 import { SettingsDialog } from "@/components/SettingsDialog"
 import { Slot } from "@/components/Slot"
 import { MenuItem, MenuNote } from "@/components/Menu"
+import { useBeforeLeave, useNavigation } from "@/components/Navigation"
 import { Rail } from "@/components/Rail"
 import { PathCrumb, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
 import {
@@ -574,6 +575,9 @@ export function AnnotatePage({
       setBusy(false)
     }
   }
+  // Before another project takes this one's place, from the rail.
+  useBeforeLeave(save)
+  const nav = useNavigation()
 
   const selectFid = async (next: number) => {
     if (next === fid) return
@@ -937,6 +941,8 @@ export function AnnotatePage({
 
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
   keyRef.current = (e) => {
+    // The page stays mounted under the projects and Settings, and is not theirs to steer.
+    if (nav.place !== "project") return
     if (
       compare ||
       settingsOpen ||
@@ -1118,6 +1124,48 @@ export function AnnotatePage({
           key="project"
           name={info.name}
           dir={info.dir}
+          actions={[
+            {
+              icon: LineSample,
+              label: "Sample…",
+              title:
+                "Sample: the records drawn to be annotated, and how far it has gone",
+              disabled: !layer || !!project.source_error,
+              onSelect: () => {
+                if (!layer) return
+                // The pace has moved with every save since the sample was read.
+                void api
+                  .currentSample(layer.name)
+                  .then((s) => {
+                    setSampleState(s)
+                    setSampleOpen(true)
+                  })
+                  .catch((e) => setError(errorText(e)))
+              },
+            },
+            {
+              icon: LineCompare,
+              label: "Second reading…",
+              title: "Second reading: answered records read again, and the agreement",
+              disabled: !layer,
+              onSelect: () => setSecondReadingOpen(true),
+            },
+            {
+              icon: LineExport,
+              label: "Export",
+              title:
+                "Export: the answers, a GeoPackage and a report with the screenshots, to a new folder",
+              disabled: busy,
+              onSelect: () => void runExport(),
+            },
+            {
+              icon: LineSettings,
+              label: "Project settings…",
+              title:
+                "The project's settings: the annotator, the categories, the seed, and how each layer is shown",
+              onSelect: () => setSettingsOpen(true),
+            },
+          ]}
           onOpen={(dir) =>
             void save()
               .then(async (ok) => ok && onProjectChange(await api.openProject(dir)))
@@ -1157,55 +1205,10 @@ export function AnnotatePage({
           }
         </PathCrumb>,
       ]}
-      rail={
-        <Rail
-          actions={[
-            {
-              icon: LineSample,
-              label: "Sample",
-              title:
-                "Sample: the records drawn to be annotated, and how far it has gone",
-              disabled: !layer || !!project.source_error,
-              onClick: () => {
-                if (!layer) return
-                // The pace has moved with every save since the sample was read.
-                void api
-                  .currentSample(layer.name)
-                  .then((s) => {
-                    setSampleState(s)
-                    setSampleOpen(true)
-                  })
-                  .catch((e) => setError(errorText(e)))
-              },
-            },
-            {
-              icon: LineCompare,
-              label: "Second reading",
-              title: "Second reading: answered records read again, and the agreement",
-              disabled: !layer,
-              onClick: () => setSecondReadingOpen(true),
-            },
-            {
-              icon: LineExport,
-              label: "Export",
-              title:
-                "Export: the answers, a GeoPackage and a report with the screenshots, to a new folder",
-              disabled: busy,
-              onClick: () => void runExport(),
-            },
-          ]}
-          foot={[
-            {
-              icon: LineSettings,
-              label: "Settings",
-              onClick: () => setSettingsOpen(true),
-            },
-          ]}
-        />
-      }
+      rail={<Rail />}
     >
       {sourceWarning && (
-        <div className="frost-backing flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1 select-text">{sourceWarning}</span>
           {info.source_status === "changed" && (

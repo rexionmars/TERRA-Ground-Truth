@@ -66,8 +66,6 @@ export const api = {
     as<AccountUser>(App.ClearAccountPicture(which)),
   accountProfile: () => as<AccountProfile>(App.AccountProfile()),
 
-  theme: () => App.Theme(),
-  setTheme: (t: string) => App.SetTheme(t),
   recentProjects: () => as<RecentProject[]>(App.RecentProjects()),
   defaultAnnotator: () => App.DefaultAnnotator(),
   pickGeoPackage: () => App.PickGeoPackage(),

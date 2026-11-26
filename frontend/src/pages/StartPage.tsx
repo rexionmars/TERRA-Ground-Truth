@@ -8,6 +8,8 @@ import type {
   ReferenceName,
 } from "@/lib/types"
 import { useAccount } from "@/components/AccountProvider"
+import { leaveProject, useNavigation } from "@/components/Navigation"
+import { Rail } from "@/components/Rail"
 import { WindowFrame } from "@/components/WindowFrame"
 import { Button, cn, ErrorLine, inputClass } from "@/components/ui"
 
@@ -107,6 +109,20 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
     })
   }, [accountID])
 
+  const nav = useNavigation()
+  /*
+    Another project takes the open one's place only once that one is left: the
+    page of points saves the answer being edited first. Go opens the new
+    project in the same call that closes the old, so this comes before it.
+  */
+  const left = async (): Promise<boolean> => {
+    if (await leaveProject(nav)) return true
+    setError(
+      "The answer being edited in the open project could not be saved, so nothing was opened. Go back to the project, in the rail, to see why."
+    )
+    return false
+  }
+
   const run = async (f: () => Promise<void>) => {
     setError("")
     setBusy(true)
@@ -121,7 +137,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const open = (folder: string) =>
     run(async () => {
-      onOpen(await api.openProject(folder))
+      if (await left()) onOpen(await api.openProject(folder))
     })
 
   const chooseSource = () =>
@@ -145,7 +161,8 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const create = () =>
     run(async () => {
-      onOpen(await api.createProject({ dir, name, source_path: source, annotator }))
+      if (await left())
+        onOpen(await api.createProject({ dir, name, source_path: source, annotator }))
     })
 
   const chooseReference = (which: ReferenceName, set: (p: string) => void) =>
@@ -172,6 +189,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const createVideo = () =>
     run(async () => {
+      if (!(await left())) return
       onOpen(
         await api.createVideoProject({
           dir,
@@ -188,24 +206,21 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const pointLayers = layers?.filter((l) => l.points && !l.problem) ?? []
 
   return (
-    <WindowFrame backed>
+    <WindowFrame rail={<Rail />}>
       {/* The scroll reaches the card's edges, so its bar sits at the card's side. */}
       <div className="panel-scroll -mx-2 -mb-2 min-h-0 flex-1 overflow-y-auto px-8 pb-10">
         <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-8">
-          <header className="col-span-2 flex items-start gap-6">
-            <div className="min-w-0 flex-1">
-              <p className="eyebrow">Annotation of GeoPackage points</p>
-              <h1 className="mt-1.5 font-display text-hero font-semibold tracking-wide">
-                Check each point against current imagery
-              </h1>
-              <p className="mt-3 max-w-[720px] text-read text-muted-foreground">
-                For each point of a GeoPackage (a CNEFE school, a health facility), keep
-                a screenshot of what the layer shows, a screenshot of what Google Maps
-                shows at the same coordinates, and what is really there. The GeoPackage
-                is only read; answers and screenshots go to a project folder.
-              </p>
-            </div>
-            <AccountChip />
+          <header className="col-span-2">
+            <p className="eyebrow">Annotation of GeoPackage points</p>
+            <h1 className="mt-1.5 font-display text-hero font-semibold tracking-wide">
+              Check each point against current imagery
+            </h1>
+            <p className="mt-3 max-w-[720px] text-read text-muted-foreground">
+              For each point of a GeoPackage (a CNEFE school, a health facility), keep a
+              screenshot of what the layer shows, a screenshot of what Google Maps shows
+              at the same coordinates, and what is really there. The GeoPackage is only
+              read; answers and screenshots go to a project folder.
+            </p>
           </header>
 
           <section className="min-w-0">
@@ -218,7 +233,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                 onClick={() =>
                   void run(async () => {
                     const folder = await api.pickFolder("Choose a project folder")
-                    if (folder) onOpen(await api.openProject(folder))
+                    if (folder && (await left())) onOpen(await api.openProject(folder))
                   })
                 }
               >
@@ -499,58 +514,5 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
         </div>
       </div>
     </WindowFrame>
-  )
-}
-
-/**
- * Who is signed in, at the start screen's top right: the photo and the name,
- * which open the profile, or the way to sign in. The account is optional, and
- * the menu under the application's mark holds the same choices.
- */
-function AccountChip() {
-  const { user, problem, show } = useAccount()
-  if (problem)
-    return (
-      <p className="max-w-64 shrink-0 text-meta text-destructive-quiet" title={problem}>
-        TERRA account unavailable: {problem}
-      </p>
-    )
-  if (!user)
-    return (
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <Button onClick={() => show("sign-in")}>Sign in</Button>
-        <span className="text-meta text-muted-foreground">
-          Optional; the TERRA account is shared with TERRA Earth Observation.
-        </span>
-      </div>
-    )
-  return (
-    <button
-      type="button"
-      onClick={() => show("profile")}
-      title="Open the profile"
-      className="flex shrink-0 items-center gap-2.5 rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-hover"
-    >
-      <span className="flex size-9 items-center justify-center overflow-hidden rounded-full bg-control text-read text-muted-foreground">
-        {user.avatar_uri ? (
-          <img
-            src={user.avatar_uri}
-            alt=""
-            className="size-full object-cover"
-            draggable={false}
-          />
-        ) : (
-          <span aria-hidden>{user.display_name.slice(0, 1).toUpperCase()}</span>
-        )}
-      </span>
-      <span className="flex min-w-0 flex-col items-start">
-        <span className="max-w-48 truncate text-read font-medium text-foreground">
-          {user.display_name}
-        </span>
-        <span className="telemetry max-w-48 truncate text-meta text-muted-foreground">
-          {user.email}
-        </span>
-      </span>
-    </button>
   )
 }
