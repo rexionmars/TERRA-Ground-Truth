@@ -13,7 +13,7 @@ import "./index.css"
 import App from "./App"
 import { applyTheme, cachedTheme } from "./lib/theme"
 
-// The theme drawn last, before the first frame; the title bar asks Go next.
+// The theme drawn last, before the first frame; the window's path asks Go next.
 applyTheme(cachedTheme())
 
 const root = document.getElementById("root")

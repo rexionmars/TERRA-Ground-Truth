@@ -7,8 +7,8 @@
   LGPL-3.0-or-later, copied from TERRA's generated set; each names the Breeze
   file it came from. The line icons are TERRA's own drawings in Breeze's
   grammar: a 16-unit grid, one-unit strokes on half units (whole pixels at 1x),
-  currentColor, round caps and joins. PlaceNames is drawn here in that grammar,
-  since TERRA has no icon for the word.
+  currentColor, round caps and joins. PlaceNames, Sample, Export and Files are
+  drawn here in that grammar, since TERRA has no icon for those words.
 
   1em and currentColor, so a glyph follows the text it sits in until a class
   sizes it with size-* or colours it with text-*.
@@ -138,4 +138,48 @@ export const LineImagery = line(
 /** A capital A and two lines of text beside it: names written on the map. */
 export const LinePlaceNames = line(
   `<path d="M2 13.5 L5.5 2.5 L9 13.5 M3.25 9.5 H7.75" ${STROKE}/><path d="M11 6.5 H14 M11 9.5 H14 M11 12.5 H13" ${STROKE}/>`
+)
+
+/*
+  The rail's glyphs. Compare, Settings and the pair that hides and shows the
+  labels are TERRA's; Sample, Export and Files are drawn here, since TERRA has
+  no icon for those words.
+*/
+
+/** Nine points, three of them ringed: some of the records, drawn out of all. */
+export const LineSample = line(
+  `<circle cx="4" cy="4" r="0.75" fill="currentColor"/><circle cx="8" cy="4" r="0.75" fill="currentColor"/><circle cx="12" cy="4" r="0.75" fill="currentColor"/><circle cx="4" cy="8" r="0.75" fill="currentColor"/><circle cx="8" cy="8" r="0.75" fill="currentColor"/><circle cx="12" cy="8" r="0.75" fill="currentColor"/><circle cx="4" cy="12" r="0.75" fill="currentColor"/><circle cx="8" cy="12" r="0.75" fill="currentColor"/><circle cx="12" cy="12" r="0.75" fill="currentColor"/><circle cx="4" cy="4" r="1.75" ${STROKE}/><circle cx="12" cy="8" r="1.75" ${STROKE}/><circle cx="8" cy="12" r="1.75" ${STROKE}/>`
+)
+
+/** Two results side by side, the arrow between them: TERRA's Compare. */
+export const LineCompare = line(
+  `<rect x="1.5" y="5.5" width="5.5" height="9.0" rx="1" ${STROKE}/><rect x="9" y="5.5" width="5.5" height="9.0" rx="1" ${STROKE}/><path d="M3.5 2.75 H12.5 M5 1.25 L3.5 2.75 L5 4.25 M11 1.25 L12.5 2.75 L11 4.25" ${STROKE}/>`
+)
+
+/**
+ * A page, an arrow leaving it: TERRA's "Import an area" turned round, so the
+ * two read as a pair.
+ */
+export const LineExport = line(
+  `<defs><mask id="ln-export"><rect width="16" height="16" fill="#fff"/><rect x="6.2" y="6" width="9.8" height="7" fill="#000"/></mask></defs><g mask="url(#ln-export)"><path d="M8 1.5 H3.5 Q2.5 1.5 2.5 2.5 V13.5 Q2.5 14.5 3.5 14.5 H10 Q11 14.5 11 13.5 V4.5 Z" ${STROKE}/><path d="M8 1.5 V3.5 Q8 4.5 9 4.5 H11" ${STROKE}/></g><path d="M7.5 9.5 H14.5 M12 7 L14.5 9.5 L12 12" ${STROKE}/>`
+)
+
+/** Two pages, one behind the other: the files a project was made with. */
+export const LineFiles = line(
+  `<path d="M9.5 3.5 H5 Q4 3.5 4 4.5 V13.5 Q4 14.5 5 14.5 H11.5 Q12.5 14.5 12.5 13.5 V6.5 Z" ${STROKE}/><path d="M9.5 3.5 V5.5 Q9.5 6.5 10.5 6.5 H12.5" ${STROKE}/><path d="M6 3.5 V2.5 Q6 1.5 7 1.5 H13 Q14 1.5 14 2.5 V11.5 Q14 12.5 13 12.5 H12.5" ${STROKE}/>`
+)
+
+/** A gear: TERRA's Settings. */
+export const LineSettings = line(
+  `<path d="M12.663 7.094 L14.203 7.238 L14.203 8.762 L12.663 8.906 L11.938 10.656 L12.925 11.848 L11.848 12.925 L10.656 11.938 L8.906 12.663 L8.762 14.203 L7.238 14.203 L7.094 12.663 L5.344 11.938 L4.152 12.925 L3.075 11.848 L4.062 10.656 L3.337 8.906 L1.797 8.762 L1.797 7.238 L3.337 7.094 L4.062 5.344 L3.075 4.152 L4.152 3.075 L5.344 4.062 L7.094 3.337 L7.238 1.797 L8.762 1.797 L8.906 3.337 L10.656 4.062 L11.848 3.075 L12.925 4.152 L11.938 5.344 Z" ${STROKE}/><circle cx="8" cy="8" r="2" ${STROKE}/>`
+)
+
+/** The rail's column, the arrow going in: TERRA's "Hide the labels". */
+export const LineLabelsHide = line(
+  `<rect x="1.5" y="2.5" width="13.0" height="11.0" rx="1.5" ${STROKE}/><path d="M6 2.5 V13.5 M11 5.5 L8.5 8 L11 10.5" ${STROKE}/>`
+)
+
+/** The rail's column, the arrow coming out: TERRA's "Show the labels". */
+export const LineLabelsShow = line(
+  `<rect x="1.5" y="2.5" width="13.0" height="11.0" rx="1.5" ${STROKE}/><path d="M6 2.5 V13.5 M9 5.5 L11.5 8 L9 10.5" ${STROKE}/>`
 )

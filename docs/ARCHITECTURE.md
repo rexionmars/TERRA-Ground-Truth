@@ -391,11 +391,26 @@ JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
 `docs/DESIGN.md`. A change to a token is made in TERRA first and copied here. The fonts are
 bundled from `@fontsource-variable`, so basemap tiles stay the only network traffic.
 
-- **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is. The page draws a
-  32 pt bar (`components/TitleBar.tsx`) whose centre line is where macOS puts the traffic
-  lights, 16 pt down; it holds the application's mark, the path (the project, then the
-  layer, each chosen on the step itself) and the project's actions. Panels sit on the
-  window's ground with 8 px between them.
+- **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is, and the page
+  draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of the window's ground
+  (`app`, #0E0E0E) around one card a step lighter (`field`, #141414), 8 px at the top, the
+  right and the foot, with the rail as its left side. The frame reaches 32 pt down into the
+  card's top corners, in TERRA's construction (`lib/frameCorners.ts`, copied with its
+  tests): sides falling at 60 degrees, a convex corner at the foot and a concave fillet at
+  the top. The left piece holds the traffic lights on its centre line, 16 pt down; the right
+  one holds the path: the mark and the name, which open the application's menu (the theme),
+  then the project, whose menu lists the recent projects and closes this one, then the
+  place, the layer with its own menu or "Video frames". The menus are TERRA's
+  (`components/Menu.tsx`). The card's content starts below the pieces; the band above it,
+  the frame's edge and the pieces move the window. Panels lie in the card with 8 px between
+  them and around them.
+- **Rail.** The project's actions are TERRA's rail (`components/Rail.tsx`), 52 px of round
+  glyphs on the frame's ground, 208 px with their names when the control at its foot shows
+  them; the choice is kept in the browser's storage. Points: Sample, Second reading and
+  Export, with Settings at the foot; video frames: Files and Export. Compare, Settings and
+  the labels pair are TERRA's glyphs; Sample, Export and Files are drawn here in TERRA's line
+  grammar (`components/icons.tsx`). How far the annotation has gone, which the bar used to
+  carry, is at the foot of the records panel.
 - **The mark** (`public/app-mark.png`) is the application's own, not TERRA's: a pickup
   sunk in a mud trap under a road sign, before the forest at night, drawn as TERRA EO's
   round patches are (a grey contour, a dark band, a grey fillet, a dark interior, flat
@@ -431,7 +446,7 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   that file when it is missing, so it is made again with every change. At 16 to 32 px the
   pickup does not read; the circle, the mud and the sign do. `build/appicon.vectorcraft`
   and `build/appicon.svg` are the previous icon, a pin with a check mark over fields.
-- **Frosted theme.** A second theme, chosen at the right end of the title bar, redefines
+- **Frosted theme.** A second theme, chosen in the menu the mark opens, redefines
   the roles under `:root[data-theme="frosted"]` (`index.css`), so every component draws
   under both and TERRA's stays the default. The window and its web view are translucent
   (`main.go`), so macOS draws the desktop's wallpaper, blurred, behind the page; TERRA's
@@ -439,12 +454,14 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   bundle loads). The Frosted ground is a dark veil at 62 % over the wallpaper, so 38 % of it
   shows in the gaps and 19 % through panels, which are darker glass at 50 % with an SVG
   grain, a light rim and a top highlight; the accent is the mark's amber, and the radii grow
-  to 7 and 14 px. Text never sits on the bare veil: the title bar, the start screen and a
-  warning band carry `frost-backing`, a further 45 %. The wallpaper is unknown, so contrast
-  is computed for a plain white one with no dimming by macOS; the lowest is muted text on a
-  control, 4.61:1 (every ratio is in the stylesheet). The choice is kept in `preferences.json` beside the recent list
-  (`app_preferences.go`); the browser's storage holds a copy only so the first frame is
-  drawn in it.
+  to 7 and 14 px. Text never sits on the bare veil: the frame around the card (a spread
+  shadow of the card, so it follows its radius) and its corner pieces, which hold the rail
+  and the path, the start screen's card and a warning band carry `frost-backing`'s further
+  45 %, so the card reads lighter than its frame, as in TERRA's theme. The wallpaper is
+  unknown, so contrast is computed for a plain white one with no dimming by macOS; the
+  lowest is muted text on a control, 4.61:1 (every ratio is in the stylesheet). The choice
+  is kept in `preferences.json` beside the recent list (`app_preferences.go`); the
+  browser's storage holds a copy only so the first frame is drawn in it.
 - **Not taken.** TERRA's light theme, its pointer set and its splash.
 
 ## Screenshots of other windows

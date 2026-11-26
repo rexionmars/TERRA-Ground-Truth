@@ -17,9 +17,9 @@ import {
   restoreFrameState,
   type FrameFormState,
 } from "@/components/FrameForm"
-import { Plus, Warning } from "@/components/icons"
-import { ProjectStep } from "@/components/ProjectStep"
-import { BarButton, PathStep, TitleBar } from "@/components/TitleBar"
+import { LineExport, LineFiles, Plus, Warning } from "@/components/icons"
+import { Rail } from "@/components/Rail"
+import { PathPlace, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
 import { Button, cn, Dialog, Panel, PanelHeader, Toast } from "@/components/ui"
 
 const REFERENCES: { name: ReferenceName; what: string }[] = [
@@ -311,35 +311,48 @@ export function VideoPage({
     : []
 
   return (
-    <div className="flex h-full flex-col bg-app">
-      <TitleBar
-        path={[
-          <ProjectStep
-            key="p"
-            name={info.name}
-            dir={info.dir}
-            onOpen={(dir) =>
-              void api
-                .openProject(dir)
-                .then(onProjectChange)
-                .catch((e) => setError(errorText(e)))
-            }
-            onStartScreen={onClose}
-          />,
-          <PathStep key="k" current>
-            Video frames
-          </PathStep>,
-        ]}
-      >
-        <BarButton onClick={() => setFilesOpen(true)}>Files</BarButton>
-        <BarButton disabled={busy} onClick={() => void exportFrames()}>
-          Export
-        </BarButton>
-        <BarButton onClick={onClose}>Close project</BarButton>
-      </TitleBar>
-
+    <WindowFrame
+      path={[
+        <ProjectCrumb
+          key="p"
+          name={info.name}
+          dir={info.dir}
+          onOpen={(dir) =>
+            void api
+              .openProject(dir)
+              .then(onProjectChange)
+              .catch((e) => setError(errorText(e)))
+          }
+          onClose={onClose}
+        />,
+        <PathPlace key="k" current>
+          Video frames
+        </PathPlace>,
+      ]}
+      rail={
+        <Rail
+          actions={[
+            {
+              icon: LineFiles,
+              label: "Files",
+              title:
+                "Files: the road line, the reserve list and the municipal boundaries the places are checked against",
+              onClick: () => setFilesOpen(true),
+            },
+            {
+              icon: LineExport,
+              label: "Export",
+              title:
+                "Export: the frames, their sites and their history, to a new folder",
+              disabled: busy,
+              onClick: () => void exportFrames(),
+            },
+          ]}
+        />
+      }
+    >
       {badFiles.length > 0 && (
-        <div className="frost-backing mx-2 mb-2 flex items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="frost-backing flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1">
             {badFiles.join(", ")}: not the file the project was made with, or not at its
@@ -352,7 +365,7 @@ export function VideoPage({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
+      <div className="flex min-h-0 flex-1 gap-2">
         <Panel className="w-[300px] shrink-0">
           <PanelHeader
             title="Frames"
@@ -482,6 +495,6 @@ export function VideoPage({
           onError={onError}
         />
       )}
-    </div>
+    </WindowFrame>
   )
 }

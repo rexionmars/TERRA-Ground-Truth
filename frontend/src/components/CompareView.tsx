@@ -1,10 +1,14 @@
 import { useEffect } from "react"
 import { imageURL } from "@/lib/api"
 import type { Image } from "@/lib/types"
-import { BarButton, PathStep, TitleBar } from "@/components/TitleBar"
 import { Kbd } from "@/components/ui"
+import { PathPlace, WindowFrame } from "@/components/WindowFrame"
 
-/** Both screenshots side by side, as large as the window allows. */
+/**
+ * Both screenshots side by side, as large as the window allows: a window of its
+ * own over the page, in the same frame, with no rail, since nothing is done here
+ * but looking.
+ */
 export function CompareView({
   title,
   source,
@@ -44,23 +48,29 @@ export function CompareView({
     </figure>
   )
   return (
-    <div className="scrim-enter fixed inset-0 z-50 flex flex-col bg-app">
-      <TitleBar
+    <div className="scrim-enter fixed inset-0 z-50">
+      <WindowFrame
         path={[
-          <PathStep key="compare">Compare</PathStep>,
-          <PathStep key="record" current title={title}>
+          <PathPlace key="compare">Compare</PathPlace>,
+          <PathPlace key="record" current title={title}>
             {title}
-          </PathStep>,
+          </PathPlace>,
         ]}
+        pathEnd={
+          <button
+            type="button"
+            onClick={onClose}
+            className="app-no-drag ml-1 inline-flex h-6 shrink-0 items-center gap-1.5 rounded-sm px-2 text-label text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          >
+            Close <Kbd>Esc</Kbd>
+          </button>
+        }
       >
-        <BarButton onClick={onClose}>
-          Close <Kbd>Esc</Kbd>
-        </BarButton>
-      </TitleBar>
-      <div className="flex min-h-0 flex-1 gap-2 p-2 pt-0">
-        {pane(source, "Layer")}
-        {pane(reference, "Reference map")}
-      </div>
+        <div className="flex min-h-0 flex-1 gap-2">
+          {pane(source, "Layer")}
+          {pane(reference, "Reference map")}
+        </div>
+      </WindowFrame>
     </div>
   )
 }

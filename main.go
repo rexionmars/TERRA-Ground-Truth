@@ -70,10 +70,11 @@ func main() {
 		Bind:        []interface{}{app},
 		Mac: &mac.Options{
 			/*
-				Hidden, as TERRA's is, so the page draws the bar itself
-				(frontend/src/components/TitleBar.tsx). Hidden rather than
-				hidden-inset: without the toolbar the traffic lights are centred
-				16 pt down, on the centre line of that 32 pt bar.
+				Hidden, as TERRA's is, so the page draws the window's frame
+				itself (frontend/src/components/WindowFrame.tsx). Hidden rather
+				than hidden-inset: without the toolbar the traffic lights are
+				centred 16 pt down, on the centre line of the 32 pt corner piece
+				the frame reaches into the card to hold them.
 			*/
 			TitleBar:             mac.TitleBarHidden(),
 			Appearance:           mac.NSAppearanceNameDarkAqua,

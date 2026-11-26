@@ -47,11 +47,14 @@ open -a "build/bin/TERRA Point Check.app" --args /path/to/project-folder   # ope
 ```
 
 Started without a folder, the application opens the project used last and goes straight
-to its annotation page. The project's name in the top bar opens the list of recent
-projects, and its last entry, like **Close project**, returns to the start screen. When that project's
-folder has moved, the start screen comes up instead. The theme, at the right end of the top
-bar, is TERRA's or Frosted (dark glass panels over the desktop's wallpaper, which shows
-through the window); the choice is kept for the next start.
+to its annotation page. The window is drawn as TERRA's: a frame around one card, with the
+path (the application, the project, the layer) in its top right corner and the project's
+actions on the rail down the left, whose names the control at its foot shows. The
+project's name in the path opens the list of recent projects and **Close project**, which
+returns to the start screen. When that project's folder has moved, the start screen comes
+up instead. The application's name in the path opens the theme, TERRA's or Frosted (dark
+glass panels over the desktop's wallpaper, which shows through the window); the choice is
+kept for the next start.
 
 The application was called TERRA Notation until version 0.1.0. Project folders made under
 that name open unchanged, and its list of recent projects carries over. macOS asks once
@@ -89,23 +92,23 @@ in TERRA Earth Observation shows here.
    annotator's name. Every point layer can be annotated; the other layers (roads, the
    corridor, Indigenous lands, OpenStreetMap facilities) can be drawn on the map from its
    layers button.
-2. Pick the layer in the bar at the top, where its name follows the project's
+2. Pick the layer in the path at the top right, where its name follows the project's
    (`schools_cnefe`, `health_cnefe`). The list on the left can be
    searched (accents ignored), filtered by category, by "without a reference screenshot", or
    by an SQL condition on the layer's own columns (`matched = 0 AND distance_to_road_km > 5`),
    and ordered by feature id or in a random order drawn from the project's seed.
-3. **Draw a sample** (Sample, in the top bar) before looking at the records, when the shares
+3. **Draw a sample** (Sample, on the rail) before looking at the records, when the shares
    of categories are to be estimates for the layer. Choose the population (every record, or
    an SQL condition), and either a number of records or a column to stratify by, with the
    same number from each stratum or a total shared in proportion to their sizes. Preview
    shows each stratum's size and what would be drawn; Draw fixes it. The sample is drawn in
    the list's random order and does not change afterwards; the seed is fixed with it.
-   Drawing another replaces it and keeps the old one in the project. The bar then counts
-   the answered records of the sample and the ones passed over (without a category, before
-   the last answer), and the list filters to the sample, its records without a category,
-   or those passed over. The Sample window gives the median time from opening a record to
-   its first answer and what the rest takes at that pace. If the study compares the values
-   of the stratum column, hide it in Settings first.
+   Drawing another replaces it and keeps the old one in the project. The foot of the
+   records list then counts the answered records of the sample and the ones passed over
+   (without a category, before the last answer), and the list filters to the sample, its
+   records without a category, or those passed over. The Sample window gives the median
+   time from opening a record to its first answer and what the rest takes at that pace. If
+   the study compares the values of the stratum column, hide it in Settings first.
 4. For each record:
    - **C** captures the map on the left. `G` opens Google Maps (satellite) at the
      coordinates, `P` drops a pin there, `V` opens Street View.
@@ -158,7 +161,7 @@ capture shows the desktop and no windows.
 ## Reading records again
 
 How much an answer depends on who gives it, or when, is measured with a **second
-reading** (Second reading, in the top bar). It makes a project of its own in a new folder:
+reading** (Second reading, on the rail). It makes a project of its own in a new folder:
 the same GeoPackage, categories, hidden columns and seed, no answers, and as its sample a
 number of records drawn at random from those answered here (from the sample's, when the
 layer has one). Another person opens it, or the same one some weeks later, and works

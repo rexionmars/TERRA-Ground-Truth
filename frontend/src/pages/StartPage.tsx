@@ -8,7 +8,7 @@ import type {
   ReferenceName,
 } from "@/lib/types"
 import { useAccount } from "@/components/AccountProvider"
-import { TitleBar } from "@/components/TitleBar"
+import { WindowFrame } from "@/components/WindowFrame"
 import { Button, cn, ErrorLine, inputClass } from "@/components/ui"
 
 /*
@@ -188,10 +188,10 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const pointLayers = layers?.filter((l) => l.points && !l.problem) ?? []
 
   return (
-    <div className="frost-backing flex h-full flex-col bg-app">
-      <TitleBar />
-      <div className="panel-scroll min-h-0 flex-1 overflow-y-auto px-8 pb-10">
-        <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-10">
+    <WindowFrame backed>
+      {/* The scroll reaches the card's edges, so its bar sits at the card's side. */}
+      <div className="panel-scroll -mx-2 -mb-2 min-h-0 flex-1 overflow-y-auto px-8 pb-10">
+        <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-8">
           <header className="col-span-2 flex items-start gap-6">
             <div className="min-w-0 flex-1">
               <p className="eyebrow">Annotation of GeoPackage points</p>
@@ -498,7 +498,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
           </div>
         </div>
       </div>
-    </div>
+    </WindowFrame>
   )
 }
 

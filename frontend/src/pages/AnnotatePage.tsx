@@ -55,15 +55,24 @@ import {
   type MapLayer,
   type MapSelection,
 } from "@/components/MapView"
-import { CaretDown, CaretRight, Copy, Warning } from "@/components/icons"
+import {
+  CaretRight,
+  Copy,
+  LineCompare,
+  LineExport,
+  LineSample,
+  LineSettings,
+  Warning,
+} from "@/components/icons"
 import { MapTools } from "@/components/MapTools"
 import { RecordList } from "@/components/RecordList"
 import { SampleDialog } from "@/components/SampleDialog"
 import { SecondReadingDialog } from "@/components/SecondReadingDialog"
 import { SettingsDialog } from "@/components/SettingsDialog"
 import { Slot } from "@/components/Slot"
-import { ProjectStep } from "@/components/ProjectStep"
-import { BarButton, TitleBar } from "@/components/TitleBar"
+import { MenuItem, MenuNote } from "@/components/Menu"
+import { Rail } from "@/components/Rail"
+import { PathCrumb, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
 import {
   Button,
   cn,
@@ -1103,113 +1112,100 @@ export function AnnotatePage({
   )
 
   return (
-    <div className="flex h-full flex-col bg-app">
-      <TitleBar
-        path={[
-          <ProjectStep
-            key="project"
-            name={info.name}
-            dir={info.dir}
-            onOpen={(dir) =>
-              void save()
-                .then(async (ok) => ok && onProjectChange(await api.openProject(dir)))
-                .catch((e) => setError(errorText(e)))
-            }
-            onStartScreen={() => void save().then((ok) => ok && onClose())}
-          />,
-          /*
-            The layer is the place in the path, and choosing another is done on
-            the step itself, as TERRA's steps open their own menus.
-          */
-          /*
-            The name is drawn by the step and the system's own menu is opened
-            by a select laid over it, unseen: a select sizes itself to its
-            longest option, so drawn as itself it would leave a gap after a
-            short name.
-          */
-          <label
-            key="layer"
-            title="Layer to annotate"
-            className="app-no-drag relative flex h-6 min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-heading text-foreground focus-within:ring-1 focus-within:ring-ring hover:bg-hover"
-          >
-            <span className="min-w-0 truncate">{layer?.name ?? "no point layer"}</span>
-            {layer && (
-              <span className="telemetry shrink-0 text-label text-muted-foreground">
-                {formatCount(layer.feature_count)}
-              </span>
-            )}
-            <CaretDown className="size-3 shrink-0 text-muted-foreground" />
-            <select
-              aria-label="Layer to annotate"
-              className="absolute inset-0 cursor-default opacity-0"
-              value={layer?.name ?? ""}
-              onChange={(e) => void changeLayer(e.target.value)}
-            >
-              {pointLayers.map((l) => (
-                <option key={l.name} value={l.name}>
-                  {l.name} ({formatCount(l.feature_count)})
-                </option>
-              ))}
-            </select>
-          </label>,
-        ]}
-      >
-        {table &&
-          (sampleFids ? (
-            <span className="mr-3 shrink-0 text-label text-muted-foreground">
-              <span className="telemetry text-foreground">
-                {formatCount(sampleAnswered)}
-              </span>{" "}
-              of <span className="telemetry">{formatCount(sampleFids.length)}</span> in
-              the sample
-              {samplePassedOver > 0 && (
-                <span className="text-warning">
-                  {" "}
-                  · <span className="telemetry">
-                    {formatCount(samplePassedOver)}
-                  </span>{" "}
-                  passed over
-                </span>
-              )}
-            </span>
-          ) : (
-            <span className="mr-3 shrink-0 text-label text-muted-foreground">
-              <span className="telemetry text-foreground">
-                {formatCount(categorized.size)}
-              </span>{" "}
-              of <span className="telemetry">{formatCount(total)}</span> with a category
-            </span>
-          ))}
-        <BarButton
-          disabled={!layer || !!project.source_error}
-          onClick={() => {
-            if (!layer) return
-            // The pace has moved with every save since the sample was read.
-            void api
-              .currentSample(layer.name)
-              .then((s) => {
-                setSampleState(s)
-                setSampleOpen(true)
-              })
+    <WindowFrame
+      path={[
+        <ProjectCrumb
+          key="project"
+          name={info.name}
+          dir={info.dir}
+          onOpen={(dir) =>
+            void save()
+              .then(async (ok) => ok && onProjectChange(await api.openProject(dir)))
               .catch((e) => setError(errorText(e)))
-          }}
+          }
+          onClose={() => void save().then((ok) => ok && onClose())}
+        />,
+        /*
+          The layer is the place in the path, and choosing another is done on
+          the step itself, as TERRA's steps open their own menus.
+        */
+        <PathCrumb
+          key="layer"
+          label={layer?.name ?? "no point layer"}
+          note={layer ? formatCount(layer.feature_count) : undefined}
+          title="Layer to annotate"
+          current
+          widthRem={20}
         >
-          Sample
-        </BarButton>
-        <BarButton disabled={!layer} onClick={() => setSecondReadingOpen(true)}>
-          Second reading
-        </BarButton>
-        <BarButton onClick={() => setSettingsOpen(true)}>Settings</BarButton>
-        <BarButton disabled={busy} onClick={() => void runExport()}>
-          Export
-        </BarButton>
-        <BarButton onClick={() => void save().then((ok) => ok && onClose())}>
-          Close project
-        </BarButton>
-      </TitleBar>
-
+          {(close) =>
+            pointLayers.length > 0 ? (
+              pointLayers.map((l) => (
+                <MenuItem
+                  key={l.name}
+                  label={l.name}
+                  note={formatCount(l.feature_count)}
+                  checked={l.name === layer?.name}
+                  onSelect={() => {
+                    close()
+                    if (l.name !== layer?.name) void changeLayer(l.name)
+                  }}
+                />
+              ))
+            ) : (
+              <MenuNote>The GeoPackage has no layer of points.</MenuNote>
+            )
+          }
+        </PathCrumb>,
+      ]}
+      rail={
+        <Rail
+          actions={[
+            {
+              icon: LineSample,
+              label: "Sample",
+              title:
+                "Sample: the records drawn to be annotated, and how far it has gone",
+              disabled: !layer || !!project.source_error,
+              onClick: () => {
+                if (!layer) return
+                // The pace has moved with every save since the sample was read.
+                void api
+                  .currentSample(layer.name)
+                  .then((s) => {
+                    setSampleState(s)
+                    setSampleOpen(true)
+                  })
+                  .catch((e) => setError(errorText(e)))
+              },
+            },
+            {
+              icon: LineCompare,
+              label: "Second reading",
+              title: "Second reading: answered records read again, and the agreement",
+              disabled: !layer,
+              onClick: () => setSecondReadingOpen(true),
+            },
+            {
+              icon: LineExport,
+              label: "Export",
+              title:
+                "Export: the answers, a GeoPackage and a report with the screenshots, to a new folder",
+              disabled: busy,
+              onClick: () => void runExport(),
+            },
+          ]}
+          foot={[
+            {
+              icon: LineSettings,
+              label: "Settings",
+              onClick: () => setSettingsOpen(true),
+            },
+          ]}
+        />
+      }
+    >
       {sourceWarning && (
-        <div className="frost-backing mx-2 mb-2 flex items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="frost-backing flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1 select-text">{sourceWarning}</span>
           {info.source_status === "changed" && (
@@ -1223,7 +1219,7 @@ export function AnnotatePage({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
+      <div className="flex min-h-0 flex-1 gap-2">
         {/* record list */}
         <Panel className="w-[300px] shrink-0">
           <PanelHeader
@@ -1363,10 +1359,42 @@ export function AnnotatePage({
               text={{ title: titleOf, detail: detailOf }}
             />
           )}
+          {/* How far the annotation has gone, under the list it is about. */}
+          {table && (
+            <footer className="flex h-9 shrink-0 items-center border-t border-border px-3 text-label text-muted-foreground">
+              {sampleFids ? (
+                <span className="truncate">
+                  <span className="telemetry text-foreground">
+                    {formatCount(sampleAnswered)}
+                  </span>{" "}
+                  of <span className="telemetry">{formatCount(sampleFids.length)}</span>{" "}
+                  in the sample
+                  {samplePassedOver > 0 && (
+                    <span className="text-warning">
+                      {" "}
+                      ·{" "}
+                      <span className="telemetry">
+                        {formatCount(samplePassedOver)}
+                      </span>{" "}
+                      passed over
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="truncate">
+                  <span className="telemetry text-foreground">
+                    {formatCount(categorized.size)}
+                  </span>{" "}
+                  of <span className="telemetry">{formatCount(total)}</span> with a
+                  category
+                </span>
+              )}
+            </footer>
+          )}
         </Panel>
 
         {/* the record */}
-        <main className="flex min-w-0 flex-1 flex-col gap-2">
+        <section aria-label="Record" className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex shrink-0 items-center gap-3 px-1">
             <div className="min-w-0 flex-1">
               <h1 className="truncate font-display text-display font-semibold tracking-wide select-text">
@@ -1633,7 +1661,7 @@ export function AnnotatePage({
               </div>
             </Panel>
           </div>
-        </main>
+        </section>
       </div>
 
       {(error || notice) && (
@@ -1779,6 +1807,6 @@ export function AnnotatePage({
           </p>
         </Dialog>
       )}
-    </div>
+    </WindowFrame>
   )
 }
