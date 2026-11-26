@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { api, errorText } from "@/lib/api"
 import { formatCount, formatTime } from "@/lib/format"
 import type {
@@ -7,6 +7,7 @@ import type {
   RecentProject,
   ReferenceName,
 } from "@/lib/types"
+import { useAccount } from "@/components/AccountProvider"
 import { TitleBar } from "@/components/TitleBar"
 import { Button, cn, ErrorLine, inputClass } from "@/components/ui"
 
@@ -92,10 +93,19 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const [exportDir, setExportDir] = useState("")
   const [unicefDir, setUnicefDir] = useState("")
 
+  const account = useAccount()
+  const accountID = account.user?.id
+  /** The name offered last, replaced when the account changes unless edited. */
+  const offered = useRef("")
+
+  // The list and the name offered are the account's, so both follow it.
   useEffect(() => {
     void api.recentProjects().then(setRecent)
-    void api.defaultAnnotator().then(setAnnotator)
-  }, [])
+    void api.defaultAnnotator().then((n) => {
+      setAnnotator((cur) => (cur === "" || cur === offered.current ? n : cur))
+      offered.current = n
+    })
+  }, [accountID])
 
   const run = async (f: () => Promise<void>) => {
     setError("")
@@ -182,23 +192,26 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
       <TitleBar />
       <div className="panel-scroll min-h-0 flex-1 overflow-y-auto px-8 pb-10">
         <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-10">
-          <header className="col-span-2">
-            <p className="eyebrow">Annotation of GeoPackage points</p>
-            <h1 className="mt-1.5 font-display text-hero font-semibold tracking-wide">
-              Check each point against current imagery
-            </h1>
-            <p className="mt-3 max-w-[720px] text-read text-muted-foreground">
-              For each point of a GeoPackage (a CNEFE school, a health facility), keep a
-              screenshot of what the layer shows, a screenshot of what Google Maps shows
-              at the same coordinates, and what is really there. The GeoPackage is only
-              read; answers and screenshots go to a project folder.
-            </p>
+          <header className="col-span-2 flex items-start gap-6">
+            <div className="min-w-0 flex-1">
+              <p className="eyebrow">Annotation of GeoPackage points</p>
+              <h1 className="mt-1.5 font-display text-hero font-semibold tracking-wide">
+                Check each point against current imagery
+              </h1>
+              <p className="mt-3 max-w-[720px] text-read text-muted-foreground">
+                For each point of a GeoPackage (a CNEFE school, a health facility), keep
+                a screenshot of what the layer shows, a screenshot of what Google Maps
+                shows at the same coordinates, and what is really there. The GeoPackage
+                is only read; answers and screenshots go to a project folder.
+              </p>
+            </div>
+            <AccountChip />
           </header>
 
           <section className="min-w-0">
             <div className="flex h-8 items-center justify-between gap-3">
               <h2 className="text-heading font-medium text-foreground">
-                Open a project
+                {account.user ? "Your projects" : "Open a project"}
               </h2>
               <Button
                 disabled={busy}
@@ -486,5 +499,57 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Who is signed in, at the start screen's top right: the photo and the name,
+ * which open the profile, or the way to sign in. The account is optional.
+ */
+function AccountChip() {
+  const { user, problem, show } = useAccount()
+  if (problem)
+    return (
+      <p className="max-w-64 shrink-0 text-meta text-destructive-quiet" title={problem}>
+        TERRA account unavailable: {problem}
+      </p>
+    )
+  if (!user)
+    return (
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <Button onClick={() => show("sign-in")}>Sign in</Button>
+        <span className="text-meta text-muted-foreground">
+          Optional; the TERRA account is shared with TERRA Earth Observation.
+        </span>
+      </div>
+    )
+  return (
+    <button
+      type="button"
+      onClick={() => show("profile")}
+      title="Open the profile"
+      className="flex shrink-0 items-center gap-2.5 rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-hover"
+    >
+      <span className="flex size-9 items-center justify-center overflow-hidden rounded-full bg-control text-read text-muted-foreground">
+        {user.avatar_uri ? (
+          <img
+            src={user.avatar_uri}
+            alt=""
+            className="size-full object-cover"
+            draggable={false}
+          />
+        ) : (
+          <span aria-hidden>{user.display_name.slice(0, 1).toUpperCase()}</span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col items-start">
+        <span className="max-w-48 truncate text-read font-medium text-foreground">
+          {user.display_name}
+        </span>
+        <span className="telemetry max-w-48 truncate text-meta text-muted-foreground">
+          {user.email}
+        </span>
+      </span>
+    </button>
   )
 }
