@@ -15,7 +15,14 @@ import {
   rightCorner,
 } from "@/lib/frameCorners"
 import type { RecentProject } from "@/lib/types"
-import { CaretRight, type Icon } from "@/components/icons"
+import {
+  CaretRight,
+  LineSettings,
+  LineSignIn,
+  LineSignOut,
+  User,
+  type Icon,
+} from "@/components/icons"
 import { useAccount } from "@/components/AccountProvider"
 import { CardTop } from "@/components/CardTopRow"
 import { MenuGroup, MenuItem, MenuNote, MenuPopover, MenuRule } from "@/components/Menu"
@@ -254,17 +261,19 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
           {account.user ? (
             <>
               <MenuItem
+                icon={User}
                 label={account.user.display_name}
                 note={account.user.email}
                 title="Open the profile"
                 onSelect={go(() => nav.goSettings("profile"))}
               />
-              <MenuItem label="Sign out" onSelect={signOut} />
+              <MenuItem icon={LineSignOut} label="Sign out" onSelect={signOut} />
             </>
           ) : account.problem ? (
             <MenuNote>{account.problem}</MenuNote>
           ) : (
             <MenuItem
+              icon={LineSignIn}
               label="Sign in or register…"
               onSelect={go(() => nav.goSettings("profile"))}
             />
@@ -272,6 +281,7 @@ function WindowPath({ steps }: { steps: ReactNode[] }) {
         </MenuGroup>
         <MenuRule />
         <MenuItem
+          icon={LineSettings}
           label="Settings…"
           title="The profile and the TERRA account"
           onSelect={go(() => nav.goSettings())}

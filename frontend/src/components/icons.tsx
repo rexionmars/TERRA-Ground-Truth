@@ -187,7 +187,8 @@ export const LineLabelsShow = line(
 /*
   TERRA's line icons for the rail and the settings (lineIcons.tsx there),
   copied value for value: the projects (an open folder), the open project of
-  points (Explore's compass, since its page is the map), and signing out.
+  points (Explore's compass, since its page is the map), and signing in and
+  out.
 */
 export const LineFolderOpen = line(
   '<path d="M2.5 12.5 V3.5 Q2.5 2.5 3.5 2.5 H5.75 L7.25 4 H11.5 Q12.5 4 12.5 5 V6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 12.5 L4.5 7.5 Q4.75 6.5 5.75 6.5 H14 Q15 6.5 14.6 7.5 L12.5 12.5 Q12.25 13.5 11.25 13.5 H3.5 Q2.5 13.5 2.5 12.5 Z" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
@@ -195,6 +196,10 @@ export const LineFolderOpen = line(
 
 export const LineExplore = line(
   '<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.9 5.1 L8.85 8.85 L7.15 7.15 Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5.1 10.9 L7.15 7.15 L8.85 8.85 Z" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
+)
+
+export const LineSignIn = line(
+  '<path d="M9.5 2.5 H12.5 Q13.5 2.5 13.5 3.5 V12.5 Q13.5 13.5 12.5 13.5 H9.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 8 H10.5 M8 5.5 L10.5 8 L8 10.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
 )
 
 export const LineSignOut = line(
