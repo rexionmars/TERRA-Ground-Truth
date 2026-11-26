@@ -18,6 +18,7 @@ import {
   type FrameFormState,
 } from "@/components/FrameForm"
 import { Plus, Warning } from "@/components/icons"
+import { ProjectStep } from "@/components/ProjectStep"
 import { BarButton, PathStep, TitleBar } from "@/components/TitleBar"
 import { Button, cn, Dialog, Panel, PanelHeader, Toast } from "@/components/ui"
 
@@ -304,9 +305,18 @@ export function VideoPage({
     <div className="flex h-full flex-col bg-app">
       <TitleBar
         path={[
-          <PathStep key="p" title={info.dir}>
-            {info.name}
-          </PathStep>,
+          <ProjectStep
+            key="p"
+            name={info.name}
+            dir={info.dir}
+            onOpen={(dir) =>
+              void api
+                .openProject(dir)
+                .then(onProjectChange)
+                .catch((e) => setError(errorText(e)))
+            }
+            onStartScreen={onClose}
+          />,
           <PathStep key="k" current>
             Video frames
           </PathStep>,

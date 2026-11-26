@@ -62,7 +62,8 @@ import { SampleDialog } from "@/components/SampleDialog"
 import { SecondReadingDialog } from "@/components/SecondReadingDialog"
 import { SettingsDialog } from "@/components/SettingsDialog"
 import { Slot } from "@/components/Slot"
-import { BarButton, PathStep, TitleBar } from "@/components/TitleBar"
+import { ProjectStep } from "@/components/ProjectStep"
+import { BarButton, TitleBar } from "@/components/TitleBar"
 import {
   Button,
   cn,
@@ -1105,9 +1106,17 @@ export function AnnotatePage({
     <div className="flex h-full flex-col bg-app">
       <TitleBar
         path={[
-          <PathStep key="project" title={info.source.path}>
-            {info.name}
-          </PathStep>,
+          <ProjectStep
+            key="project"
+            name={info.name}
+            dir={info.dir}
+            onOpen={(dir) =>
+              void save()
+                .then(async (ok) => ok && onProjectChange(await api.openProject(dir)))
+                .catch((e) => setError(errorText(e)))
+            }
+            onStartScreen={() => void save().then((ok) => ok && onClose())}
+          />,
           /*
             The layer is the place in the path, and choosing another is done on
             the step itself, as TERRA's steps open their own menus.
