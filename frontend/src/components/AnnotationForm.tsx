@@ -100,76 +100,86 @@ export function AnnotationForm({
       </div>
 
       <div className="flex min-h-0 flex-col gap-3">
-        <Field
-          label="What the reference map shows at the point"
-          hint="The name or label Google Maps gives the place, as written there."
-        >
-          <input
-            className={inputClass}
-            value={form.reference_label}
-            placeholder="e.g. Restaurante Sabor da Terra; or no label"
-            onChange={(e) => onChange({ ...form, reference_label: e.target.value })}
-          />
-        </Field>
-        <div className="flex flex-col gap-1">
-          <span className="text-label text-muted-foreground">
-            Date of the reference imagery
-          </span>
-          <div className="flex items-center gap-3">
+        {/*
+          In a short panel the fields scroll above the save row, rather than
+          the notes shrinking under their own minimum, which drew the save row
+          over them.
+        */}
+        <div className="panel-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <Field
+            label="What the reference map shows at the point"
+            hint="The name or label Google Maps gives the place, as written there."
+          >
             <input
+              className={inputClass}
+              value={form.reference_label}
+              placeholder="e.g. Restaurante Sabor da Terra; or no label"
+              onChange={(e) => onChange({ ...form, reference_label: e.target.value })}
+            />
+          </Field>
+          <div className="flex flex-col gap-1">
+            <span className="text-label text-muted-foreground">
+              Date of the reference imagery
+            </span>
+            <div className="flex items-center gap-3">
+              <input
+                className={cn(
+                  inputClass,
+                  "telemetry w-36",
+                  dateInvalid && "border-warning"
+                )}
+                aria-label="Date of the reference imagery"
+                aria-invalid={dateInvalid}
+                disabled={notShown}
+                value={notShown ? "" : form.reference_date}
+                placeholder={notShown ? "not shown" : "2023-03-14"}
+                onChange={(e) => onChange({ ...form, reference_date: e.target.value })}
+                onBlur={() => {
+                  const d = normalizeReferenceDate(form.reference_date)
+                  if (d !== null && d !== form.reference_date)
+                    onChange({ ...form, reference_date: d })
+                }}
+              />
+              <label className="flex items-center gap-1.5 text-label text-foreground">
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={notShown}
+                  onChange={(e) =>
+                    onChange({
+                      ...form,
+                      reference_date: e.target.checked ? REFERENCE_DATE_NOT_SHOWN : "",
+                    })
+                  }
+                />
+                The reference shows no date
+              </label>
+            </div>
+            <span
+              className={cn(
+                "text-meta",
+                dateInvalid ? "text-warning" : "text-muted-foreground"
+              )}
+            >
+              {dateInvalid
+                ? "Write it as 2023-03-14, 2023-03 or 2023 (14/03/2023 is turned round)."
+                : "Street View gives “Image capture”; Google Earth gives the date at its foot."}
+            </span>
+          </div>
+          <label className="flex flex-1 flex-col gap-1">
+            <span className="text-label text-muted-foreground">Notes</span>
+            <textarea
               className={cn(
                 inputClass,
-                "telemetry w-36",
-                dateInvalid && "border-warning"
+                "h-auto min-h-[64px] flex-1 resize-none py-1.5"
               )}
-              aria-label="Date of the reference imagery"
-              aria-invalid={dateInvalid}
-              disabled={notShown}
-              value={notShown ? "" : form.reference_date}
-              placeholder={notShown ? "not shown" : "2023-03-14"}
-              onChange={(e) => onChange({ ...form, reference_date: e.target.value })}
-              onBlur={() => {
-                const d = normalizeReferenceDate(form.reference_date)
-                if (d !== null && d !== form.reference_date)
-                  onChange({ ...form, reference_date: d })
-              }}
+              value={form.notes}
+              placeholder="What you see, the date of the imagery if shown, distance to the real building…"
+              onChange={(e) => onChange({ ...form, notes: e.target.value })}
             />
-            <label className="flex items-center gap-1.5 text-label text-foreground">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={notShown}
-                onChange={(e) =>
-                  onChange({
-                    ...form,
-                    reference_date: e.target.checked ? REFERENCE_DATE_NOT_SHOWN : "",
-                  })
-                }
-              />
-              The reference shows no date
-            </label>
-          </div>
-          <span
-            className={cn(
-              "text-meta",
-              dateInvalid ? "text-warning" : "text-muted-foreground"
-            )}
-          >
-            {dateInvalid
-              ? "Write it as 2023-03-14, 2023-03 or 2023 (14/03/2023 is turned round)."
-              : "Street View gives “Image capture”; Google Earth gives the date at its foot."}
-          </span>
+          </label>
         </div>
-        <label className="flex min-h-0 flex-1 flex-col gap-1">
-          <span className="text-label text-muted-foreground">Notes</span>
-          <textarea
-            className={cn(inputClass, "h-auto min-h-[64px] flex-1 resize-none py-1.5")}
-            value={form.notes}
-            placeholder="What you see, the date of the imagery if shown, distance to the real building…"
-            onChange={(e) => onChange({ ...form, notes: e.target.value })}
-          />
-        </label>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <span
             className={cn(
               "min-w-0 flex-1 truncate text-meta",
