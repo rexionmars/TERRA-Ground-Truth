@@ -47,7 +47,9 @@ open -a "build/bin/TERRA Point Check.app" --args /path/to/project-folder   # ope
 Started without a folder, the application opens the project used last and goes straight
 to its annotation page. The project's name in the top bar opens the list of recent
 projects, and its last entry, like **Close project**, returns to the start screen. When that project's
-folder has moved, the start screen comes up instead.
+folder has moved, the start screen comes up instead. The theme, at the right end of the top
+bar, is TERRA's or Frosted (dark glass panels over the desktop's wallpaper, which shows
+through the window); the choice is kept for the next start.
 
 The application was called TERRA Notation until version 0.1.0. Project folders made under
 that name open unchanged, and its list of recent projects carries over. macOS asks once

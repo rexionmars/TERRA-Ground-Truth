@@ -178,7 +178,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const pointLayers = layers?.filter((l) => l.points && !l.problem) ?? []
 
   return (
-    <div className="flex h-full flex-col bg-app">
+    <div className="frost-backing flex h-full flex-col bg-app">
       <TitleBar />
       <div className="panel-scroll min-h-0 flex-1 overflow-y-auto px-8 pb-10">
         <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-10">

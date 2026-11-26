@@ -101,9 +101,13 @@ export function SearchMunicipalities(arg1:string):Promise<main.MunicipalitySearc
 
 export function SecondReadingSource(arg1:string):Promise<main.SecondReadingSource>;
 
+export function SetTheme(arg1:string):Promise<void>;
+
 export function SetVideoExportDir(arg1:string):Promise<main.ProjectState>;
 
 export function Summaries(arg1:string):Promise<Array<annotation.Summary>>;
+
+export function Theme():Promise<string>;
 
 export function UpdateSettings(arg1:annotation.Settings):Promise<main.ProjectState>;
 

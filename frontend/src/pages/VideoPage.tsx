@@ -330,7 +330,7 @@ export function VideoPage({
       </TitleBar>
 
       {badFiles.length > 0 && (
-        <div className="mx-2 mb-2 flex items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="frost-backing mx-2 mb-2 flex items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1">
             {badFiles.join(", ")}: not the file the project was made with, or not at its

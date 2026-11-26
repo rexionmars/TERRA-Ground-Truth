@@ -49,6 +49,8 @@ function as<T>(p: Promise<unknown>): Promise<T> {
 }
 
 export const api = {
+  theme: () => App.Theme(),
+  setTheme: (t: string) => App.SetTheme(t),
   recentProjects: () => as<RecentProject[]>(App.RecentProjects()),
   defaultAnnotator: () => App.DefaultAnnotator(),
   pickGeoPackage: () => App.PickGeoPackage(),

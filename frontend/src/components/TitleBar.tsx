@@ -1,5 +1,13 @@
-import { Fragment, type ButtonHTMLAttributes, type ReactNode } from "react"
-import { CaretRight } from "@/components/icons"
+import {
+  Fragment,
+  useEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react"
+import { api } from "@/lib/api"
+import { applyTheme, cachedTheme, isTheme, THEMES, type Theme } from "@/lib/theme"
+import { CaretDown, CaretRight } from "@/components/icons"
 import { cn } from "@/components/ui"
 
 /*
@@ -28,7 +36,7 @@ export function TitleBar({
   return (
     <header
       className={cn(
-        "app-draggable flex h-8 shrink-0 items-center gap-1 bg-app pr-2",
+        "app-draggable frost-backing flex h-8 shrink-0 items-center gap-1 bg-app pr-2",
         RESERVES_TRAFFIC_LIGHTS ? "pl-[calc(4.3125rem+1cm)]" : "pl-3"
       )}
     >
@@ -56,6 +64,7 @@ export function TitleBar({
       ))}
       <div className="min-w-4 flex-1 self-stretch" />
       {children}
+      <ThemeStep />
     </header>
   )
 }
@@ -97,5 +106,50 @@ export function BarButton({
         className
       )}
     />
+  )
+}
+
+/**
+ * The theme, chosen at the right end of the bar on every page. As the path's
+ * menus do, the name is drawn by the control and the system's menu is opened
+ * by a select laid over it, unseen.
+ */
+function ThemeStep() {
+  const [theme, setTheme] = useState<Theme>(cachedTheme)
+  useEffect(() => {
+    void api.theme().then((t) => {
+      if (isTheme(t)) {
+        setTheme(t)
+        applyTheme(t)
+      }
+    })
+  }, [])
+  const choose = (t: Theme) => {
+    setTheme(t)
+    applyTheme(t)
+    void api.setTheme(t)
+  }
+  return (
+    <label
+      title="Theme"
+      className="app-no-drag relative ml-1 inline-flex h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-label text-muted-foreground transition-colors focus-within:ring-1 focus-within:ring-ring hover:bg-hover hover:text-foreground"
+    >
+      {THEMES.find((t) => t.id === theme)?.label}
+      <CaretDown className="size-3 shrink-0" />
+      <select
+        aria-label="Theme"
+        className="absolute inset-0 cursor-default opacity-0"
+        value={theme}
+        onChange={(e) => {
+          if (isTheme(e.target.value)) choose(e.target.value)
+        }}
+      >
+        {THEMES.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }

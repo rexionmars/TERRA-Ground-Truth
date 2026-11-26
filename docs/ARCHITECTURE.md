@@ -382,6 +382,20 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   that file when it is missing, so it is made again with every change. At 16 to 32 px the
   pickup does not read; the circle, the mud and the sign do. `build/appicon.vectorcraft`
   and `build/appicon.svg` are the previous icon, a pin with a check mark over fields.
+- **Frosted theme.** A second theme, chosen at the right end of the title bar, redefines
+  the roles under `:root[data-theme="frosted"]` (`index.css`), so every component draws
+  under both and TERRA's stays the default. The window and its web view are translucent
+  (`main.go`), so macOS draws the desktop's wallpaper, blurred, behind the page; TERRA's
+  theme paints an opaque ground over it, `<html>` included (index.html paints it before the
+  bundle loads). The Frosted ground is a dark veil at 62 % over the wallpaper, so 38 % of it
+  shows in the gaps and 19 % through panels, which are darker glass at 50 % with an SVG
+  grain, a light rim and a top highlight; the accent is the mark's amber, and the radii grow
+  to 7 and 14 px. Text never sits on the bare veil: the title bar, the start screen and a
+  warning band carry `frost-backing`, a further 45 %. The wallpaper is unknown, so contrast
+  is computed for a plain white one with no dimming by macOS; the lowest is muted text on a
+  control, 4.61:1 (every ratio is in the stylesheet). The choice is kept in `preferences.json` beside the recent list
+  (`app_preferences.go`); the browser's storage holds a copy only so the first frame is
+  drawn in it.
 - **Not taken.** TERRA's light theme, its pointer set and its splash.
 
 ## Screenshots of other windows
