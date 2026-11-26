@@ -12,7 +12,6 @@ package main
 
 import (
 	"embed"
-	"log"
 	"net/http"
 	"os"
 
@@ -27,9 +26,7 @@ var assets embed.FS
 
 func main() {
 	// Before the window: the web view opens its storage when it starts.
-	for _, err := range moveFormerFolders() {
-		log.Print(err)
-	}
+	moveFormerFoldersAtStart()
 	app := NewApp()
 	err := wails.Run(&options.App{
 		Title:     "TERRA Ground Truth",
