@@ -254,9 +254,10 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 
 ## The account
 
-The account is the one TERRA's applications share, kept by the `terra-account` module
-([../TERRA-account](../../TERRA-account)), which `go.mod` reads from the folder beside this
-one through a `replace` line. Its folder is `TERRA-Account` under the user's configuration
+The account is the one TERRA's applications share, kept by the module
+[`github.com/rexionmars/TERRA-account`](https://github.com/rexionmars/TERRA-account), which
+`go.mod` requires at a tagged version. Where it is changed too, a `go.work` that is not
+committed puts the checkout beside this one, `../TERRA-account`, in its place. Its folder is `TERRA-Account` under the user's configuration
 folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Observation's
 `terra`. `app_account.go` holds the bound methods.
 

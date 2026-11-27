@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 	"time"
 
-	account "terra-account"
+	account "github.com/rexionmars/TERRA-account"
 
 	"terra-ground-truth/internal/annotation"
 )
 
 /*
-THE ACCOUNT is the one TERRA's applications share (terra-account): who is
+THE ACCOUNT is the one TERRA's applications share (TERRA-account): who is
 signed in on this machine, with their name and pictures. It is optional. With
 nobody signed in the application works as it always has, and an answer records
 the annotator's name only.

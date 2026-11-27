@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
+	account "github.com/rexionmars/TERRA-account"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
-	account "terra-account"
 
 	"terra-ground-truth/internal/annotation"
 	"terra-ground-truth/internal/gpkg"

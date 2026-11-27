@@ -37,8 +37,11 @@ in the GeoPackage.*
 
 Go 1.26, Node 20.19 or later (Vite 7 needs it), and the Wails CLI v2.13.0
 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0`). The account module,
-[TERRA-account](../TERRA-account), is read from the folder beside this one, so clone it
-there first.
+[TERRA-account](https://github.com/rexionmars/TERRA-account), is a private repository that
+Go fetches with git: the machine needs read access to it and
+`go env -w GOPRIVATE=github.com/rexionmars/*`. To change it together with this application,
+clone it beside this folder and add a `go.work`, not committed, that uses both (its README
+shows one).
 
 ```sh
 wails build                  # build/bin/TERRA Ground Truth.app

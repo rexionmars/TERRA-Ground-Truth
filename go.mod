@@ -7,14 +7,10 @@ go 1.26.0
 ignore ./frontend/node_modules
 
 require (
+	github.com/rexionmars/TERRA-account v0.1.0
 	github.com/wailsapp/wails/v2 v2.13.0
 	modernc.org/sqlite v1.34.5
-	terra-account v0.0.0
 )
-
-// The account TERRA's applications share (README.md, "The account"). It is
-// read from the folder beside this one until the module is published.
-replace terra-account => ../TERRA-account
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect

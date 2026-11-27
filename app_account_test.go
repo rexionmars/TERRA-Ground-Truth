@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	account "terra-account"
+	account "github.com/rexionmars/TERRA-account"
 )
 
 func TestAProjectIsListedUnderTheAccountItWasOpenedUnder(t *testing.T) {
