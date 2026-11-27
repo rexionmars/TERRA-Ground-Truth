@@ -442,14 +442,16 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   TERRA's setting cards (`components/SettingGroup.tsx`). With nobody signed in, the profile
   signs in or registers.
 - **The mark** (`public/app-mark.png`) is the application's own, not TERRA's, in TERRA
-  EO's rounded-triangle mission patch: the same triangle, bands, corner radii, faces and
-  colours, rebuilt with the parameters of TERRA EO's patch (a grey contour, a dark band, a
-  grey fillet, a dark interior, flat fills from TERRA EO's palette, with three browns added
-  for the mud). Where TERRA EO has EARTH and OBSERVATION on the sides, GROUND runs up the
-  left and TRUTH down the right, with TERRA along the base. The scene is a pickup sunk in a
-  mud trap before the forest at night, with the moon and, at the apex, TERRA EO's
-  satellite. Nothing crosses the frame. The pickup carries no make: its grille is plain
-  bars. Its source is
+  EO's rounded-triangle mission patch: the same triangle, bands, corner radii and faces,
+  rebuilt with the parameters of TERRA EO's patch (a grey contour, a dark band, a fillet, a
+  dark interior, flat fills). Its greys are not TERRA EO's blue-greys:
+  each keeps the OKLCH lightness of TERRA EO's grey at its depth, in a warm neutral (OKLCH
+  hue 106.5, chroma 0.002), and the fillet round the scene is the accent, as the ring of
+  the slot a paste goes to is. Where TERRA EO has EARTH and OBSERVATION on the sides,
+  GROUND runs up the left and TRUTH down the right, with TERRA along the base. The scene is
+  a dirt road running through a field of crop rows to the forest's edge at night, and, at
+  the apex, TERRA EO's satellite, whose cone of view falls on the road. Nothing crosses the
+  frame. Its source is
   `docs/img/mark/terra-ground-truth.vectorcraft`, a VectorCraft document with two
   artboards: the patch, with the words in Exo 2 outlines on the band, and the icon, without
   words, with TERRA EO's icon frame (a 22 px band) and a larger scene. The mark is the icon
@@ -481,7 +483,7 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   TERRA EO's triangle icon does without. `build/windows/icon.ico` is the tile alone,
   without the margin or the shadow, which Windows icons do not have, as PNG entries at 16 to
   256 px; `wails build` only makes that file when it is missing, so it is made again with
-  every change. At 16 px the pickup does not read; the triangle and the mud do.
+  every change. At 16 px the satellite does not read; the triangle, the field and the road do.
   `build/appicon.vectorcraft` and `build/appicon.svg` are an earlier icon, a pin with a
   check mark over fields.
 - **Not taken.** TERRA's light theme, its pointer set and its splash, and TERRA Sim's
