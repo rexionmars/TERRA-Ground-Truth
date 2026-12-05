@@ -35,7 +35,7 @@ func main() {
 		MinWidth:  1100,
 		MinHeight: 700,
 		// The page's ground, --p-sunk, drawn before the page is.
-		BackgroundColour: &options.RGBA{R: 12, G: 14, B: 18, A: 255},
+		BackgroundColour: &options.RGBA{R: 12, G: 12, B: 11, A: 255},
 		/*
 			TERRA_GROUND_TRUTH_START_HIDDEN=1 keeps the window off the screen. Under
 			wails dev the page is also served at http://localhost:34115 with

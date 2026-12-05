@@ -1,6 +1,7 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react"
-import { Check, Info, Warning, X } from "@/components/icons"
+import { Warning, X } from "@/components/icons"
 import { useCardTopRow } from "@/components/CardTopRow"
+import { TOAST_TAB_RISE, tabSide } from "@/lib/toastTab"
 
 export function cn(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ")
@@ -275,9 +276,18 @@ export function ErrorLine({
 
 export type ToastTone = "success" | "info" | "error"
 
+const TOAST_KIND: Record<ToastTone, string> = {
+  success: "Done",
+  info: "Note",
+  error: "Error",
+}
+
+const TAB_SIDE = tabSide(TOAST_TAB_RISE)
+
 /**
- * A message in TERRA's toast: a dark plate lit from its left by its status,
- * with the status mark in a halo. An error stays until it is dismissed.
+ * A message in the corner: a plate of the window's dark ground under a tab in
+ * the colour of its kind, which also names the kind, so it is told without
+ * the colour. An error stays until it is dismissed.
  */
 export function Toast({
   tone,
@@ -288,33 +298,41 @@ export function Toast({
   text: string
   onDismiss?: () => void
 }) {
-  const Mark = tone === "success" ? Check : tone === "error" ? Warning : Info
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cn(
         "toast group",
         tone === "success" && "toast-success",
+        tone === "info" && "toast-info",
         tone === "error" && "toast-error"
       )}
     >
-      <span className="toast-mark">
-        <Mark className="size-4" />
-      </span>
-      <p className="flex min-h-8 flex-1 items-center text-label break-words select-text">
-        {text}
-      </p>
-      {onDismiss && (
-        <button
-          type="button"
-          aria-label="Dismiss"
-          title="Dismiss"
-          onClick={onDismiss}
-          className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100"
+      <div className="toast-tab">
+        <span className="toast-kind">{TOAST_KIND[tone]}</span>
+        <svg
+          aria-hidden="true"
+          width={TAB_SIDE.width}
+          height={TOAST_TAB_RISE}
+          viewBox={`0 0 ${TAB_SIDE.width} ${TOAST_TAB_RISE}`}
         >
-          <X className="size-3" />
-        </button>
-      )}
+          <path d={TAB_SIDE.d} />
+        </svg>
+      </div>
+      <div className="toast-plate">
+        <p className="text-label break-words select-text">{text}</p>
+        {onDismiss && (
+          <button
+            type="button"
+            aria-label="Dismiss"
+            title="Dismiss"
+            onClick={onDismiss}
+            className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100"
+          >
+            <X className="size-3" />
+          </button>
+        )}
+      </div>
     </div>
   )
 }

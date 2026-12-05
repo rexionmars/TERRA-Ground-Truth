@@ -8,11 +8,13 @@
   frontend/src/index.css and docs/DESIGN.md in TERRA's repository. A change to
   one of them is made in TERRA first and copied here, or the two drift apart.
 
-  The greys are the exception, tried here before TERRA: each keeps the OKLCH
-  lightness of TERRA's grey at its depth, in the blue-grey of the mark's frame
-  (the hue of TERRA EO's G3, #6B737E) at a chroma of 0.008 to 0.018. So little
-  that the accent and the data stay the only colour on screen. The ratios
-  quoted beside the ramp are measured on these values (WCAG 2.x). The
+  The greys are the exception, tried here before TERRA: a warm neutral built
+  from the panel's ground, 31 31 30 (OKLCH hue 106.5, chroma 0.002). Every
+  step keeps its OKLCH distance from the panel in TERRA's ramp, so the grounds
+  sit 0.008 darker than TERRA's, and the lines and the text keep TERRA's
+  lightness. So little chroma that the accent and the data stay the only
+  colour on screen. The ratios quoted beside the ramp are measured on these
+  values (WCAG 2.x). The
   categorical colours on the map and on the answers are Okabe and Ito's
   (lib/palette.ts, CATEGORY_COLORS), as TERRA's are, and every use of one also
   carries a label or a shape.
@@ -24,33 +26,33 @@
     read the roles, so one role can be moved without moving every surface that
     happens to share its depth.
   */
-  --p-sunk: 12 14 18;
-  --p-ink: 17 20 24;
-  --p-control: 24 27 32;
-  --p-surface: 30 33 38;
-  --p-head: 35 39 45;
-  --p-surface-raised: 46 50 57;
-  /* The strong line clears 3:1 on every surface (3.49 on the raised one); never text. */
-  --p-line: 79 86 94;
-  --p-line-strong: 126 134 144;
-  --p-text: 209 213 218;
-  /* Clears 4.5:1 on the raised surface (4.64): a text colour, never a ground. */
-  --p-muted: 149 156 165;
+  --p-sunk: 12 12 11;
+  --p-ink: 18 18 17;
+  --p-control: 25 25 24;
+  --p-surface: 31 31 30;
+  --p-head: 37 37 36;
+  --p-surface-raised: 48 48 47;
+  /* The strong line clears 3:1 on every surface (3.58 on the raised one); never text. */
+  --p-line: 85 85 84;
+  --p-line-strong: 133 133 132;
+  --p-text: 213 213 211;
+  /* Clears 4.5:1 on the raised surface (4.75): a text colour, never a ground. */
+  --p-muted: 155 155 154;
   /*
     The accent is a fill, a focus ring and an active state. A filled accent
-    takes the ink as its label (6.54; white measures 2.82). Text that has to
+    takes the ink as its label (6.64; white measures 2.82). Text that has to
     read as the accent uses the quiet tone, which clears 4.5 on every surface
-    (4.77 on the raised one).
+    (4.90 on the raised one).
   */
   --p-accent: 252 111 32;
   --p-accent-quiet: 255 116 40;
   /*
     The plate of a chosen answer, under an edge of the accent at 80 %. Tried
     here before TERRA, whose plate is 74 33 13: the accent's hue at an OKLCH
-    chroma of 0.045, so it reads less brown on the blue-grey ramp, at a
-    lightness that keeps the muted tone on it legible (4.53; the label 8.51).
-    The edge measures 4.37 against the panel and 3.49 against the raised
-    surface; at 55 % it fell under 3:1, and the choice was told by hue alone.
+    chroma of 0.045, so it reads less brown, at a lightness that keeps the
+    muted tone on it legible (4.51; the label 8.54). The edge measures 4.47
+    against the panel and 3.58 against the raised surface; at 55 % it fell
+    under 3:1, and the choice was told by hue alone.
   */
   --p-accent-dim: 72 45 33;
 
@@ -82,7 +84,7 @@
   --accent-quiet: rgb(var(--p-accent-quiet));
   /*
     Destructive splits like the accent: the fill is dark enough to carry a
-    light label (4.94), and the quiet tone reads as text on every surface (6.11
+    light label (4.96), and the quiet tone reads as text on every surface (6.28
     on the raised one).
   */
   --destructive: #9f2b3a;
@@ -90,12 +92,19 @@
   --destructive-quiet: #f8989e;
   /*
     An amber of its own, tried here before TERRA, whose warning is #f0cf4c:
-    livelier on the blue-grey ramp. It keeps apart from the accent by hue
-    (OKLCH 74 against the accent's 44.5) and by lightness (1.41 against the
-    quiet tone), and clears 4.5 on every surface (6.74 on the raised one).
+    livelier. It keeps apart from the accent by hue (OKLCH 74 against the
+    accent's 44.5) and by lightness (1.41 against the quiet tone), and clears
+    4.5 on every surface (6.92 on the raised one).
   */
   --warning: #faac27;
   --success: #6ad895;
+  /*
+    A blue for a message that informs, tried here before TERRA, which has
+    none: OKLCH 0.78 and 0.12 at hue 240, the lightness and chroma of the other
+    status colours, far from the accent (44.5). Clears 4.5 on every surface
+    (6.69 on the raised one).
+  */
+  --info: #69c1fc;
 
   --border: rgb(var(--p-line) / 0.28);
   --hairline: rgb(var(--p-line) / 0.22);
@@ -139,6 +148,7 @@
   --color-destructive-quiet: var(--destructive-quiet);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-info: var(--info);
   --color-border: var(--border);
   --color-hairline: var(--hairline);
   --color-input: var(--input);
@@ -485,52 +495,77 @@
 }
 
 /*
-  A message is a dark plate lit from its left by its status: the colour comes
-  in from the edge and is gone by the middle, tints the border, and fills a
-  halo behind the mark, so the kind of message is read before a word of it.
-  One property per kind, --toast-status, feeds all three.
+  A message in the corner, tried here before TERRA, whose toast is a plate lit
+  from its left with the status mark in a halo. It is drawn from this
+  window's own shapes: a tab in the colour of its kind rises from the plate's
+  top left, its side falling as the frame's pieces fall (lib/toastTab.ts),
+  and names the kind in the mono capitals of a section's label; the colour
+  runs on along the plate's top edge and is gone by the middle. The plate is
+  the window's darkest ground, so the words keep their full contrast (12.75
+  on the ink), and the label is the ink on the colour (8.90 on the error's
+  pink, the least of the three). One property per kind, --toast-status,
+  feeds them all.
 */
 .toast {
   --toast-status: var(--muted-foreground);
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.8rem;
-  width: 23rem;
+  width: 24rem;
   max-width: calc(100vw - 2rem);
-  padding: 0.85rem 2.1rem 0.85rem 0.85rem;
-  border-radius: var(--radius-md);
-  border: 1px solid
-    color-mix(in srgb, var(--toast-status) 30%, rgb(var(--p-line) / 0.4));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--toast-status) 16%, transparent) 0%,
-      transparent 55%
-    ),
-    linear-gradient(180deg, rgb(var(--p-control) / 0.96), rgb(var(--p-ink) / 0.96));
-  backdrop-filter: blur(18px) saturate(1.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  box-shadow:
-    0 16px 40px rgb(0 0 0 / 0.45),
-    inset 0 1px 0 rgb(255 255 255 / 0.04);
   color: var(--foreground);
 }
 
-.toast-mark {
+.toast-tab {
   display: flex;
-  flex-shrink: 0;
+  width: max-content;
+}
+
+.toast-kind {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--toast-status) 16%, transparent);
-  color: var(--toast-status);
+  padding: 0 0.15rem 0 0.75rem;
+  border-top-left-radius: var(--radius-sm);
+  background: var(--toast-status);
+  color: rgb(var(--p-ink));
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+/* Half a pixel under the label, or a seam of what is behind shows between them. */
+.toast-tab svg {
+  margin-left: -0.5px;
+  fill: var(--toast-status);
+}
+
+.toast-plate {
+  position: relative;
+  padding: 0.75rem 2.25rem 0.75rem 0.75rem;
+  border: 1px solid rgb(var(--p-line) / 0.55);
+  border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
+  background: linear-gradient(180deg, rgb(var(--p-ink)), rgb(var(--p-sunk)));
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+/* The tab's colour along the plate's top edge, over the line, gone by the middle. */
+.toast-plate::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 55%;
+  height: 1px;
+  background: linear-gradient(90deg, var(--toast-status), transparent);
 }
 
 .toast-success {
   --toast-status: var(--success);
+}
+
+.toast-info {
+  --toast-status: var(--info);
 }
 
 .toast-error {

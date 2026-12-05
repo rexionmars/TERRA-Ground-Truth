@@ -391,9 +391,14 @@ dialog (`components/ui.tsx`), its icons (`components/icons.tsx`: KDE's Breeze gl
 LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headings, Inter,
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
 `docs/DESIGN.md`. A change to a token is made in TERRA first and copied here, except the
-greys, which are tried here first: TERRA's lightness at each depth, in the blue-grey of the
-mark's frame (`src/index.css` says how they were made). The fonts are
-bundled from `@fontsource-variable`, so basemap tiles stay the only network traffic.
+greys, which are tried here first: a warm neutral built from the panel's ground, 31 31 30,
+each step as far from the panel as TERRA's (`src/index.css` says how they were made). The
+messages in the corner (`Toast` in `components/ui.tsx`) are tried here first too, drawn from
+this window's own shapes: a tab in the colour of the kind rises from the plate's top left
+with the side the frame's pieces fall at (`lib/toastTab.ts`), names the kind in a section
+label's mono capitals, and runs its colour along the plate's top edge; `info` takes a blue
+TERRA does not have. The fonts are bundled from `@fontsource-variable`, so basemap tiles
+stay the only network traffic.
 
 - **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is, and the page
   draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of the window's ground

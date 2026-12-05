@@ -20,7 +20,15 @@ import {
 import { LineExport, LineFiles, Plus, Warning } from "@/components/icons"
 import { Rail } from "@/components/Rail"
 import { PathPlace, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
-import { Button, cn, Dialog, Panel, PanelHeader, Toast } from "@/components/ui"
+import {
+  Button,
+  cn,
+  Dialog,
+  Panel,
+  PanelHeader,
+  Toast,
+  type ToastTone,
+} from "@/components/ui"
 
 const REFERENCES: { name: ReferenceName; what: string }[] = [
   { name: "road", what: "Road line" },
@@ -186,7 +194,7 @@ export function VideoPage({
   const [selected, setSelected] = useState<number | null>(null)
   const [form, setForm] = useState<FrameFormState>(() => newFrameState())
   const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<{ text: string; tone: ToastTone } | null>(null)
   const [filesOpen, setFilesOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -215,7 +223,10 @@ export function VideoPage({
         if (kept.frameId !== null && !frames.some((f) => f.id === kept.frameId)) return
         setSelected(kept.frameId)
         setForm(kept)
-        setNotice("The frame in progress was brought back as it was left.")
+        setNotice({
+          text: "The frame in progress was brought back as it was left.",
+          tone: "info",
+        })
       })
       // A draft that could not be read is not written over.
       .catch((e) =>
@@ -235,7 +246,7 @@ export function VideoPage({
   }, [form, draftRead])
   useEffect(() => {
     if (!notice) return
-    const t = window.setTimeout(() => setNotice(""), 6000)
+    const t = window.setTimeout(() => setNotice(null), 6000)
     return () => window.clearTimeout(t)
   }, [notice])
 
@@ -259,13 +270,17 @@ export function VideoPage({
     if (next) {
       setSelected(null)
       setForm(newFrameState({ ...form, videoId: f.video_id, siteId: f.site_id }))
-      setNotice(
-        `Frame ${f.id} saved. The next frame keeps its video, site, date and place.`
-      )
+      setNotice({
+        text: `Frame ${f.id} saved. The next frame keeps its video, site, date and place.`,
+        tone: "success",
+      })
     } else {
       setSelected(f.id)
       setForm(frameState(f))
-      setNotice(`Frame ${f.id} saved, revision ${f.revision}.`)
+      setNotice({
+        text: `Frame ${f.id} saved, revision ${f.revision}.`,
+        tone: "success",
+      })
     }
   }
   // A saved frame's video, site, date and place carry over, as after
@@ -273,12 +288,13 @@ export function VideoPage({
   const nextFrom = (f: Frame) => {
     setSelected(null)
     setForm(newFrameState(frameState(f)))
-    setNotice(
-      "New frame from the same video: its video, site, date and place are kept."
-    )
+    setNotice({
+      text: "New frame from the same video: its video, site, date and place are kept.",
+      tone: "info",
+    })
   }
   const onError = useCallback((t: string) => setError(t), [])
-  const onNotice = useCallback((t: string) => setNotice(t), [])
+  const onNotice = useCallback((t: string) => setNotice({ text: t, tone: "info" }), [])
 
   const exportFrames = async () => {
     setBusy(true)
@@ -293,9 +309,10 @@ export function VideoPage({
         onProjectChange(state)
       }
       const res = await api.exportVideoFrames()
-      setNotice(
-        `Exported ${res.frames} ${res.frames === 1 ? "frame" : "frames"} of ${res.sites} ${res.sites === 1 ? "site" : "sites"} to ${res.dir}.`
-      )
+      setNotice({
+        text: `Exported ${res.frames} ${res.frames === 1 ? "frame" : "frames"} of ${res.sites} ${res.sites === 1 ? "site" : "sites"} to ${res.dir}.`,
+        tone: "success",
+      })
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -474,7 +491,11 @@ export function VideoPage({
         <div className="pointer-events-none fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2.5">
           {notice && (
             <div className="pointer-events-auto">
-              <Toast tone="info" text={notice} onDismiss={() => setNotice("")} />
+              <Toast
+                tone={notice.tone}
+                text={notice.text}
+                onDismiss={() => setNotice(null)}
+              />
             </div>
           )}
           {error && (

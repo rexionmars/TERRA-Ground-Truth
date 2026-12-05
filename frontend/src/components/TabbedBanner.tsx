@@ -29,8 +29,9 @@ export const PHOTO_CHIP =
 
   Square at the bottom left, which the tab covers: a rounded clip there lets a
   hairline of the picture through the tab's edge where both are antialiased.
-  The page's ground under the banner is bg-app, which is what the tab is
-  filled with; a banner set on another ground would show the tab.
+  The ground under the banner is the card the window frame holds, bg-field,
+  which is what the tab is filled with; a banner set on another ground would
+  show the tab.
 */
 export function TabbedBanner({
   held,
@@ -77,7 +78,7 @@ export function TabbedBanner({
           height={tab.height}
           viewBox={`0 0 ${tab.total} ${tab.height}`}
         >
-          <path d={tab.d} className="fill-app" />
+          <path d={tab.d} className="fill-field" />
         </svg>
       )}
       <div ref={block} className="absolute bottom-0 left-0 pt-4 pr-6">
