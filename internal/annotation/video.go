@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/videoframe"
 )
 
 // The kinds of project. A project made before kinds existed has no kind
@@ -228,9 +228,12 @@ type Frame struct {
 	SiteLabel string     `json:"site_label"`
 	FrameState
 	Annotator string `json:"annotator"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
-	Revision  int    `json:"revision"`
+	// AnnotatorAccount is the id of the TERRA account signed in at the last
+	// save, or '' when nobody was or the save came before accounts.
+	AnnotatorAccount string `json:"annotator_account"`
+	CreatedAt        string `json:"created_at"`
+	UpdatedAt        string `json:"updated_at"`
+	Revision         int    `json:"revision"`
 }
 
 // FrameRevision is one row of frame_history.
@@ -239,9 +242,10 @@ type FrameRevision struct {
 	FrameID  int64 `json:"frame_id"`
 	Revision int   `json:"revision"`
 	FrameState
-	Annotator string  `json:"annotator"`
-	SavedAt   string  `json:"saved_at"`
-	OpenedAt  *string `json:"opened_at"`
+	Annotator        string  `json:"annotator"`
+	AnnotatorAccount string  `json:"annotator_account"`
+	SavedAt          string  `json:"saved_at"`
+	OpenedAt         *string `json:"opened_at"`
 }
 
 // FrameDraft is a frame as the form sends it. A new frame names its video
@@ -262,6 +266,9 @@ type FrameDraft struct {
 	// test years, after the warning.
 	AcceptTestPeriod bool   `json:"accept_test_period"`
 	OpenedAt         string `json:"opened_at"`
+	// Account is the id of the TERRA account signed in at the save, set in
+	// Go as Draft.Account is; the page cannot send one.
+	Account string `json:"-"`
 }
 
 // FrameCheck is what the form shows before a save: the place as Resolve
@@ -507,11 +514,11 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		}()
 		res, err := tx.Exec(`INSERT INTO frame (video_id, offset_s, image_path, image_sha256, image_bytes, image_width,
 			image_height, blurred, site_id, answer, found, outside_boundaries, road_km, road_distance_km, test_period,
-			test_period_reason, test_period_accepted_at, annotator, created_at, updated_at, revision)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+			test_period_reason, test_period_accepted_at, annotator, annotator_account, created_at, updated_at, revision)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
 			videoID, d.OffsetS, img.Path, img.SHA256, img.Bytes, img.Width, img.Height, st.SiteID, string(answer),
 			string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm, st.TestPeriod.InTest,
-			st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, stamp, stamp)
+			st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp, stamp)
 		if err != nil {
 			return nil, fmt.Errorf("save frame: %w", err)
 		}
@@ -524,17 +531,19 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		revision = prev.Revision + 1
 		if _, err := tx.Exec(`UPDATE frame SET site_id = ?, answer = ?, found = ?, outside_boundaries = ?, road_km = ?,
 			road_distance_km = ?, test_period = ?, test_period_reason = ?, test_period_accepted_at = ?, annotator = ?,
-			updated_at = ?, revision = ? WHERE id = ?`,
+			annotator_account = ?, updated_at = ?, revision = ? WHERE id = ?`,
 			st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
-			st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, stamp, revision, id); err != nil {
+			st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp,
+			revision, id); err != nil {
 			return nil, fmt.Errorf("save frame: %w", err)
 		}
 	}
 	if _, err := tx.Exec(`INSERT INTO frame_history (frame_id, revision, site_id, answer, found, outside_boundaries,
-		road_km, road_distance_km, test_period, test_period_reason, test_period_accepted_at, annotator, saved_at, opened_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		road_km, road_distance_km, test_period, test_period_reason, test_period_accepted_at, annotator, annotator_account,
+		saved_at, opened_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, revision, st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
-		st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, stamp,
+		st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp,
 		openedAt(d.OpenedAt, t)); err != nil {
 		return nil, fmt.Errorf("save frame history: %w", err)
 	}
@@ -620,8 +629,8 @@ func (p *Project) writeFrameFile(videoID int64, data []byte, ext string, t time.
 
 const frameColumns = `f.id, f.video_id, f.offset_s, f.image_path, f.image_sha256, f.image_bytes, f.image_width,
 	f.image_height, f.blurred, f.site_id, s.label, f.answer, f.found, f.outside_boundaries, f.road_km,
-	f.road_distance_km, f.test_period, f.test_period_reason, f.test_period_accepted_at, f.annotator, f.created_at,
-	f.updated_at, f.revision`
+	f.road_distance_km, f.test_period, f.test_period_reason, f.test_period_accepted_at, f.annotator,
+	f.annotator_account, f.created_at, f.updated_at, f.revision`
 
 func scanFrame(s interface{ Scan(...any) error }) (*Frame, error) {
 	var f Frame
@@ -629,8 +638,8 @@ func scanFrame(s interface{ Scan(...any) error }) (*Frame, error) {
 	var answer, found string
 	if err := s.Scan(&f.ID, &f.VideoID, &f.OffsetS, &f.Image.Path, &f.Image.SHA256, &f.Image.Bytes, &w, &h,
 		&f.Blurred, &f.SiteID, &f.SiteLabel, &answer, &found, &f.OutsideBoundaries, &f.RoadKm, &f.RoadDistanceKm,
-		&f.TestPeriod.InTest, &f.TestPeriod.Reason, &f.TestPeriodAcceptedAt, &f.Annotator, &f.CreatedAt,
-		&f.UpdatedAt, &f.Revision); err != nil {
+		&f.TestPeriod.InTest, &f.TestPeriod.Reason, &f.TestPeriodAcceptedAt, &f.Annotator, &f.AnnotatorAccount,
+		&f.CreatedAt, &f.UpdatedAt, &f.Revision); err != nil {
 		return nil, err
 	}
 	if w.Valid && h.Valid {
@@ -728,7 +737,8 @@ func (p *Project) Sites() ([]Site, error) {
 // is 0, in the order saved.
 func (p *Project) FrameHistory(id int64) ([]FrameRevision, error) {
 	rows, err := p.db.Query(`SELECT id, frame_id, revision, site_id, answer, found, outside_boundaries, road_km,
-		road_distance_km, test_period, test_period_reason, test_period_accepted_at, annotator, saved_at, opened_at
+		road_distance_km, test_period, test_period_reason, test_period_accepted_at, annotator, annotator_account,
+		saved_at, opened_at
 		FROM frame_history WHERE ? = 0 OR frame_id = ? ORDER BY id`, id, id)
 	if err != nil {
 		return nil, fmt.Errorf("read frame history: %w", err)
@@ -740,7 +750,7 @@ func (p *Project) FrameHistory(id int64) ([]FrameRevision, error) {
 		var answer, found string
 		if err := rows.Scan(&r.ID, &r.FrameID, &r.Revision, &r.SiteID, &answer, &found, &r.OutsideBoundaries,
 			&r.RoadKm, &r.RoadDistanceKm, &r.TestPeriod.InTest, &r.TestPeriod.Reason, &r.TestPeriodAcceptedAt,
-			&r.Annotator, &r.SavedAt, &r.OpenedAt); err != nil {
+			&r.Annotator, &r.AnnotatorAccount, &r.SavedAt, &r.OpenedAt); err != nil {
 			return nil, fmt.Errorf("read frame history: %w", err)
 		}
 		if err := decodeState(answer, found, &r.FrameState); err != nil {

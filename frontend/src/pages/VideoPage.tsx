@@ -17,10 +17,18 @@ import {
   restoreFrameState,
   type FrameFormState,
 } from "@/components/FrameForm"
-import { Plus, Warning } from "@/components/icons"
-import { ProjectStep } from "@/components/ProjectStep"
-import { BarButton, PathStep, TitleBar } from "@/components/TitleBar"
-import { Button, cn, Dialog, Panel, PanelHeader, Toast } from "@/components/ui"
+import { LineExport, LineFiles, Plus, Warning } from "@/components/icons"
+import { Rail } from "@/components/Rail"
+import { PathPlace, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
+import {
+  Button,
+  cn,
+  Dialog,
+  Panel,
+  PanelHeader,
+  Toast,
+  type ToastTone,
+} from "@/components/ui"
 
 const REFERENCES: { name: ReferenceName; what: string }[] = [
   { name: "road", what: "Road line" },
@@ -186,7 +194,7 @@ export function VideoPage({
   const [selected, setSelected] = useState<number | null>(null)
   const [form, setForm] = useState<FrameFormState>(() => newFrameState())
   const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState<{ text: string; tone: ToastTone } | null>(null)
   const [filesOpen, setFilesOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -215,7 +223,10 @@ export function VideoPage({
         if (kept.frameId !== null && !frames.some((f) => f.id === kept.frameId)) return
         setSelected(kept.frameId)
         setForm(kept)
-        setNotice("The frame in progress was brought back as it was left.")
+        setNotice({
+          text: "The frame in progress was brought back as it was left.",
+          tone: "info",
+        })
       })
       // A draft that could not be read is not written over.
       .catch((e) =>
@@ -235,7 +246,7 @@ export function VideoPage({
   }, [form, draftRead])
   useEffect(() => {
     if (!notice) return
-    const t = window.setTimeout(() => setNotice(""), 6000)
+    const t = window.setTimeout(() => setNotice(null), 6000)
     return () => window.clearTimeout(t)
   }, [notice])
 
@@ -259,13 +270,17 @@ export function VideoPage({
     if (next) {
       setSelected(null)
       setForm(newFrameState({ ...form, videoId: f.video_id, siteId: f.site_id }))
-      setNotice(
-        `Frame ${f.id} saved. The next frame keeps its video, site, date and place.`
-      )
+      setNotice({
+        text: `Frame ${f.id} saved. The next frame keeps its video, site, date and place.`,
+        tone: "success",
+      })
     } else {
       setSelected(f.id)
       setForm(frameState(f))
-      setNotice(`Frame ${f.id} saved, revision ${f.revision}.`)
+      setNotice({
+        text: `Frame ${f.id} saved, revision ${f.revision}.`,
+        tone: "success",
+      })
     }
   }
   // A saved frame's video, site, date and place carry over, as after
@@ -273,12 +288,13 @@ export function VideoPage({
   const nextFrom = (f: Frame) => {
     setSelected(null)
     setForm(newFrameState(frameState(f)))
-    setNotice(
-      "New frame from the same video: its video, site, date and place are kept."
-    )
+    setNotice({
+      text: "New frame from the same video: its video, site, date and place are kept.",
+      tone: "info",
+    })
   }
   const onError = useCallback((t: string) => setError(t), [])
-  const onNotice = useCallback((t: string) => setNotice(t), [])
+  const onNotice = useCallback((t: string) => setNotice({ text: t, tone: "info" }), [])
 
   const exportFrames = async () => {
     setBusy(true)
@@ -293,9 +309,10 @@ export function VideoPage({
         onProjectChange(state)
       }
       const res = await api.exportVideoFrames()
-      setNotice(
-        `Exported ${res.frames} ${res.frames === 1 ? "frame" : "frames"} of ${res.sites} ${res.sites === 1 ? "site" : "sites"} to ${res.dir}.`
-      )
+      setNotice({
+        text: `Exported ${res.frames} ${res.frames === 1 ? "frame" : "frames"} of ${res.sites} ${res.sites === 1 ? "site" : "sites"} to ${res.dir}.`,
+        tone: "success",
+      })
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -311,35 +328,46 @@ export function VideoPage({
     : []
 
   return (
-    <div className="flex h-full flex-col bg-app">
-      <TitleBar
-        path={[
-          <ProjectStep
-            key="p"
-            name={info.name}
-            dir={info.dir}
-            onOpen={(dir) =>
-              void api
-                .openProject(dir)
-                .then(onProjectChange)
-                .catch((e) => setError(errorText(e)))
-            }
-            onStartScreen={onClose}
-          />,
-          <PathStep key="k" current>
-            Video frames
-          </PathStep>,
-        ]}
-      >
-        <BarButton onClick={() => setFilesOpen(true)}>Files</BarButton>
-        <BarButton disabled={busy} onClick={() => void exportFrames()}>
-          Export
-        </BarButton>
-        <BarButton onClick={onClose}>Close project</BarButton>
-      </TitleBar>
-
+    <WindowFrame
+      path={[
+        <ProjectCrumb
+          key="p"
+          name={info.name}
+          dir={info.dir}
+          actions={[
+            {
+              icon: LineFiles,
+              label: "Files…",
+              title:
+                "Files: the road line, the reserve list and the municipal boundaries the places are checked against",
+              onSelect: () => setFilesOpen(true),
+            },
+            {
+              icon: LineExport,
+              label: "Export",
+              title:
+                "Export: the frames, their sites and their history, to a new folder",
+              disabled: busy,
+              onSelect: () => void exportFrames(),
+            },
+          ]}
+          onOpen={(dir) =>
+            void api
+              .openProject(dir)
+              .then(onProjectChange)
+              .catch((e) => setError(errorText(e)))
+          }
+          onClose={onClose}
+        />,
+        <PathPlace key="k" current>
+          Video frames
+        </PathPlace>,
+      ]}
+      rail={<Rail />}
+      panels
+    >
       {badFiles.length > 0 && (
-        <div className="frost-backing mx-2 mb-2 flex items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
+        <div className="card-notice flex shrink-0 items-center gap-3 rounded-md border border-destructive-quiet/35 bg-destructive/15 px-3 py-2 text-label text-destructive-quiet">
           <Warning className="size-4 shrink-0" />
           <span className="flex-1">
             {badFiles.join(", ")}: not the file the project was made with, or not at its
@@ -352,7 +380,7 @@ export function VideoPage({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
+      <div className="panel-row flex min-h-0 flex-1 gap-2">
         <Panel className="w-[300px] shrink-0">
           <PanelHeader
             title="Frames"
@@ -463,7 +491,11 @@ export function VideoPage({
         <div className="pointer-events-none fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2.5">
           {notice && (
             <div className="pointer-events-auto">
-              <Toast tone="info" text={notice} onDismiss={() => setNotice("")} />
+              <Toast
+                tone={notice.tone}
+                text={notice.text}
+                onDismiss={() => setNotice(null)}
+              />
             </div>
           )}
           {error && (
@@ -482,6 +514,6 @@ export function VideoPage({
           onError={onError}
         />
       )}
-    </div>
+    </WindowFrame>
   )
 }

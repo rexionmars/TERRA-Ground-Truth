@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 func TestAgreementComparesTheFirstAnswersOfBothReadings(t *testing.T) {

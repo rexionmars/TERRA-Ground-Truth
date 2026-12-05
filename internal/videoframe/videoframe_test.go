@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/road"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/road"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -214,6 +214,7 @@ func TestAnAnswerIsCompleteOnlyWithEveryClosedListAnswered(t *testing.T) {
 		"zero count":             func(a *Answer) { a.VehiclesStuck = []VehicleCount{{Kind: "car", Count: ptr(0)}} },
 		"cannot tell and a kind": func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: CannotTell}, {Kind: "car"}} },
 		"vehicle twice":          func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: "car"}, {Kind: "car"}} },
+		"observations too long":  func(a *Answer) { a.Observations = strings.Repeat("a", MaxObservations+1) },
 		"no intervention":        func(a *Answer) { a.Interventions = nil },
 		"passing without grade":  func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: "car"}} },
 		"passing counted whole": func(a *Answer) {

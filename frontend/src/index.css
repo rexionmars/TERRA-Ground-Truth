@@ -3,16 +3,21 @@
 /*
   TERRA's design system, so that this application and TERRA read as one family.
 
-  The ramp, the roles, the type scale, the radii, the fonts and the map's
+  The roles, the accent, the type scale, the radii, the fonts and the map's
   floating material are TERRA's dark theme, copied value for value from
-  frontend/src/index.css and docs/DESIGN.md in TERRA's repository; the ratios
-  quoted beside them are TERRA's measurements of these values. A change to one
-  of them is made in TERRA first and copied here, or the two drift apart.
+  frontend/src/index.css and docs/DESIGN.md in TERRA's repository. A change to
+  one of them is made in TERRA first and copied here, or the two drift apart.
 
-  The greys carry no hue, so the accent and the data are the only colour on
-  screen. The categorical colours on the map and on the answers are Okabe and
-  Ito's (lib/palette.ts, CATEGORY_COLORS), as TERRA's are, and every use of one
-  also carries a label or a shape.
+  The greys are the exception, tried here before TERRA: a warm neutral built
+  from the panel's ground, 31 31 30 (OKLCH hue 106.5, chroma 0.002). Every
+  step keeps its OKLCH distance from the panel in TERRA's ramp, so the grounds
+  sit 0.008 darker than TERRA's, and the lines and the text keep TERRA's
+  lightness. So little chroma that the accent and the data stay the only
+  colour on screen. The ratios quoted beside the ramp are measured on these
+  values (WCAG 2.x). The
+  categorical colours on the map and on the answers are Okabe and Ito's
+  (lib/palette.ts, CATEGORY_COLORS), as TERRA's are, and every use of one also
+  carries a label or a shape.
 */
 
 :root {
@@ -21,29 +26,43 @@
     read the roles, so one role can be moved without moving every surface that
     happens to share its depth.
   */
-  --p-sunk: 14 14 14;
-  --p-ink: 20 20 20;
-  --p-control: 27 27 27;
-  --p-surface: 33 33 33;
-  --p-head: 39 39 39;
-  --p-surface-raised: 50 50 50;
-  /* A boundary that clears 3:1 on every surface (3.47 on the raised one); never text. */
-  --p-line: 85 85 85;
-  --p-line-strong: 133 133 133;
-  --p-text: 217 211 209;
-  /* Clears 4.5:1 on the raised surface (4.61): a text colour, never a ground. */
-  --p-muted: 155 155 155;
+  --p-sunk: 12 12 11;
+  --p-ink: 18 18 17;
+  --p-control: 25 25 24;
+  --p-surface: 31 31 30;
+  --p-head: 37 37 36;
+  --p-surface-raised: 48 48 47;
+  /* The strong line clears 3:1 on every surface (3.58 on the raised one); never text. */
+  --p-line: 85 85 84;
+  --p-line-strong: 133 133 132;
+  --p-text: 213 213 211;
+  /* Clears 4.5:1 on the raised surface (4.75): a text colour, never a ground. */
+  --p-muted: 155 155 154;
   /*
     The accent is a fill, a focus ring and an active state. A filled accent
-    takes the ink as its label (6.52; white measures 2.82). Text that has to
-    read as the accent uses the quiet tone, which clears 4.5 on every surface.
+    takes the ink as its label (6.64; white measures 2.82). Text that has to
+    read as the accent uses the quiet tone, which clears 4.5 on every surface
+    (4.90 on the raised one).
   */
   --p-accent: 252 111 32;
   --p-accent-quiet: 255 116 40;
-  --p-accent-dim: 74 33 13;
+  /*
+    The plate of a chosen answer, under an edge of the accent at 80 %. Tried
+    here before TERRA, whose plate is 74 33 13: the accent's hue at an OKLCH
+    chroma of 0.045, so it reads less brown, at a lightness that keeps the
+    muted tone on it legible (4.51; the label 8.54). The edge measures 4.47
+    against the panel and 3.58 against the raised surface; at 55 % it fell
+    under 3:1, and the choice was told by hue alone.
+  */
+  --p-accent-dim: 72 45 33;
 
-  /* The window's ground, behind and between the panels. */
+  /* The window's ground: the frame around the card, and the rail on it. */
   --s-app: rgb(var(--p-sunk));
+  /*
+    The card the frame holds, a step above the frame so the pieces the frame
+    reaches into its corners are seen; the panels are laid on it.
+  */
+  --s-field: rgb(var(--p-ink));
   /* Sunken into a surface: an input well, the frame a picture is drawn in. */
   --s-sunk: rgb(var(--p-ink));
   /* A control at rest on a surface. */
@@ -65,15 +84,27 @@
   --accent-quiet: rgb(var(--p-accent-quiet));
   /*
     Destructive splits like the accent: the fill is dark enough to carry a
-    light label (5.33), and the quiet tone reads as text on every surface (5.17
+    light label (4.96), and the quiet tone reads as text on every surface (6.28
     on the raised one).
   */
   --destructive: #9f2b3a;
   --destructive-foreground: rgb(var(--p-text));
   --destructive-quiet: #f8989e;
-  /* A yellow of its own, so a warning never reads as the accent's "act on this". */
-  --warning: #f0cf4c;
+  /*
+    An amber of its own, tried here before TERRA, whose warning is #f0cf4c:
+    livelier. It keeps apart from the accent by hue (OKLCH 74 against the
+    accent's 44.5) and by lightness (1.41 against the quiet tone), and clears
+    4.5 on every surface (6.92 on the raised one).
+  */
+  --warning: #faac27;
   --success: #6ad895;
+  /*
+    A blue for a message that informs, tried here before TERRA, which has
+    none: OKLCH 0.78 and 0.12 at hue 240, the lightness and chroma of the other
+    status colours, far from the accent (44.5). Clears 4.5 on every surface
+    (6.69 on the raised one).
+  */
+  --info: #69c1fc;
 
   --border: rgb(var(--p-line) / 0.28);
   --hairline: rgb(var(--p-line) / 0.22);
@@ -96,6 +127,7 @@
 */
 @theme {
   --color-app: var(--s-app);
+  --color-field: var(--s-field);
   --color-sunk: var(--s-sunk);
   --color-control: var(--s-control);
   --color-panel: var(--s-panel);
@@ -116,6 +148,7 @@
   --color-destructive-quiet: var(--destructive-quiet);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-info: var(--info);
   --color-border: var(--border);
   --color-hairline: var(--hairline);
   --color-input: var(--input);
@@ -349,6 +382,11 @@
   .app-no-drag {
     --wails-draggable: no-drag;
   }
+  /* What can be pressed in a band that moves the window is pressed, not dragged. */
+  .app-draggable
+    :is(button, a, input, select, textarea, [role="button"], [role="tab"]) {
+    --wails-draggable: no-drag;
+  }
 }
 
 /* Wails marks a drop target while a file is dragged over it. */
@@ -457,52 +495,77 @@
 }
 
 /*
-  A message is a dark plate lit from its left by its status: the colour comes
-  in from the edge and is gone by the middle, tints the border, and fills a
-  halo behind the mark, so the kind of message is read before a word of it.
-  One property per kind, --toast-status, feeds all three.
+  A message in the corner, tried here before TERRA, whose toast is a plate lit
+  from its left with the status mark in a halo. It is drawn from this
+  window's own shapes: a tab in the colour of its kind rises from the plate's
+  top left, its side falling as the frame's pieces fall (lib/toastTab.ts),
+  and names the kind in the mono capitals of a section's label; the colour
+  runs on along the plate's top edge and is gone by the middle. The plate is
+  the window's darkest ground, so the words keep their full contrast (12.75
+  on the ink), and the label is the ink on the colour (8.90 on the error's
+  pink, the least of the three). One property per kind, --toast-status,
+  feeds them all.
 */
 .toast {
   --toast-status: var(--muted-foreground);
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.8rem;
-  width: 23rem;
+  width: 24rem;
   max-width: calc(100vw - 2rem);
-  padding: 0.85rem 2.1rem 0.85rem 0.85rem;
-  border-radius: var(--radius-md);
-  border: 1px solid
-    color-mix(in srgb, var(--toast-status) 30%, rgb(var(--p-line) / 0.4));
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--toast-status) 16%, transparent) 0%,
-      transparent 55%
-    ),
-    linear-gradient(180deg, rgb(var(--p-control) / 0.96), rgb(var(--p-ink) / 0.96));
-  backdrop-filter: blur(18px) saturate(1.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  box-shadow:
-    0 16px 40px rgb(0 0 0 / 0.45),
-    inset 0 1px 0 rgb(255 255 255 / 0.04);
   color: var(--foreground);
 }
 
-.toast-mark {
+.toast-tab {
   display: flex;
-  flex-shrink: 0;
+  width: max-content;
+}
+
+.toast-kind {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--toast-status) 16%, transparent);
-  color: var(--toast-status);
+  padding: 0 0.15rem 0 0.75rem;
+  border-top-left-radius: var(--radius-sm);
+  background: var(--toast-status);
+  color: rgb(var(--p-ink));
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+/* Half a pixel under the label, or a seam of what is behind shows between them. */
+.toast-tab svg {
+  margin-left: -0.5px;
+  fill: var(--toast-status);
+}
+
+.toast-plate {
+  position: relative;
+  padding: 0.75rem 2.25rem 0.75rem 0.75rem;
+  border: 1px solid rgb(var(--p-line) / 0.55);
+  border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
+  background: linear-gradient(180deg, rgb(var(--p-ink)), rgb(var(--p-sunk)));
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+/* The tab's colour along the plate's top edge, over the line, gone by the middle. */
+.toast-plate::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 55%;
+  height: 1px;
+  background: linear-gradient(90deg, var(--toast-status), transparent);
 }
 
 .toast-success {
   --toast-status: var(--success);
+}
+
+.toast-info {
+  --toast-status: var(--info);
 }
 
 .toast-error {
@@ -514,105 +577,52 @@
 }
 
 /*
-  FROSTED: a theme laid over TERRA's, chosen in the title bar (lib/theme.ts).
-  TERRA's stays the default; this one only redefines roles, so every
-  component draws under both.
-
-  The window is translucent (main.go): macOS draws the desktop's wallpaper,
-  blurred, behind the page, and this theme lets it through. TERRA's theme
-  paints an opaque ground over it and looks as it always did. Here the ground
-  is a dark veil over the wallpaper, and panels are darker glass with a fine
-  grain, a light rim and a highlight along the top edge, so the wallpaper
-  shows most in the gaps and faintly through the glass. The accent is the
-  mark's amber.
-
-  The wallpaper is unknown, so contrast is computed (WCAG 2.x) for the worst
-  one: plain white, with no dimming by macOS. The veil lets 38 % of it
-  through in the gaps and panels 19 %. Text never sits on the bare veil:
-  panels are darker glass, and what is drawn straight on the ground (the
-  title bar, the start screen, a warning band) carries `frost-backing`, a
-  further dark layer. Worst cases: on a panel (#3c3a39), muted text 5.37:1,
-  the quiet accent 6.10:1, the warning 7.42:1, the quiet destructive tone
-  5.39:1; on a control, text 8.22:1 and muted text 4.61:1; on a backed area,
-  muted text 5.16:1; and the ink on the accent's fill 7.92:1. Muted text is
-  lighter than TERRA's to hold these.
+  PANELS EDGE TO EDGE, tried here before TERRA, whose card keeps 8 px between
+  and around its panels: a card that holds only panels (WindowFrame's
+  `panels`) lays them edge to edge from its top edge, a hairline between
+  neighbours, so its own ground is never seen. The corner pieces reach down
+  over the top row, whose bands move the window and keep their content clear
+  of the pieces (CardTopRow), so the band above the card is not drawn. A
+  notice above the panels needs that room, and keeps it.
 */
-:root[data-theme="frosted"] {
-  --p-sunk: 11 9 8;
-  --p-ink: 18 15 13;
-  --p-control: 30 26 23;
-  --p-surface: 34 29 26;
-  --p-head: 40 34 30;
-  --p-surface-raised: 52 45 40;
-  --p-line: 120 110 100;
-  --p-line-strong: 160 150 140;
-  --p-text: 240 235 228;
-  --p-muted: 186 177 167;
-  --p-accent: 236 146 44;
-  --p-accent-quiet: 247 176 84;
-  --p-accent-dim: 86 50 18;
-
-  --s-app: transparent;
-  --s-sunk: rgb(0 0 0 / 0.3);
-  --s-control: rgb(255 255 255 / 0.05);
-  --s-panel: rgb(16 13 12 / 0.5);
-  --s-panel-head: rgb(16 13 12 / 0.35);
-  --s-hover: rgb(255 255 255 / 0.08);
-  --s-selected: rgb(255 255 255 / 0.14);
-  --s-float: rgb(34 29 26 / 0.92);
-
-  --border: rgb(255 255 255 / 0.11);
-  --hairline: rgb(255 255 255 / 0.07);
-  --input: rgb(255 255 255 / 0.16);
-
-  --radius-sm: 7px;
-  --radius-md: 14px;
-  --radius-lg: 14px;
-  --radius-xl: 14px;
+.window-card.card-panels {
+  gap: 0;
+  padding: 0;
 }
 
-/*
-  The veil: 62 % of the ground over the wallpaper macOS draws behind. The
-  root is cleared too: index.html paints it opaque so the window does not
-  flash before the bundle loads, and left so it hides the wallpaper.
-*/
-:root[data-theme="frosted"] {
-  background: transparent;
+.card-panels:not(:has(> .card-notice)) > .card-drag-band {
+  display: none;
 }
 
-:root[data-theme="frosted"] body {
-  background: rgb(11 9 8 / 0.62);
+.card-panels > .card-notice {
+  margin: calc(var(--frame-reach) + 0.5rem) 0.5rem 0.5rem;
 }
 
-/*
-  A further 45 % of the ground under text drawn straight on the veil. An
-  image rather than a colour, so it lies over a tint the element has of its
-  own (a warning band's red) instead of replacing it.
-*/
-:root[data-theme="frosted"] .frost-backing {
-  background-image: linear-gradient(rgb(11 9 8 / 0.45), rgb(11 9 8 / 0.45));
+.card-panels :is(.panel-row, .panel-column) {
+  gap: 0;
 }
 
-/*
-  Glass: the grain is SVG noise at a few percent over the panel's tint; the
-  rim lights the top edge, as light catches a sheet of glass. The blur acts on
-  what the page draws behind a dialog; the wallpaper is blurred by macOS.
-*/
-:root[data-theme="frosted"] .bg-panel {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    inset 0 0 0 1px rgb(255 255 255 / 0.03),
-    0 16px 40px rgb(0 0 0 / 0.3);
-  backdrop-filter: blur(24px) saturate(1.3);
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+.card-panels :is(.panel, .panel-band) {
+  border-width: 0;
+  border-radius: 0;
 }
 
-/* A native menu draws its options on an opaque ground. */
-:root[data-theme="frosted"] .field-input option {
-  background: rgb(34 29 26);
+/* As tall as a panel's header beside it, so the hairlines under them meet. */
+.card-panels .panel-band {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  background: var(--s-panel);
 }
 
-:root[data-theme="frosted"] .field-input {
-  background: rgb(0 0 0 / 0.2);
+.card-panels .panel-row > * + * {
+  border-left: 1px solid var(--border);
+}
+
+.card-panels .panel-column > * + * {
+  border-top: 1px solid var(--border);
+}
+
+/* The slot a paste goes to, ringed inside its edge, since it has no border here. */
+.card-panels .panel[data-active] {
+  box-shadow: inset 0 0 0 1px rgb(var(--p-accent) / 0.6);
 }

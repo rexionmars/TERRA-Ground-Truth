@@ -163,6 +163,8 @@ export interface Annotation {
   reference_date: string
   notes: string
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   created_at: string
   updated_at: string
   revision: number
@@ -190,6 +192,8 @@ export interface HistoryEntry {
   reference_date: string
   notes: string
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   source_image_id: number | null
   reference_image_id: number | null
   /** when the record was opened before this save; null before it was kept */
@@ -219,7 +223,54 @@ export interface RecentProject {
   dir: string
   name: string
   opened_at: string
+  /** The TERRA account it was opened under; absent with nobody signed in. */
+  account?: string
   exists: boolean
+}
+
+/** A TERRA account, as terra-account's User. Each picture is a data URI. */
+export interface AccountUser {
+  id: string
+  email: string
+  display_name: string
+  avatar_path?: string
+  avatar_uri?: string
+  cover_path?: string
+  cover_uri?: string
+  badge_path?: string
+  badge_uri?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AccountState {
+  /** The account signed in on this machine, or null when nobody is. */
+  user: AccountUser | null
+  /** Why the account folder could not be read, when it could not. */
+  problem: string
+}
+
+export type AccountPicture = "photo" | "cover" | "badge"
+
+export interface ActivityDay {
+  /** The local calendar date, YYYY-MM-DD. */
+  day: string
+  count: number
+}
+
+export interface UnreadProject {
+  dir: string
+  name: string
+  reason: string
+}
+
+export interface AccountProfile {
+  projects: RecentProject[]
+  /** The days with at least one answer or frame saved, from since on. */
+  days: ActivityDay[]
+  since: string
+  /** The projects whose saves are missing from days, and why. */
+  unread: UnreadProject[]
 }
 
 export interface NewProject {
@@ -438,6 +489,8 @@ export interface FrameAnswer {
   /** several may hold; "none" and "cannot_tell" stand alone */
   interventions: string[] | null
   not_visible: string
+  /** reports around the frame in the annotator's words; missing in frames saved before it existed */
+  observations?: string
 }
 
 export interface Video {
@@ -496,6 +549,8 @@ export interface Frame extends FrameState {
   blurred: boolean
   site_label: string
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   created_at: string
   updated_at: string
   revision: number
@@ -506,6 +561,8 @@ export interface FrameRevision extends FrameState {
   frame_id: number
   revision: number
   annotator: string
+  /** The TERRA account signed in at the save, or "" when nobody was. */
+  annotator_account: string
   saved_at: string
   opened_at: string | null
 }

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"terra-point-check/internal/annotation"
+	"terra-ground-truth/internal/annotation"
 )
 
 // The report is read by people, so a negative number carries the

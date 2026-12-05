@@ -1,6 +1,6 @@
 # Architecture
 
-TERRA Point Check is a local desktop application. A Wails v2 binary hosts a React page in the
+TERRA Ground Truth is a local desktop application. A Wails v2 binary hosts a React page in the
 system web view; the page calls Go methods through generated bindings. There is no server,
 and the only network traffic is basemap tiles.
 
@@ -70,7 +70,9 @@ exports/<local date_time>/
 ```
 
 `annotations.sqlite` has six tables for points, and four for video frames (see "Video
-frames"), present in every project from schema version 5:
+frames"), present in every project from schema version 5. Version 6 adds
+`annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
+(see "The account"):
 
 | Table | Holds |
 |---|---|
@@ -234,6 +236,11 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   `WriteFrameDraft` takes the place out when anything of it, finished or not, points at a
   reserved municipality (`TouchesReserve`: a code, a point, or a stretch end typed as a
   reserved name), or when the reference files cannot be read to check it.
+- **Observations** are a second free-text field of the answer, up to 4 000 characters:
+  what the video reports around the frame (a fall, how the stretch is described), in the
+  annotator's words. They live in the answer's JSON, so frames saved before them read as
+  empty and the schema did not change; `frames.csv` and `frame_history.csv` carry them in
+  `observations`.
 - **Vehicles passing** are graded: for each kind, how many got through at each grade
   (normal; slow, no slipping; slipping or swerving but alone; only with help; cannot
   tell), since two cars may pass one mud trap differently. A kind passing carries its
@@ -244,6 +251,38 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   project exported twice gives the same bytes. Every GeoPackage column is TEXT, as in the
   CSV, so an empty cell stays empty. A frame or site whose place is not exact has an empty
   geometry.
+
+## The account
+
+The account is the one TERRA's applications share, kept by the module
+[`github.com/rexionmars/TERRA-account`](https://github.com/rexionmars/TERRA-account), which
+`go.mod` requires at a tagged version. Where it is changed too, a `go.work` that is not
+committed puts the checkout beside this one, `../TERRA-account`, in its place. Its folder is `TERRA-Account` under the user's configuration
+folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Observation's
+`terra`. `app_account.go` holds the bound methods.
+
+- **Read again at each call.** `account.Store.Current` reads `session.token` every time, and
+  the page asks again when the window comes back to the front (`AccountProvider`), so a
+  sign-in or sign-out made in TERRA Earth Observation is followed here. Nothing caches who
+  is signed in.
+- **The account a save records comes from Go.** `Draft.Account` and `FrameDraft.Account`
+  are tagged `json:"-"`: the page cannot send one, and `SaveAnnotation` and `SaveFrame` set
+  it from the account folder at the moment of the save. With nobody signed in it is `''`,
+  as it is in every row saved before version 6; no row is filled in after the fact.
+- **The annotator's name is still the project's.** The account's id sits beside it, so a
+  project whose annotator's name is a pseudonym keeps it, and a second reading made for
+  another person still records that person's name.
+- **The account's projects** are kept in the same `recent.json` as before, each entry with
+  the account it was opened under (`""` for nobody). Those opened with nobody signed in
+  are kept to twelve; an account's are all kept, since its profile counts their saves.
+- **Activity** is counted by `annotation.AccountSaves`, which opens each of the account's
+  projects read-only, never upgrades one, and counts its history rows with the account's
+  id. A project it cannot read is returned with the reason, not counted as zero.
+- **A folder that cannot be opened** (one written by a newer format, say) leaves the
+  application with nobody signed in and the reason in Settings › Profile and in the
+  application's menu; saves go on recording
+  `''`. A folder that opened but cannot say who is signed in at a save refuses the save,
+  since the row would claim nobody was.
 
 ## The page
 
@@ -287,7 +326,7 @@ tested with Vitest.
     `wails://`, did not reproduce it.
 - **Page log** (`lib/pageLog.ts`, `app_pagelog.go`). Uncaught errors, map errors, tile
   errors (counted, written every 10 s) and a map still loading after 20 s, with the state
-  of every source's tiles, are appended to `~/Library/Logs/TERRA-Point-Check/page.log`. The
+  of every source's tiles, are appended to `~/Library/Logs/TERRA-Ground-Truth/page.log`. The
   web view's console cannot be opened in the packaged application; this file can be
   read after a failure.
 - **Basemaps** (`lib/basemaps.ts`) all serve CORS headers, without which the canvas could
@@ -351,19 +390,79 @@ The dark theme's ramp, roles, type scale and radii (`src/index.css`), its button
 dialog (`components/ui.tsx`), its icons (`components/icons.tsx`: KDE's Breeze glyphs,
 LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headings, Inter,
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
-`docs/DESIGN.md`. A change to a token is made in TERRA first and copied here. The fonts are
-bundled from `@fontsource-variable`, so basemap tiles stay the only network traffic.
+`docs/DESIGN.md`. A change to a token is made in TERRA first and copied here, except the
+greys, which are tried here first: a warm neutral built from the panel's ground, 31 31 30,
+each step as far from the panel as TERRA's (`src/index.css` says how they were made). The
+messages in the corner (`Toast` in `components/ui.tsx`) are tried here first too, drawn from
+this window's own shapes: a tab in the colour of the kind rises from the plate's top left
+with the side the frame's pieces fall at (`lib/toastTab.ts`), names the kind in a section
+label's mono capitals, and runs its colour along the plate's top edge; `info` takes a blue
+TERRA does not have. The fonts are bundled from `@fontsource-variable`, so basemap tiles
+stay the only network traffic.
 
-- **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is. The page draws a
-  32 pt bar (`components/TitleBar.tsx`) whose centre line is where macOS puts the traffic
-  lights, 16 pt down; it holds the application's mark, the path (the project, then the
-  layer, each chosen on the step itself) and the project's actions. Panels sit on the
-  window's ground with 8 px between them.
-- **The mark** (`public/app-mark.png`) is the application's own, not TERRA's: a pickup in
-  a mud trap under a road sign, over the forest. It is cut from a 1536 × 1024 drawing to its
-  visible content, centred on a transparent square and reduced to 96 px by area averaging,
-  three times the 28 px it is drawn at. TERRA's mark (`public/terra-logo.png`) is no longer
-  drawn. The application's icon is a separate drawing (below).
+- **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is, and the page
+  draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of the window's ground
+  (`app`, #0C0E12) around one card a step lighter (`field`, #111418), 8 px at the top, the
+  right and the foot, with the rail as its left side. The frame reaches 32 pt down into the
+  card's top corners, in TERRA's construction (`lib/frameCorners.ts`, copied with its
+  tests): sides falling at 60 degrees, a convex corner at the foot and a concave fillet at
+  the top. The left piece holds the traffic lights on its centre line, 16 pt down; the right
+  one holds the path: the mark and the name, which open the application's menu (the TERRA
+  account and Settings), then the project, whose menu holds the project's actions, lists
+  the recent projects and closes this one, then the
+  place, the layer with its own menu or "Video frames". The menus are TERRA's
+  (`components/Menu.tsx`). The card's content starts below the pieces; the band above it,
+  the frame's edge and the pieces move the window. On a project's page, whose card holds
+  only panels, the panels lie edge to edge from the card's top edge with a hairline
+  between neighbours (`.card-panels` in `src/index.css`), tried here before TERRA, whose
+  panels keep 8 px between and around them. The pieces then reach over the ends of the top
+  row; its headers move the window in place of the band and pad their content clear of the
+  pieces (`components/CardTopRow.tsx`, from `leftPieceExtent` and `rightPieceExtent` in
+  `lib/frameCorners.ts`). The start screen and Settings keep the band and the 8 px.
+- **Rail.** TERRA's rail (`components/Rail.tsx`, ShellRail there): where a reader can go,
+  as against what can be done where they are. The places are Projects (the start screen)
+  and the open project, and at the foot the account, a 28 px square with the photo or the
+  initials, which opens Settings. 52 px of round glyphs on the frame's ground, 208 px with
+  their names when the control at its foot shows them; the choice is kept in the browser's
+  storage. The place the reader is at takes a raised ground, not the accent, which the
+  palette spends on what can be acted on.
+- **Places.** `App.tsx` holds where the reader is (`components/Navigation.tsx`). The open
+  project's page stays mounted while the reader is at another place, so the map, the
+  record and the form are as they were. The projects and Settings are a window of their
+  own over it in the same frame, and the page under them is hidden and inert, so neither a
+  press nor a key reaches it. Go opens a project in the same call that closes the one open,
+  so before the start screen or the profile opens another, the page of points saves the
+  answer being edited (`useBeforeLeave`), and nothing is opened when that save is refused.
+- **The project's actions** are in its menu in the path: Sample, Second reading, Export and
+  Project settings; for video frames, Files and Export. Sample, Export and Files are drawn
+  in TERRA's line grammar (`components/icons.tsx`). How far the annotation has gone, which
+  the bar used to carry, is at the foot of the records panel.
+- **Settings** (`components/SettingsScreen.tsx`) is TERRA's: a column of pages, for now the
+  Profile alone, and the page beside it. The profile is TERRA's (`components/ProfileSection.tsx`):
+  a banner on one of TERRA's scenes (`lib/orbitScenes.ts`, its files copied into
+  `public/terra-catalogue` with their credits) or on the account's own cover, chosen per
+  account and kept in the browser's storage, with the photo and the name on the page's
+  ground where it rises into the banner (`components/TabbedBanner.tsx`, `risingTab` in
+  `lib/frameCorners.ts`); then the identity, the year's saves and the latest projects, in
+  TERRA's setting cards (`components/SettingGroup.tsx`). With nobody signed in, the profile
+  signs in or registers.
+- **The mark** (`public/app-mark.png`) is the application's own, not TERRA's, in TERRA
+  EO's rounded-triangle mission patch: the same triangle, bands, corner radii and faces,
+  rebuilt with the parameters of TERRA EO's patch (a grey contour, a dark band, a fillet, a
+  dark interior, flat fills). Its greys are not TERRA EO's blue-greys:
+  each keeps the OKLCH lightness of TERRA EO's grey at its depth, in a warm neutral (OKLCH
+  hue 106.5, chroma 0.002), and the fillet round the scene is the accent, as the ring of
+  the slot a paste goes to is. Where TERRA EO has EARTH and OBSERVATION on the sides,
+  GROUND runs up the left and TRUTH down the right, with TERRA along the base. The scene is
+  a dirt road running through a field of crop rows to the forest's edge at night, and, at
+  the apex, TERRA EO's satellite, whose cone of view falls on the road. Nothing crosses the
+  frame. Its source is
+  `docs/img/mark/terra-ground-truth.vectorcraft`, a VectorCraft document with two
+  artboards: the patch, with the words in Exo 2 outlines on the band, and the icon, without
+  words, with TERRA EO's icon frame (a 22 px band) and a larger scene. The mark is the icon
+  artboard exported by VectorCraft at 2000 px, cut to its visible content, centred on a
+  transparent square and reduced to 96 px by area averaging, three times the 28 px it is
+  drawn at. TERRA's mark (`public/terra-logo.png`) is no longer drawn.
 - **Over the map.** The location field, the legend, the column of map buttons with its
   panels (`components/MapTools.tsx`), and MapLibre's credit and scale are TERRA's map
   material, `.map-chrome`: ink at 0.82 behind a blur, the ground dimmed to 0.7 first, which
@@ -379,31 +478,22 @@ bundled from `@fontsource-variable`, so basemap tiles stay the only network traf
   `dangerouslySetInnerHTML` by identity, and a new object on each render rewrites the svg's
   children; a render between a press and its release then removed the path the press began
   on, and the button never received the click.
-- **Application icon.** The mark's drawing, a pickup in a mud trap under a road sign, on
-  TERRA Open Energy's dark tile (#181818), the drawing 790 px wide inside the tile and
-  clipped to it. `build/appicon.png` keeps Apple's macOS grid (an 824 px tile with a
-  corner of 185 px in a 1024 px canvas, with its own shadow), because `wails build` makes
-  the `.icns` from it as it is, and a shape outside that grid is put on a grey tile by
-  macOS 26. `build/windows/icon.ico` is the tile alone, without the margin or the shadow,
-  which Windows icons do not have, as PNG entries at 16 to 256 px; `wails build` only makes
-  that file when it is missing, so it is made again with every change. At 16 to 32 px the
-  pickup does not read; the circle, the mud and the sign do. `build/appicon.vectorcraft`
-  and `build/appicon.svg` are the previous icon, a pin with a check mark over fields.
-- **Frosted theme.** A second theme, chosen at the right end of the title bar, redefines
-  the roles under `:root[data-theme="frosted"]` (`index.css`), so every component draws
-  under both and TERRA's stays the default. The window and its web view are translucent
-  (`main.go`), so macOS draws the desktop's wallpaper, blurred, behind the page; TERRA's
-  theme paints an opaque ground over it, `<html>` included (index.html paints it before the
-  bundle loads). The Frosted ground is a dark veil at 62 % over the wallpaper, so 38 % of it
-  shows in the gaps and 19 % through panels, which are darker glass at 50 % with an SVG
-  grain, a light rim and a top highlight; the accent is the mark's amber, and the radii grow
-  to 7 and 14 px. Text never sits on the bare veil: the title bar, the start screen and a
-  warning band carry `frost-backing`, a further 45 %. The wallpaper is unknown, so contrast
-  is computed for a plain white one with no dimming by macOS; the lowest is muted text on a
-  control, 4.61:1 (every ratio is in the stylesheet). The choice is kept in `preferences.json` beside the recent list
-  (`app_preferences.go`); the browser's storage holds a copy only so the first frame is
-  drawn in it.
-- **Not taken.** TERRA's light theme, its pointer set and its splash.
+- **Application icon.** The icon artboard of the mark's document, the same 2000 px export,
+  on a dark tile (#181818): the triangle with 80 px of the export around it on every side,
+  fitted to 790 px inside the tile, so the triangle is about 724 px wide and its base clears
+  the tile's rounded corners, which cut it at 790 px. `build/appicon.png` keeps Apple's
+  macOS grid (an 824 px tile with a corner of 185 px in a 1024 px canvas, with its own
+  shadow), because `wails build` makes the `.icns` from it as it is, and a shape outside
+  that grid is put on a grey tile by macOS 26; this is why the icon keeps the tile that
+  TERRA EO's triangle icon does without. `build/windows/icon.ico` is the tile alone,
+  without the margin or the shadow, which Windows icons do not have, as PNG entries at 16 to
+  256 px; `wails build` only makes that file when it is missing, so it is made again with
+  every change. At 16 px the satellite does not read; the triangle, the field and the road do.
+  `build/appicon.vectorcraft` and `build/appicon.svg` are an earlier icon, a pin with a
+  check mark over fields.
+- **Not taken.** TERRA's light theme, its pointer set and its splash, and TERRA Sim's
+  translucent window: the window is opaque, its ground drawn before the page
+  (`BackgroundColour` in `main.go`).
 
 ## Screenshots of other windows
 

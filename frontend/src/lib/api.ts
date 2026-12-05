@@ -5,6 +5,10 @@
 import * as App from "../../wailsjs/go/main/App"
 import type { annotation, main } from "../../wailsjs/go/models"
 import type {
+  AccountPicture,
+  AccountProfile,
+  AccountState,
+  AccountUser,
   AgreementResult,
   BBox,
   ContextFeatures,
@@ -49,8 +53,19 @@ function as<T>(p: Promise<unknown>): Promise<T> {
 }
 
 export const api = {
-  theme: () => App.Theme(),
-  setTheme: (t: string) => App.SetTheme(t),
+  account: () => as<AccountState>(App.Account()),
+  register: (email: string, password: string, displayName: string) =>
+    as<AccountUser>(App.Register(email, password, displayName)),
+  signIn: (email: string, password: string) =>
+    as<AccountUser>(App.SignIn(email, password)),
+  signOut: () => App.SignOut(),
+  setAccountName: (name: string) => as<AccountUser>(App.SetAccountName(name)),
+  setAccountPicture: (which: AccountPicture, dataURI: string) =>
+    as<AccountUser>(App.SetAccountPicture(which, dataURI)),
+  clearAccountPicture: (which: AccountPicture) =>
+    as<AccountUser>(App.ClearAccountPicture(which)),
+  accountProfile: () => as<AccountProfile>(App.AccountProfile()),
+
   recentProjects: () => as<RecentProject[]>(App.RecentProjects()),
   defaultAnnotator: () => App.DefaultAnnotator(),
   pickGeoPackage: () => App.PickGeoPackage(),

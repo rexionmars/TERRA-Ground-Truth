@@ -56,10 +56,11 @@ export function Slot({
   return (
     <section
       data-slot={side}
+      data-active={active || undefined}
       style={dropTarget}
       onMouseDown={onActivate}
       className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-panel transition-colors",
+        "panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-panel transition-colors",
         active ? "border-primary/60" : "border-border"
       )}
     >

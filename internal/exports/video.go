@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
+	"terra-ground-truth/internal/videoframe"
 )
 
 // VideoResult lists what an export of video frames wrote.
@@ -222,7 +222,7 @@ func answerColumns() []string {
 	for _, o := range videoframe.Interventions {
 		cols = append(cols, "intervention_"+o.ID)
 	}
-	return append(cols, "not_visible", "test_period", "test_period_reason", "test_period_accepted_at")
+	return append(cols, "not_visible", "observations", "test_period", "test_period_reason", "test_period_accepted_at")
 }
 
 func answerCells(st annotation.FrameState) []string {
@@ -244,7 +244,7 @@ func answerCells(st annotation.FrameState) []string {
 	for _, o := range videoframe.Interventions {
 		cells = append(cells, yesNo(slices.Contains(a.Interventions, o.ID)))
 	}
-	return append(cells, a.NotVisible, yesNo(st.TestPeriod.InTest), st.TestPeriod.Reason, accepted)
+	return append(cells, a.NotVisible, a.Observations, yesNo(st.TestPeriod.InTest), st.TestPeriod.Reason, accepted)
 }
 
 var frameHead = []string{"frame_id", "site_id", "site_label", "site_position", "days_since_previous_in_site",

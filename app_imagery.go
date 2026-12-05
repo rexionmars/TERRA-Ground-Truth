@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"terra-point-check/internal/imagery"
+	"terra-ground-truth/internal/imagery"
 )
 
 // imageryClient answers within 15 s or not at all: the date is shown beside

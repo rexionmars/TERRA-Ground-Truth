@@ -3,3 +3,8 @@ frontend/node_modules/
 frontend/dist/
 frontend/package.json.md5
 .DS_Store
+
+# Points at ../TERRA-account in place of the tagged account module; each machine its own.
+go.work
+go.work.sum
+.temp

@@ -65,7 +65,7 @@ export function MunicipalityPicker({
           {chosen.map((m) => (
             <span
               key={m.code}
-              className="inline-flex h-7 items-center gap-1 rounded-sm border border-primary/55 bg-accent-dim pr-1 pl-2 text-label"
+              className="inline-flex h-7 items-center gap-1 rounded-sm border border-primary/80 bg-accent-dim pr-1 pl-2 text-label"
             >
               {m.name} ({m.state}){" "}
               <span className="telemetry text-meta text-muted-foreground">

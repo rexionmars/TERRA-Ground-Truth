@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/road"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/road"
 )
 
 // ErrReserved refuses a place in a reserved municipality. Its text names no

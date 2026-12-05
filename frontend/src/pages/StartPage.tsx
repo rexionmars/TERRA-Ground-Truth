@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { api, errorText } from "@/lib/api"
 import { formatCount, formatTime } from "@/lib/format"
 import type {
@@ -7,7 +7,10 @@ import type {
   RecentProject,
   ReferenceName,
 } from "@/lib/types"
-import { TitleBar } from "@/components/TitleBar"
+import { useAccount } from "@/components/AccountProvider"
+import { leaveProject, useNavigation } from "@/components/Navigation"
+import { Rail } from "@/components/Rail"
+import { WindowFrame } from "@/components/WindowFrame"
 import { Button, cn, ErrorLine, inputClass } from "@/components/ui"
 
 /*
@@ -92,10 +95,33 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const [exportDir, setExportDir] = useState("")
   const [unicefDir, setUnicefDir] = useState("")
 
+  const account = useAccount()
+  const accountID = account.user?.id
+  /** The name offered last, replaced when the account changes unless edited. */
+  const offered = useRef("")
+
+  // The list and the name offered are the account's, so both follow it.
   useEffect(() => {
     void api.recentProjects().then(setRecent)
-    void api.defaultAnnotator().then(setAnnotator)
-  }, [])
+    void api.defaultAnnotator().then((n) => {
+      setAnnotator((cur) => (cur === "" || cur === offered.current ? n : cur))
+      offered.current = n
+    })
+  }, [accountID])
+
+  const nav = useNavigation()
+  /*
+    Another project takes the open one's place only once that one is left: the
+    page of points saves the answer being edited first. Go opens the new
+    project in the same call that closes the old, so this comes before it.
+  */
+  const left = async (): Promise<boolean> => {
+    if (await leaveProject(nav)) return true
+    setError(
+      "The answer being edited in the open project could not be saved, so nothing was opened. Go back to the project, in the rail, to see why."
+    )
+    return false
+  }
 
   const run = async (f: () => Promise<void>) => {
     setError("")
@@ -111,7 +137,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const open = (folder: string) =>
     run(async () => {
-      onOpen(await api.openProject(folder))
+      if (await left()) onOpen(await api.openProject(folder))
     })
 
   const chooseSource = () =>
@@ -135,7 +161,8 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const create = () =>
     run(async () => {
-      onOpen(await api.createProject({ dir, name, source_path: source, annotator }))
+      if (await left())
+        onOpen(await api.createProject({ dir, name, source_path: source, annotator }))
     })
 
   const chooseReference = (which: ReferenceName, set: (p: string) => void) =>
@@ -162,6 +189,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const createVideo = () =>
     run(async () => {
+      if (!(await left())) return
       onOpen(
         await api.createVideoProject({
           dir,
@@ -178,10 +206,10 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const pointLayers = layers?.filter((l) => l.points && !l.problem) ?? []
 
   return (
-    <div className="frost-backing flex h-full flex-col bg-app">
-      <TitleBar />
-      <div className="panel-scroll min-h-0 flex-1 overflow-y-auto px-8 pb-10">
-        <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-10">
+    <WindowFrame rail={<Rail />}>
+      {/* The scroll reaches the card's edges, so its bar sits at the card's side. */}
+      <div className="panel-scroll -mx-2 -mb-2 min-h-0 flex-1 overflow-y-auto px-8 pb-10">
+        <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[1fr_1.2fr] gap-x-8 gap-y-6 pt-8">
           <header className="col-span-2">
             <p className="eyebrow">Annotation of GeoPackage points</p>
             <h1 className="mt-1.5 font-display text-hero font-semibold tracking-wide">
@@ -198,14 +226,14 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
           <section className="min-w-0">
             <div className="flex h-8 items-center justify-between gap-3">
               <h2 className="text-heading font-medium text-foreground">
-                Open a project
+                {account.user ? "Your projects" : "Open a project"}
               </h2>
               <Button
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
                     const folder = await api.pickFolder("Choose a project folder")
-                    if (folder) onOpen(await api.openProject(folder))
+                    if (folder && (await left())) onOpen(await api.openProject(folder))
                   })
                 }
               >
@@ -276,7 +304,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                     className={cn(
                       "inline-flex h-7 items-center rounded-sm border px-2 text-label transition-colors",
                       kind === k
-                        ? "border-primary/55 bg-accent-dim text-foreground"
+                        ? "border-primary/80 bg-accent-dim text-foreground"
                         : "border-line/40 bg-control text-muted-foreground hover:bg-hover hover:text-foreground"
                     )}
                   >
@@ -485,6 +513,6 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
           </div>
         </div>
       </div>
-    </div>
+    </WindowFrame>
   )
 }

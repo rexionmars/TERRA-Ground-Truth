@@ -7,11 +7,12 @@
         <string>{{.Info.ProductName}}</string>
         <key>CFBundleExecutable</key>
         <string>{{.OutputFilename}}</string>
-        <!-- Fixed rather than derived from the name: macOS ties the Screen
-             Recording permission to this identifier, so a renamed
-             application keeps the permission it was given. -->
+        <!-- Fixed rather than derived from the name, and equal to bundleID in
+             folders.go: macOS ties the Screen Recording permission and the
+             web view's storage to this identifier. A new identifier asks for
+             the permission again; folders.go moves the storage. -->
         <key>CFBundleIdentifier</key>
-        <string>com.wails.terra-point-check</string>
+        <string>com.wails.terra-ground-truth</string>
         <key>CFBundleVersion</key>
         <string>{{.Info.ProductVersion}}</string>
         <key>CFBundleGetInfoString</key>

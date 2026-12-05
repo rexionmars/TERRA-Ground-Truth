@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
 )
 
 // Summaries lists the records of a layer that have an annotation or a
@@ -50,6 +50,9 @@ func (a *App) SaveAnnotation(d annotation.Draft) (*annotation.Entry, error) {
 	}
 	snap, err := snapshot(p, src, d.Layer, d.FID)
 	if err != nil {
+		return nil, err
+	}
+	if d.Account, err = a.accountID(); err != nil {
 		return nil, err
 	}
 	return p.Save(d, snap)

@@ -1,5 +1,5 @@
 /*
-Command TERRA-Point-Check checks the points of a GeoPackage against current
+Command TERRA-Ground-Truth checks the points of a GeoPackage against current
 map imagery.
 
 For each record (a school or a health facility in the CNEFE, for example) it
@@ -25,27 +25,24 @@ import (
 var assets embed.FS
 
 func main() {
+	// Before the window: the web view opens its storage when it starts.
+	moveFormerFoldersAtStart()
 	app := NewApp()
 	err := wails.Run(&options.App{
-		Title:     "TERRA Point Check",
+		Title:     "TERRA Ground Truth",
 		Width:     1480,
 		Height:    920,
 		MinWidth:  1100,
 		MinHeight: 700,
+		// The page's ground, --p-sunk, drawn before the page is.
+		BackgroundColour: &options.RGBA{R: 12, G: 12, B: 11, A: 255},
 		/*
-			Transparent, with a translucent window and webview (Mac below), so
-			macOS draws the wallpaper, blurred, behind the page. TERRA's theme
-			paints an opaque ground over it; the Frosted theme lets it show
-			(index.css).
-		*/
-		BackgroundColour: &options.RGBA{R: 14, G: 14, B: 14, A: 0},
-		/*
-			TERRA_POINT_CHECK_START_HIDDEN=1 keeps the window off the screen. Under
+			TERRA_GROUND_TRUTH_START_HIDDEN=1 keeps the window off the screen. Under
 			wails dev the page is also served at http://localhost:34115 with
 			working bindings, so it can be driven from a headless browser while
 			someone else is using the machine.
 		*/
-		StartHidden: os.Getenv("TERRA_POINT_CHECK_START_HIDDEN") == "1",
+		StartHidden: os.Getenv("TERRA_GROUND_TRUTH_START_HIDDEN") == "1",
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 			/*
@@ -70,17 +67,16 @@ func main() {
 		Bind:        []interface{}{app},
 		Mac: &mac.Options{
 			/*
-				Hidden, as TERRA's is, so the page draws the bar itself
-				(frontend/src/components/TitleBar.tsx). Hidden rather than
-				hidden-inset: without the toolbar the traffic lights are centred
-				16 pt down, on the centre line of that 32 pt bar.
+				Hidden, as TERRA's is, so the page draws the window's frame
+				itself (frontend/src/components/WindowFrame.tsx). Hidden rather
+				than hidden-inset: without the toolbar the traffic lights are
+				centred 16 pt down, on the centre line of the 32 pt corner piece
+				the frame reaches into the card to hold them.
 			*/
-			TitleBar:             mac.TitleBarHidden(),
-			Appearance:           mac.NSAppearanceNameDarkAqua,
-			WebviewIsTransparent: true,
-			WindowIsTranslucent:  true,
+			TitleBar:   mac.TitleBarHidden(),
+			Appearance: mac.NSAppearanceNameDarkAqua,
 			About: &mac.AboutInfo{
-				Title:   "TERRA Point Check",
+				Title:   "TERRA Ground Truth",
 				Message: "Checks the points of a GeoPackage against current map imagery",
 			},
 		},

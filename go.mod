@@ -1,4 +1,4 @@
-module terra-point-check
+module terra-ground-truth
 
 go 1.26.0
 
@@ -7,6 +7,7 @@ go 1.26.0
 ignore ./frontend/node_modules
 
 require (
+	github.com/rexionmars/TERRA-account v0.1.0
 	github.com/wailsapp/wails/v2 v2.13.0
 	modernc.org/sqlite v1.34.5
 )

@@ -5,8 +5,8 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/exports"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/exports"
 )
 
 // SecondReadingSource says what a second reading of a layer would be drawn
@@ -58,7 +58,8 @@ func (a *App) CreateSecondReading(r annotation.SecondReading) (*SecondReadingMad
 	if err != nil {
 		return nil, err
 	}
-	rememberProject(q.Dir(), info.Name)
+	id, _ := a.accountID()
+	rememberProject(q.Dir(), info.Name, id)
 	return &SecondReadingMade{Dir: q.Dir(), Name: info.Name, Records: s.Strata[0].Drawn}, nil
 }
 

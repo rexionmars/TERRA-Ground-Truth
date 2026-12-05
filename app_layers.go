@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"terra-point-check/internal/gpkg"
+	"terra-ground-truth/internal/gpkg"
 )
 
 // LoadLayer reads every feature of a layer.

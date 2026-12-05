@@ -14,11 +14,11 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/exports"
-	"terra-point-check/internal/municipality"
-	"terra-point-check/internal/road"
-	"terra-point-check/internal/videoframe"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/exports"
+	"terra-ground-truth/internal/municipality"
+	"terra-ground-truth/internal/road"
+	"terra-ground-truth/internal/videoframe"
 )
 
 // NewVideoProject is the new video-frame project form.
@@ -88,7 +88,8 @@ func (a *App) CreateVideoProject(req NewVideoProject) (*ProjectState, error) {
 	a.mu.Lock()
 	a.refs = refs
 	a.mu.Unlock()
-	rememberProject(req.Dir, req.Name)
+	id, _ := a.accountID()
+	rememberProject(req.Dir, req.Name, id)
 	return a.state()
 }
 
@@ -308,6 +309,9 @@ func (a *App) CheckFrame(d annotation.FrameDraft) (*annotation.FrameCheck, error
 func (a *App) SaveFrame(d annotation.FrameDraft) (*annotation.Frame, error) {
 	p, refs, err := a.references()
 	if err != nil {
+		return nil, err
+	}
+	if d.Account, err = a.accountID(); err != nil {
 		return nil, err
 	}
 	return p.SaveFrame(d, refs)

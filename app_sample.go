@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
 )
 
 // SampleState is a layer's current sample as the page shows it. The page

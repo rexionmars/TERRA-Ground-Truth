@@ -32,6 +32,10 @@ type Draft struct {
 	// OpenedAt is when the page opened the record, in RFC 3339. It is kept
 	// with the revision, so the time a judgement took can be measured.
 	OpenedAt string `json:"opened_at"`
+	// Account is the id of the TERRA account signed in at the save, or ''.
+	// The application sets it in Go from the account folder; the page cannot
+	// send one, so an answer cannot be put to another account's name.
+	Account string `json:"-"`
 }
 
 // ReferenceDateNotShown records that the reference map showed no date for
@@ -79,9 +83,12 @@ type Annotation struct {
 	ReferenceDate  string   `json:"reference_date"`
 	Notes          string   `json:"notes"`
 	Annotator      string   `json:"annotator"`
-	CreatedAt      string   `json:"created_at"`
-	UpdatedAt      string   `json:"updated_at"`
-	Revision       int      `json:"revision"`
+	// AnnotatorAccount is the id of the TERRA account signed in at the last
+	// save, or '' when nobody was or the save came before accounts.
+	AnnotatorAccount string `json:"annotator_account"`
+	CreatedAt        string `json:"created_at"`
+	UpdatedAt        string `json:"updated_at"`
+	Revision         int    `json:"revision"`
 }
 
 // HistoryEntry is one saved revision.
@@ -92,6 +99,7 @@ type HistoryEntry struct {
 	ReferenceDate    string `json:"reference_date"`
 	Notes            string `json:"notes"`
 	Annotator        string `json:"annotator"`
+	AnnotatorAccount string `json:"annotator_account"`
 	SourceImageID    *int64 `json:"source_image_id"`
 	ReferenceImageID *int64 `json:"reference_image_id"`
 	// OpenedAt is when the record was opened before this save; nil for
@@ -119,14 +127,14 @@ type Summary struct {
 }
 
 const annotationColumns = `layer, fid, record_id, record_name, lon, lat, category, first_category,
-	reference_label, reference_date, notes, annotator, created_at, updated_at, revision`
+	reference_label, reference_date, notes, annotator, annotator_account, created_at, updated_at, revision`
 
 func scanAnnotation(s interface{ Scan(...any) error }) (*Annotation, error) {
 	var a Annotation
 	var lon, lat sql.NullFloat64
 	if err := s.Scan(&a.Layer, &a.FID, &a.RecordID, &a.RecordName, &lon, &lat, &a.Category,
-		&a.FirstCategory, &a.ReferenceLabel, &a.ReferenceDate, &a.Notes, &a.Annotator, &a.CreatedAt,
-		&a.UpdatedAt, &a.Revision); err != nil {
+		&a.FirstCategory, &a.ReferenceLabel, &a.ReferenceDate, &a.Notes, &a.Annotator, &a.AnnotatorAccount,
+		&a.CreatedAt, &a.UpdatedAt, &a.Revision); err != nil {
 		return nil, err
 	}
 	if lon.Valid && lat.Valid {
@@ -218,16 +226,16 @@ func (p *Project) Save(d Draft, snap Snapshot) (*Entry, error) {
 		}
 	}
 	if _, err := tx.Exec(`INSERT INTO annotation (`+annotationColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (layer, fid) DO UPDATE SET
 		  record_id = excluded.record_id, record_name = excluded.record_name,
 		  lon = excluded.lon, lat = excluded.lat, category = excluded.category,
 		  first_category = excluded.first_category, reference_label = excluded.reference_label,
 		  reference_date = excluded.reference_date, notes = excluded.notes,
-		  annotator = excluded.annotator, updated_at = excluded.updated_at,
-		  revision = excluded.revision`,
+		  annotator = excluded.annotator, annotator_account = excluded.annotator_account,
+		  updated_at = excluded.updated_at, revision = excluded.revision`,
 		d.Layer, d.FID, snap.RecordID, snap.RecordName, snap.Lon, snap.Lat, d.Category, first,
-		d.ReferenceLabel, d.ReferenceDate, d.Notes, settings.Annotator, created, t, revision); err != nil {
+		d.ReferenceLabel, d.ReferenceDate, d.Notes, settings.Annotator, d.Account, created, t, revision); err != nil {
 		return nil, fmt.Errorf("save annotation: %w", err)
 	}
 	src, err := p.currentImage(tx, d.Layer, d.FID, SideSource)
@@ -239,11 +247,11 @@ func (p *Project) Save(d Draft, snap Snapshot) (*Entry, error) {
 		return nil, err
 	}
 	if _, err := tx.Exec(`INSERT INTO annotation_history
-		(layer, fid, revision, category, reference_label, reference_date, notes, annotator,
+		(layer, fid, revision, category, reference_label, reference_date, notes, annotator, annotator_account,
 		 source_image_id, reference_image_id, opened_at, saved_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		d.Layer, d.FID, revision, d.Category, d.ReferenceLabel, d.ReferenceDate, d.Notes, settings.Annotator,
-		imageID(src), imageID(ref), openedAt(d.OpenedAt, savedAt), t); err != nil {
+		d.Account, imageID(src), imageID(ref), openedAt(d.OpenedAt, savedAt), t); err != nil {
 		return nil, fmt.Errorf("save annotation history: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -271,7 +279,7 @@ func imageID(img *Image) *int64 {
 // History lists the saved revisions of one record, oldest first.
 func (p *Project) History(layer string, fid int64) ([]HistoryEntry, error) {
 	rows, err := p.db.Query(`SELECT revision, category, reference_label, reference_date, notes, annotator,
-		source_image_id, reference_image_id, opened_at, saved_at
+		annotator_account, source_image_id, reference_image_id, opened_at, saved_at
 		FROM annotation_history WHERE layer = ? AND fid = ? ORDER BY id`, layer, fid)
 	if err != nil {
 		return nil, fmt.Errorf("read history of %s/%d: %w", layer, fid, err)
@@ -281,7 +289,8 @@ func (p *Project) History(layer string, fid int64) ([]HistoryEntry, error) {
 	for rows.Next() {
 		var h HistoryEntry
 		if err := rows.Scan(&h.Revision, &h.Category, &h.ReferenceLabel, &h.ReferenceDate, &h.Notes,
-			&h.Annotator, &h.SourceImageID, &h.ReferenceImageID, &h.OpenedAt, &h.SavedAt); err != nil {
+			&h.Annotator, &h.AnnotatorAccount, &h.SourceImageID, &h.ReferenceImageID, &h.OpenedAt,
+			&h.SavedAt); err != nil {
 			return nil, fmt.Errorf("read history of %s/%d: %w", layer, fid, err)
 		}
 		out = append(out, h)
@@ -394,7 +403,7 @@ type HistoryRow struct {
 // LayerHistory lists every saved revision of a layer, in the order saved.
 func (p *Project) LayerHistory(layer string) ([]HistoryRow, error) {
 	rows, err := p.db.Query(`SELECT fid, revision, category, reference_label, reference_date, notes, annotator,
-		source_image_id, reference_image_id, opened_at, saved_at
+		annotator_account, source_image_id, reference_image_id, opened_at, saved_at
 		FROM annotation_history WHERE layer = ? ORDER BY id`, layer)
 	if err != nil {
 		return nil, fmt.Errorf("read history of %s: %w", layer, err)
@@ -404,7 +413,8 @@ func (p *Project) LayerHistory(layer string) ([]HistoryRow, error) {
 	for rows.Next() {
 		var h HistoryRow
 		if err := rows.Scan(&h.FID, &h.Revision, &h.Category, &h.ReferenceLabel, &h.ReferenceDate, &h.Notes,
-			&h.Annotator, &h.SourceImageID, &h.ReferenceImageID, &h.OpenedAt, &h.SavedAt); err != nil {
+			&h.Annotator, &h.AnnotatorAccount, &h.SourceImageID, &h.ReferenceImageID, &h.OpenedAt,
+			&h.SavedAt); err != nil {
 			return nil, fmt.Errorf("read history of %s: %w", layer, err)
 		}
 		out = append(out, h)

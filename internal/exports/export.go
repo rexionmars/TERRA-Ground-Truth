@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"terra-point-check/internal/annotation"
-	"terra-point-check/internal/gpkg"
+	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/gpkg"
 )
 
 // Result lists what an export wrote.
