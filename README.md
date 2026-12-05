@@ -16,12 +16,10 @@ to be a restaurant, an empty lot or an abandoned building. For each record it ke
 The GeoPackage is opened read-only and never written. Answers and screenshots go to a
 project folder of their own.
 
-![TERRA Ground Truth with a school of the CNEFE open: the list of records on the left, the layer's point on Esri World Imagery beside a Google Maps screenshot of the same place, and the answer form and attributes below](docs/img/annotate-live-map.png)
+![TERRA Ground Truth with a health facility of the CNEFE open: the record list on the left, the live map and a satellite reference in the two center slots, and the answer form and attributes below](docs/img/map_note.png)
 
-*A school of the CNEFE in Humaitá (AM). Left, the layer's point under the yellow crosshair
-on Esri World Imagery of 2024-07-10 (WorldView-3, 0.31 m); right, Google Maps at the same
-coordinates, pasted from the clipboard; below, the categories, the label and date of the
-reference, and the record's attributes.*
+*A health facility of the CNEFE in Humaitá (AM). The record list, live map, satellite
+reference and answer form use the current TERRA Ground Truth interface.*
 
 Wails v2 (Go) with a React, TypeScript, Vite, Tailwind and MapLibre frontend, the same
 stack as the TERRA desktop application. GeoPackages are read in Go with the pure-Go SQLite
@@ -125,11 +123,9 @@ in TERRA Earth Observation shows here.
    - **C** captures the map on the left. `G` opens Google Maps (satellite) at the
      coordinates, `P` drops a pin there, `V` opens Street View.
 
-     ![The left slot showing the map capture, with a white strip under the imagery giving the record, its coordinates, the imagery and a scale bar](docs/img/annotate-map-capture.png)
-
-     *The same record after **C**. The capture takes the left slot, with a strip giving the
-     record's name, layer, feature id and attributes, its coordinates and the time of
-     capture, the basemap, zoom and imagery date, the legend and a 100 m scale bar.*
+     The capture takes the left slot, with a strip giving the record's name, layer, feature
+     id and attributes, its coordinates and the time of capture, the basemap, zoom and
+     imagery date, the legend and a scale bar.
    - **R** hides the window so you can select a region of the screen (the browser with
      Google Maps); the selection becomes the screenshot of the active slot. `⌘V` pastes an
      image copied with `⌃⇧⌘4`; an image file can also be dropped on a slot. Click a slot to
@@ -196,6 +192,11 @@ A second kind of project annotates **frames taken from public videos** of the ro
 under New project and press **Choose folder…** beside TERRA-unicef folder: the three
 files it needs, each only read and pinned by its SHA-256, and the export folder are filled
 in from it. Each can still be chosen by hand:
+
+![TERRA Ground Truth's video-frame form: the frame list on the left, the blurred road image in the middle, and the place and road-condition answers on the right](docs/img/video_note.png)
+
+*A frame of a video under the test-year rule. The form keeps the place, frame date, road
+conditions, vehicles, interventions and observations separate.*
 
 - the road line, TERRA-unicef's `results/layers/br230_map/path_vertices.csv` (lon, lat and
   the km of each vertex);
