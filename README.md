@@ -1,3 +1,5 @@
+![TERRA Open Initiative](docs/img/mark/Terra-initiative.jpg)
+
 # TERRA Ground Truth
 
 A desktop application for checking the points of a GeoPackage against current imagery,
