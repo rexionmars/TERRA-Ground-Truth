@@ -63,14 +63,14 @@ func TestCreateRefusesAFolderThatAlreadyHoldsAProject(t *testing.T) {
 func TestEverySaveThatChangesSomethingAddsARevisionAndKeepsTheFirstCategory(t *testing.T) {
 	p, _ := newProject(t)
 	snap := Snapshot{RecordID: "109775085", RecordName: "IFAM"}
-	if _, err := p.Save(Draft{Layer: "schools", FID: 1, Category: "present"}, snap); err != nil {
+	if _, err := p.Save(Draft{Layer: "schools", FID: 1, Category: "present", Annotator: "Ana"}, snap); err != nil {
 		t.Fatal(err)
 	}
 	// The same answer again is not a revision.
-	if _, err := p.Save(Draft{Layer: "schools", FID: 1, Category: "present"}, snap); err != nil {
+	if _, err := p.Save(Draft{Layer: "schools", FID: 1, Category: "present", Annotator: "Ana"}, snap); err != nil {
 		t.Fatal(err)
 	}
-	r, err := p.Save(Draft{Layer: "schools", FID: 1, Category: "other_use", ReferenceLabel: "Restaurante"}, snap)
+	r, err := p.Save(Draft{Layer: "schools", FID: 1, Category: "other_use", ReferenceLabel: "Restaurante", Annotator: "Ana"}, snap)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,8 @@ func TestEverySaveThatChangesSomethingAddsARevisionAndKeepsTheFirstCategory(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h) != 2 || h[0].Category != "present" || h[1].ReferenceLabel != "Restaurante" || h[0].Annotator != "A" {
+	if len(h) != 2 || h[0].Category != "present" || h[1].ReferenceLabel != "Restaurante" ||
+		h[0].Annotator != "Ana" || h[1].Annotator != "Ana" {
 		t.Fatalf("history = %+v", h)
 	}
 }

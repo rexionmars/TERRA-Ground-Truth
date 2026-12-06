@@ -2,7 +2,14 @@ import type { ReactNode } from "react"
 import type { FrameFormState } from "@/components/FrameForm"
 import { CaretDown } from "@/components/icons"
 import { formatCount, formatNumber, formatTime } from "@/lib/format"
-import type { Frame, Option, Site, VideoLists, VideoRow } from "@/lib/types"
+import type {
+  AccountUser,
+  Frame,
+  Option,
+  Site,
+  VideoLists,
+  VideoRow,
+} from "@/lib/types"
 import type { Size } from "@/lib/viewport"
 
 /**
@@ -13,6 +20,7 @@ import type { Size } from "@/lib/viewport"
  */
 export function FrameInfo({
   frame,
+  accountUser,
   form,
   lists,
   videos,
@@ -20,6 +28,7 @@ export function FrameInfo({
   imageSize,
 }: {
   frame: Frame | null
+  accountUser: AccountUser | null
   form: FrameFormState
   lists: VideoLists
   videos: VideoRow[]
@@ -65,6 +74,11 @@ export function FrameInfo({
   const dateSource = form.answer.date_source
     ? optionLabel(lists.date_sources, form.answer.date_source)
     : ""
+  const annotator = frame?.annotator_account
+    ? accountUser && accountUser.id === frame.annotator_account
+      ? accountUser.display_name
+      : "TERRA account profile unavailable"
+    : "No TERRA account recorded"
   const imagePath = frame?.image.path ?? (form.imagePath || "No image chosen")
   const hasImage = !!(frame?.image.path || form.imagePath)
   const blurred = frame ? frame.blurred : form.blurred
@@ -114,7 +128,7 @@ export function FrameInfo({
           {frame && (
             <>
               <Row label="Revision" value={String(frame.revision)} mono />
-              <Row label="Saved by" value={frame.annotator || "Not recorded"} />
+              <Row label="Annotator" value={annotator} />
               {frame.annotator_account && (
                 <Row label="Account" value={frame.annotator_account} mono />
               )}

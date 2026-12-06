@@ -36,6 +36,9 @@ type Draft struct {
 	// The application sets it in Go from the account folder; the page cannot
 	// send one, so an answer cannot be put to another account's name.
 	Account string `json:"-"`
+	// Annotator is the signed-in profile's display name, set by the
+	// application at save time and never supplied by the page.
+	Annotator string `json:"-"`
 }
 
 // ReferenceDateNotShown records that the reference map showed no date for
@@ -235,7 +238,7 @@ func (p *Project) Save(d Draft, snap Snapshot) (*Entry, error) {
 		  annotator = excluded.annotator, annotator_account = excluded.annotator_account,
 		  updated_at = excluded.updated_at, revision = excluded.revision`,
 		d.Layer, d.FID, snap.RecordID, snap.RecordName, snap.Lon, snap.Lat, d.Category, first,
-		d.ReferenceLabel, d.ReferenceDate, d.Notes, settings.Annotator, d.Account, created, t, revision); err != nil {
+		d.ReferenceLabel, d.ReferenceDate, d.Notes, d.Annotator, d.Account, created, t, revision); err != nil {
 		return nil, fmt.Errorf("save annotation: %w", err)
 	}
 	src, err := p.currentImage(tx, d.Layer, d.FID, SideSource)
@@ -250,7 +253,7 @@ func (p *Project) Save(d Draft, snap Snapshot) (*Entry, error) {
 		(layer, fid, revision, category, reference_label, reference_date, notes, annotator, annotator_account,
 		 source_image_id, reference_image_id, opened_at, saved_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.Layer, d.FID, revision, d.Category, d.ReferenceLabel, d.ReferenceDate, d.Notes, settings.Annotator,
+		d.Layer, d.FID, revision, d.Category, d.ReferenceLabel, d.ReferenceDate, d.Notes, d.Annotator,
 		d.Account, imageID(src), imageID(ref), openedAt(d.OpenedAt, savedAt), t); err != nil {
 		return nil, fmt.Errorf("save annotation history: %w", err)
 	}

@@ -268,7 +268,8 @@ type FrameDraft struct {
 	OpenedAt         string `json:"opened_at"`
 	// Account is the id of the TERRA account signed in at the save, set in
 	// Go as Draft.Account is; the page cannot send one.
-	Account string `json:"-"`
+	Account   string `json:"-"`
+	Annotator string `json:"-"`
 }
 
 // FrameCheck is what the form shows before a save: the place as Resolve
@@ -434,10 +435,6 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		}
 		return nil, err
 	}
-	set, err := p.Settings()
-	if err != nil {
-		return nil, err
-	}
 	t := time.Now().UTC()
 	stamp := t.Format(time.RFC3339)
 	var prev *Frame
@@ -518,7 +515,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
 			videoID, d.OffsetS, img.Path, img.SHA256, img.Bytes, img.Width, img.Height, st.SiteID, string(answer),
 			string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm, st.TestPeriod.InTest,
-			st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp, stamp)
+			st.TestPeriod.Reason, st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp, stamp)
 		if err != nil {
 			return nil, fmt.Errorf("save frame: %w", err)
 		}
@@ -533,7 +530,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 			road_distance_km = ?, test_period = ?, test_period_reason = ?, test_period_accepted_at = ?, annotator = ?,
 			annotator_account = ?, updated_at = ?, revision = ? WHERE id = ?`,
 			st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
-			st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp,
+			st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp,
 			revision, id); err != nil {
 			return nil, fmt.Errorf("save frame: %w", err)
 		}
@@ -543,7 +540,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		saved_at, opened_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, revision, st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
-		st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp,
+		st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp,
 		openedAt(d.OpenedAt, t)); err != nil {
 		return nil, fmt.Errorf("save frame history: %w", err)
 	}

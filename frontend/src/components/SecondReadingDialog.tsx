@@ -38,7 +38,6 @@ export function SecondReadingDialog({
 }) {
   const [source, setSource] = useState<SecondReadingSource | null>(null)
   const [size, setSize] = useState(50)
-  const [reader, setReader] = useState("")
   const [name, setName] = useState(`${projectName}, second reading`)
   const [parent, setParent] = useState("")
   const [made, setMade] = useState<SecondReadingMade | null>(null)
@@ -116,8 +115,8 @@ export function SecondReadingDialog({
         <p className="text-read text-muted-foreground">
           How much do the answers depend on who gives them, or when? A second reading is
           a project of its own with records already answered here, drawn at random and
-          without their answers, for another person, or for {annotator || "you"} some
-          weeks later. The comparison reads both first answers.
+          without their answers, for {annotator || "you"} some weeks later. The
+          comparison reads both first answers.
         </p>
 
         <section className="flex flex-col gap-3">
@@ -133,7 +132,7 @@ export function SecondReadingDialog({
                     source.from_sample ? "of the sample" : "of the layer"
                   } with a category, in the seed’s order.`}
           </p>
-          <div className="grid grid-cols-[8rem_1fr_1fr] gap-4">
+          <div className="grid grid-cols-[8rem_1fr] gap-4">
             <Field label="Records">
               <input
                 className={cn(inputClass, "telemetry")}
@@ -143,17 +142,6 @@ export function SecondReadingDialog({
                 onChange={(e) =>
                   setSize(Math.max(0, Math.trunc(Number(e.target.value))))
                 }
-              />
-            </Field>
-            <Field
-              label="Who reads them"
-              hint="Recorded with every answer of the reading."
-            >
-              <input
-                className={inputClass}
-                value={reader}
-                placeholder="name"
-                onChange={(e) => setReader(e.target.value)}
               />
             </Field>
             <Field label="Project name">
@@ -182,16 +170,13 @@ export function SecondReadingDialog({
             <Button
               tone="primary"
               size="dense"
-              disabled={
-                busy || !folder || !reader.trim() || !source?.records || size < 1
-              }
+              disabled={busy || !folder || !source?.records || size < 1}
               onClick={() =>
                 void run(async () =>
                   setMade(
                     await api.createSecondReading({
                       dir: folder,
                       name: name.trim(),
-                      annotator: reader.trim(),
                       layer,
                       size,
                     })

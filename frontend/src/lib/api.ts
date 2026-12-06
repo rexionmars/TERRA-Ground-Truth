@@ -67,7 +67,6 @@ export const api = {
   accountProfile: () => as<AccountProfile>(App.AccountProfile()),
 
   recentProjects: () => as<RecentProject[]>(App.RecentProjects()),
-  defaultAnnotator: () => App.DefaultAnnotator(),
   pickGeoPackage: () => App.PickGeoPackage(),
   pickFolder: (title: string) => App.PickFolder(title),
   inspectGeoPackage: (path: string) => as<LayerSummary[]>(App.InspectGeoPackage(path)),

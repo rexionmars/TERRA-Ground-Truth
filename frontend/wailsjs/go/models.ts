@@ -792,7 +792,6 @@ export namespace annotation {
 	export class SecondReading {
 	    dir: string;
 	    name: string;
-	    annotator: string;
 	    layer: string;
 	    size: number;
 	
@@ -804,7 +803,6 @@ export namespace annotation {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.dir = source["dir"];
 	        this.name = source["name"];
-	        this.annotator = source["annotator"];
 	        this.layer = source["layer"];
 	        this.size = source["size"];
 	    }
@@ -1534,7 +1532,6 @@ export namespace main {
 	    dir: string;
 	    name: string;
 	    source_path: string;
-	    annotator: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new NewProject(source);
@@ -1545,13 +1542,11 @@ export namespace main {
 	        this.dir = source["dir"];
 	        this.name = source["name"];
 	        this.source_path = source["source_path"];
-	        this.annotator = source["annotator"];
 	    }
 	}
 	export class NewVideoProject {
 	    dir: string;
 	    name: string;
-	    annotator: string;
 	    road_path: string;
 	    reserve_path: string;
 	    boundaries_path: string;
@@ -1565,7 +1560,6 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.dir = source["dir"];
 	        this.name = source["name"];
-	        this.annotator = source["annotator"];
 	        this.road_path = source["road_path"];
 	        this.reserve_path = source["reserve_path"];
 	        this.boundaries_path = source["boundaries_path"];

@@ -25,7 +25,6 @@ import (
 type NewVideoProject struct {
 	Dir            string `json:"dir"`
 	Name           string `json:"name"`
-	Annotator      string `json:"annotator"`
 	RoadPath       string `json:"road_path"`
 	ReservePath    string `json:"reserve_path"`
 	BoundariesPath string `json:"boundaries_path"`
@@ -77,7 +76,7 @@ func (a *App) CreateVideoProject(req NewVideoProject) (*ProjectState, error) {
 		}
 	}
 	vs.ExportDir = strings.TrimSpace(req.ExportDir)
-	p, err := annotation.CreateVideo(req.Dir, strings.TrimSpace(req.Name), strings.TrimSpace(req.Annotator), vs)
+	p, err := annotation.CreateVideo(req.Dir, strings.TrimSpace(req.Name), "", vs)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +310,7 @@ func (a *App) SaveFrame(d annotation.FrameDraft) (*annotation.Frame, error) {
 	if err != nil {
 		return nil, err
 	}
-	if d.Account, err = a.accountID(); err != nil {
+	if d.Account, d.Annotator, err = a.saveIdentity(); err != nil {
 		return nil, err
 	}
 	return p.SaveFrame(d, refs)

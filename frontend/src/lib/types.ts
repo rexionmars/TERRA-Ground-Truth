@@ -278,7 +278,6 @@ export interface NewProject {
   dir: string
   name: string
   source_path: string
-  annotator: string
 }
 
 export interface ExportResult {
@@ -349,7 +348,6 @@ export interface SampleState {
 export interface SecondReading {
   dir: string
   name: string
-  annotator: string
   layer: string
   size: number
 }
@@ -401,7 +399,6 @@ export interface VideoState {
 export interface NewVideoProject {
   dir: string
   name: string
-  annotator: string
   road_path: string
   reserve_path: string
   boundaries_path: string

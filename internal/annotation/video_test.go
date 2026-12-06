@@ -119,12 +119,14 @@ func framesOnDisk(t *testing.T, p *Project) int {
 
 func TestAFrameIsSavedWithItsVideoSiteImageAndAHistoryRow(t *testing.T) {
 	p, refs, img := newVideoProject(t)
-	f, err := p.SaveFrame(newDraft(img, inUruara, "2019-03-01"), refs)
+	d := newDraft(img, inUruara, "2019-03-01")
+	d.Annotator = "Ana"
+	f, err := p.SaveFrame(d, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.Revision != 1 || !f.Blurred || f.OffsetS != 75 || f.SiteLabel != "mud trap at the stream" ||
-		f.TestPeriod.InTest || len(f.Found) != 1 || f.Found[0].Name != "Uruará" || f.Annotator != "A" {
+		f.TestPeriod.InTest || len(f.Found) != 1 || f.Found[0].Name != "Uruará" || f.Annotator != "Ana" {
 		t.Fatalf("saved frame = %+v", f)
 	}
 	if !strings.HasPrefix(f.Image.Path, "images/frames/") || f.Image.Width == nil || *f.Image.Width != 40 {

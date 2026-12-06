@@ -54,10 +54,6 @@ export function CurrentSample(arg1) {
   return window['go']['main']['App']['CurrentSample'](arg1);
 }
 
-export function DefaultAnnotator() {
-  return window['go']['main']['App']['DefaultAnnotator']();
-}
-
 export function DrawSample(arg1, arg2) {
   return window['go']['main']['App']['DrawSample'](arg1, arg2);
 }

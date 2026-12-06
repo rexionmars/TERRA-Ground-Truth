@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	account "github.com/rexionmars/TERRA-account"
@@ -15,10 +16,10 @@ import (
 /*
 THE ACCOUNT is the one TERRA's applications share (TERRA-account): who is
 signed in on this machine, with their name and pictures. It is optional. With
-nobody signed in the application works as it always has, and an answer records
-the annotator's name only.
+nobody signed in the application works as it always has, and a save records no
+account identity.
 
-Signed in, each save also records the account's id (Draft.Account), the start
+Signed in, each save records the account's id and display name, the start
 screen lists the account's own projects, and the profile shows the account's
 answers and frames per day, counted from the history of those projects.
 
@@ -127,6 +128,23 @@ func (a *App) accountID() (string, error) {
 		return "", nil
 	}
 	return u.ID, nil
+}
+
+// saveIdentity is the signed-in profile captured by Go for a saved revision.
+// The page cannot supply or override either part of this identity.
+func (a *App) saveIdentity() (id, name string, err error) {
+	u, err := a.signedIn()
+	if err != nil {
+		return "", "", fmt.Errorf("read the TERRA profile for this save: %w", err)
+	}
+	if u == nil {
+		return "", "", nil
+	}
+	name = strings.TrimSpace(u.DisplayName)
+	if name == "" {
+		return "", "", errors.New("set a display name in the TERRA profile before saving")
+	}
+	return u.ID, name, nil
 }
 
 // Account says who is signed in on this machine.

@@ -8,6 +8,7 @@ import {
 } from "react"
 import type { Frame, Site, VideoLists, VideoRow } from "@/lib/types"
 import type { FrameFormState } from "@/components/FrameForm"
+import { useAccount } from "@/components/AccountProvider"
 import { api, errorText } from "@/lib/api"
 import type { Rect } from "@/lib/blurRegions"
 import type { Point, Size } from "@/lib/viewport"
@@ -116,6 +117,7 @@ export function FrameWorkspace({
   onImageChanged: (path: string, src: string) => void
   onNotice: (text: string) => void
 }) {
+  const { user: accountUser } = useAccount()
   const canvasRef = useRef<ImageCanvasHandle>(null)
   const nextId = useRef(initial?.nextId ?? 1)
   const canBlur = frame === null
@@ -1014,6 +1016,7 @@ export function FrameWorkspace({
             </section>
             <FrameInfo
               frame={frame}
+              accountUser={accountUser}
               form={form}
               lists={lists}
               videos={videos}

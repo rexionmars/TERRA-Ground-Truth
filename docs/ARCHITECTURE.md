@@ -295,13 +295,21 @@ folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Obser
   the page asks again when the window comes back to the front (`AccountProvider`), so a
   sign-in or sign-out made in TERRA Earth Observation is followed here. Nothing caches who
   is signed in.
-- **The account a save records comes from Go.** `Draft.Account` and `FrameDraft.Account`
-  are tagged `json:"-"`: the page cannot send one, and `SaveAnnotation` and `SaveFrame` set
-  it from the account folder at the moment of the save. With nobody signed in it is `''`,
-  as it is in every row saved before version 6; no row is filled in after the fact.
-- **The annotator's name is still the project's.** The account's id sits beside it, so a
-  project whose annotator's name is a pseudonym keeps it, and a second reading made for
-  another person still records that person's name.
+- **The account and annotator on a save come from Go.** `Draft.Account`,
+  `Draft.Annotator`, `FrameDraft.Account` and `FrameDraft.Annotator` are tagged `json:"-"`:
+  the page cannot supply either value. `SaveAnnotation` and `SaveFrame` set the account id
+  and profile display name together from the account folder at the moment of the save.
+  With nobody signed in both values are empty; older rows are never filled in after the
+  fact. If the account folder cannot be read, saving returns the reason rather than
+  recording an anonymous identity.
+- **The profile is the annotator.** New answers and revisions record the signed-in TERRA
+  profile's display name and id. The old project `settings.annotator` value is retained
+  when reading existing projects for compatibility, but is no longer used for attribution
+  or editable in the interface. New projects do not ask for a separate annotator name, and
+  the operating-system username is never used. The interface shows the profile name only
+  when its id matches the saved id; an older save without an account id is never attributed
+  to the currently signed-in user. Creating a second-reading project also takes its
+  annotator name from the profile in Go, not from a field in the page.
 - **The account's projects** are kept in the same `recent.json` as before, each entry with
   the account it was opened under (`""` for nobody). Those opened with nobody signed in
   are kept to twelve; an account's are all kept, since its profile counts their saves.
@@ -310,9 +318,8 @@ folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Obser
   id. A project it cannot read is returned with the reason, not counted as zero.
 - **A folder that cannot be opened** (one written by a newer format, say) leaves the
   application with nobody signed in and the reason in Settings › Profile and in the
-  application's menu; saves go on recording
-  `''`. A folder that opened but cannot say who is signed in at a save refuses the save,
-  since the row would claim nobody was.
+  application's menu. Saves are refused while the account state cannot be read, since the
+  row would otherwise claim nobody was signed in.
 
 ## The page
 

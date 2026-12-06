@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { api, errorText } from "@/lib/api"
 import { formatCount, formatTime } from "@/lib/format"
 import type {
@@ -86,7 +86,6 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const [layers, setLayers] = useState<LayerSummary[] | null>(null)
   const [dir, setDir] = useState("")
   const [name, setName] = useState("")
-  const [annotator, setAnnotator] = useState("")
 
   const [kind, setKind] = useState<"points" | "video">("points")
   const [roadPath, setRoadPath] = useState("")
@@ -97,16 +96,10 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
 
   const account = useAccount()
   const accountID = account.user?.id
-  /** The name offered last, replaced when the account changes unless edited. */
-  const offered = useRef("")
 
-  // The list and the name offered are the account's, so both follow it.
+  // The list is the account's, so it follows the signed-in profile.
   useEffect(() => {
     void api.recentProjects().then(setRecent)
-    void api.defaultAnnotator().then((n) => {
-      setAnnotator((cur) => (cur === "" || cur === offered.current ? n : cur))
-      offered.current = n
-    })
   }, [accountID])
 
   const nav = useNavigation()
@@ -162,7 +155,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const create = () =>
     run(async () => {
       if (await left())
-        onOpen(await api.createProject({ dir, name, source_path: source, annotator }))
+        onOpen(await api.createProject({ dir, name, source_path: source }))
     })
 
   const chooseReference = (which: ReferenceName, set: (p: string) => void) =>
@@ -194,7 +187,6 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
         await api.createVideoProject({
           dir,
           name,
-          annotator,
           road_path: roadPath,
           reserve_path: reservePath,
           boundaries_path: boundariesPath,
@@ -402,14 +394,6 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                     onChange={(e) => setName(e.target.value)}
                   />
                 </Row>
-                <Row title="Annotator" description="Recorded with every answer.">
-                  <input
-                    className={inputClass}
-                    aria-label="Annotator"
-                    value={annotator}
-                    onChange={(e) => setAnnotator(e.target.value)}
-                  />
-                </Row>
                 <div className="flex justify-end px-5 py-4">
                   <Button
                     tone="primary"
@@ -485,14 +469,6 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                     aria-label="Project name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                  />
-                </Row>
-                <Row title="Annotator" description="Recorded with every answer.">
-                  <input
-                    className={inputClass}
-                    aria-label="Annotator"
-                    value={annotator}
-                    onChange={(e) => setAnnotator(e.target.value)}
                   />
                 </Row>
                 <div className="flex justify-end px-5 py-4">

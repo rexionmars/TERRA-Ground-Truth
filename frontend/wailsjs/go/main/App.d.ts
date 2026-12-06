@@ -34,8 +34,6 @@ export function CurrentProject():Promise<main.ProjectState>;
 
 export function CurrentSample(arg1:string):Promise<main.SampleState>;
 
-export function DefaultAnnotator():Promise<string>;
-
 export function DrawSample(arg1:annotation.SampleDesign,arg2:boolean):Promise<main.SampleState>;
 
 export function EsriImagery(arg1:number,arg2:number):Promise<Array<imagery.Source>>;

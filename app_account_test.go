@@ -120,6 +120,9 @@ func TestASaveRecordsTheAccountOnlyWhenSomeoneIsSignedIn(t *testing.T) {
 	if id, err := a.accountID(); err != nil || id != "" {
 		t.Fatalf("accountID with nobody signed in = %q, %v", id, err)
 	}
+	if id, name, err := a.saveIdentity(); err != nil || id != "" || name != "" {
+		t.Fatalf("saveIdentity without a TERRA account = %q, %q, %v; want an empty identity", id, name, err)
+	}
 	u, err := a.Register("ana@example.org", "secret1", "Ana Lima")
 	if err != nil {
 		t.Fatal(err)
@@ -127,14 +130,24 @@ func TestASaveRecordsTheAccountOnlyWhenSomeoneIsSignedIn(t *testing.T) {
 	if id, err := a.accountID(); err != nil || id != u.ID {
 		t.Fatalf("accountID = %q, %v; want %s", id, err, u.ID)
 	}
-	if got := a.DefaultAnnotator(); got != "Ana Lima" {
-		t.Fatalf("DefaultAnnotator = %q, want the account's name", got)
+	if id, name, err := a.saveIdentity(); err != nil || id != u.ID || name != "Ana Lima" {
+		t.Fatalf("saveIdentity = %q, %q, %v; want the account's id and name", id, name, err)
 	}
 	if err := a.SignOut(); err != nil {
 		t.Fatal(err)
 	}
 	if id, err := a.accountID(); err != nil || id != "" {
 		t.Fatalf("accountID after signing out = %q, %v", id, err)
+	}
+	if id, name, err := a.saveIdentity(); err != nil || id != "" || name != "" {
+		t.Fatalf("saveIdentity after signing out = %q, %q, %v; want an empty identity", id, name, err)
+	}
+}
+
+func TestSaveIdentityReportsAnUnreadAccountFolder(t *testing.T) {
+	a := &App{accountsErr: "the account folder could not be read"}
+	if _, _, err := a.saveIdentity(); err == nil {
+		t.Fatal("saveIdentity hid the account-folder error")
 	}
 }
 

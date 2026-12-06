@@ -1,6 +1,6 @@
 import { formatTime } from "@/lib/format"
 import { normalizeReferenceDate, REFERENCE_DATE_NOT_SHOWN } from "@/lib/referenceDate"
-import type { Category, HistoryEntry, Entry } from "@/lib/types"
+import type { AccountUser, Category, HistoryEntry, Entry } from "@/lib/types"
 import { Check } from "@/components/icons"
 import { Button, cn, Field, inputClass, Kbd } from "@/components/ui"
 
@@ -21,6 +21,7 @@ function dateText(d: string): string {
 /** The judgement about one record. */
 export function AnnotationForm({
   categories,
+  accountUser,
   categoryColor,
   form,
   onChange,
@@ -33,6 +34,7 @@ export function AnnotationForm({
   onToggleHistory,
 }: {
   categories: Category[]
+  accountUser: AccountUser | null
   categoryColor: (id: string) => string
   form: FormState
   onChange: (f: FormState) => void
@@ -45,6 +47,12 @@ export function AnnotationForm({
   onToggleHistory: () => void
 }) {
   const a = record?.annotation
+  const author = (accountId: string): string =>
+    accountId
+      ? accountUser?.id === accountId
+        ? accountUser.display_name
+        : "TERRA account profile unavailable"
+      : ""
   const label = (id: string) => categories.find((c) => c.id === id)?.label ?? id
   const notShown = form.reference_date === REFERENCE_DATE_NOT_SHOWN
   const dateInvalid = !notShown && normalizeReferenceDate(form.reference_date) === null
@@ -189,7 +197,7 @@ export function AnnotationForm({
             {dirty
               ? "Unsaved changes"
               : a
-                ? `Saved ${formatTime(a.updated_at)}${a.annotator ? ` by ${a.annotator}` : ""}`
+                ? `Saved ${formatTime(a.updated_at)}${author(a.annotator_account) ? ` by ${author(a.annotator_account)}` : ""}`
                 : "Not saved"}
             {a && a.first_category && a.first_category !== a.category && (
               <> · first answer: {label(a.first_category)}</>
@@ -217,7 +225,10 @@ export function AnnotationForm({
                 <span className="text-muted-foreground">
                   {h.revision}.{" "}
                   <span className="telemetry">{formatTime(h.saved_at)}</span>
-                  {h.annotator ? `, ${h.annotator}` : ""}:
+                  {author(h.annotator_account)
+                    ? `, ${author(h.annotator_account)}`
+                    : ""}
+                  :
                 </span>{" "}
                 {h.category ? label(h.category) : "no category"}
                 {h.reference_label && <> · map: {h.reference_label}</>}
