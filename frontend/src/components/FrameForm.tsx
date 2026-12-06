@@ -19,7 +19,6 @@ import type {
   Place,
   Precision,
   Site,
-  VehicleCount,
   Video,
   VideoLists,
   VideoRow,
@@ -31,15 +30,10 @@ import {
   normalizeTime,
   parseOffset,
   placeForPrecision,
-  setVehicleCount,
   missingForSave,
-  setGradeCount,
-  toggleGrade,
-  toggleIntervention,
-  toggleVehicle,
   UNKNOWN,
 } from "@/lib/videoFrame"
-import { ChoiceGroup, Choices, ToggleChip } from "@/components/Choices"
+import { ChoiceGroup, Choices } from "@/components/Choices"
 import type { Tool } from "@/components/segmentation/ToolRail"
 import { FrameAnnotationPreview } from "@/components/segmentation/FrameAnnotationPreview"
 import { Check, Warning } from "@/components/icons"
@@ -241,124 +235,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="eyebrow">{title}</h3>
       {children}
     </section>
-  )
-}
-
-/** A small count field beside a chosen chip; empty when not counted. */
-function CountField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: number | null
-  onChange: (text: string) => void
-}) {
-  return (
-    <input
-      className={cn(inputClass, "h-7 w-12 px-1.5 text-center")}
-      aria-label={label}
-      placeholder="n"
-      inputMode="numeric"
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  )
-}
-
-/**
- * The kinds of vehicle in a frame. Stuck vehicles take a count each; passing
- * ones (when `grades` is given) take, for each kind marked, how many got
- * through at each grade of difficulty.
- */
-function Vehicles({
-  label,
-  options,
-  grades,
-  list,
-  onChange,
-}: {
-  label: string
-  options: VideoLists["vehicles"]
-  grades?: VideoLists["difficulty"]
-  list: VehicleCount[]
-  onChange: (v: VehicleCount[]) => void
-}) {
-  const graded = grades ? list.filter((v) => v.kind !== "cannot_tell") : []
-  return (
-    <ChoiceGroup
-      label={label}
-      hint={
-        grades
-          ? "Several allowed; for each, how it got through, with how many at each grade if counted."
-          : "Several allowed; a count is optional."
-      }
-    >
-      <div className="flex flex-wrap gap-1">
-        {options.map((o) => {
-          const marked = list.find((v) => v.kind === o.id)
-          return (
-            <span key={o.id} className="inline-flex items-center gap-1">
-              <ToggleChip
-                on={!!marked}
-                onToggle={() => onChange(toggleVehicle(list, o.id))}
-              >
-                {o.label}
-              </ToggleChip>
-              {marked && !grades && o.id !== "cannot_tell" && (
-                <CountField
-                  label={`How many: ${o.label}`}
-                  value={marked.count}
-                  onChange={(t) => onChange(setVehicleCount(list, o.id, t))}
-                />
-              )}
-            </span>
-          )
-        })}
-      </div>
-      {grades && graded.length > 0 && (
-        <div className="mt-1 flex flex-col gap-1.5 rounded-sm border border-border bg-sunk p-2">
-          {graded.map((v) => {
-            const name = options.find((o) => o.id === v.kind)?.label ?? v.kind
-            const chosen = v.difficulty ?? []
-            return (
-              <div key={v.kind} className="flex flex-wrap items-center gap-1">
-                <span
-                  className={cn(
-                    "w-28 shrink-0 text-label",
-                    chosen.length === 0 ? "text-warning" : "text-foreground"
-                  )}
-                >
-                  {name}
-                </span>
-                {grades.map((g) => {
-                  const at = chosen.find((c) => c.grade === g.id)
-                  return (
-                    <span key={g.id} className="inline-flex items-center gap-1">
-                      <ToggleChip
-                        on={!!at}
-                        onToggle={() => onChange(toggleGrade(list, v.kind, g.id))}
-                      >
-                        {g.label}
-                      </ToggleChip>
-                      {at && (
-                        <CountField
-                          label={`How many ${name} ${g.label}`}
-                          value={at.count}
-                          onChange={(t) =>
-                            onChange(setGradeCount(list, v.kind, g.id, t))
-                          }
-                        />
-                      )}
-                    </span>
-                  )
-                })}
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </ChoiceGroup>
   )
 }
 
@@ -1066,43 +942,7 @@ export function FrameForm({
             />
           </Section>
 
-          <Section title="Vehicles">
-            <Vehicles
-              label="Stuck"
-              options={lists.vehicles}
-              list={form.answer.vehicles_stuck ?? []}
-              onChange={(v) => setAnswer({ vehicles_stuck: v })}
-            />
-            <Vehicles
-              label="Passing"
-              options={lists.vehicles}
-              grades={lists.difficulty}
-              list={form.answer.vehicles_passing ?? []}
-              onChange={(v) => setAnswer({ vehicles_passing: v })}
-            />
-            <ChoiceGroup
-              label="Intervention"
-              hint="Several allowed, such as towed while people push."
-            >
-              <div className="flex flex-wrap gap-1">
-                {lists.interventions.map((o) => (
-                  <ToggleChip
-                    key={o.id}
-                    on={(form.answer.interventions ?? []).includes(o.id)}
-                    onToggle={() =>
-                      setAnswer({
-                        interventions: toggleIntervention(
-                          form.answer.interventions ?? [],
-                          o.id
-                        ),
-                      })
-                    }
-                  >
-                    {o.label}
-                  </ToggleChip>
-                ))}
-              </div>
-            </ChoiceGroup>
+          <Section title="Visibility">
             <Field
               label="Not visible"
               hint="What the frame does not show, such as the whole width of the road. No names of people."

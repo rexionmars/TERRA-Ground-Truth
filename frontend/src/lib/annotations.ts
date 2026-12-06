@@ -6,6 +6,7 @@
 */
 
 import type { Point } from "@/lib/viewport"
+import { isVehicleClassKey } from "@/lib/taxonomy"
 
 /** One pass of the brush or the eraser; the eraser removes from its mask. */
 export interface Stroke {
@@ -41,12 +42,16 @@ export interface Instance {
   id: number
   classKey: string
   shape: InstanceShape
+  vehicleStatus?: "stuck" | "passing"
+  difficulty?: string
+  interventions?: string[]
+  recoveryVehicleId?: number
 }
 
-export const ANNOTATION_FORMAT_VERSION = 1
+export const ANNOTATION_FORMAT_VERSION = 3
 
 export interface AnnotationSet {
-  version: typeof ANNOTATION_FORMAT_VERSION
+  version: 1 | 2 | typeof ANNOTATION_FORMAT_VERSION
   instances: Instance[]
 }
 
@@ -223,14 +228,64 @@ export function setInstanceClass(
   id: number,
   classKey: string
 ): Instance[] {
+  const updated = instances.map((instance) => {
+    if (instance.id !== id) return instance
+    const next = { ...instance, classKey }
+    if (!isVehicleClassKey(classKey)) {
+      delete next.vehicleStatus
+      delete next.difficulty
+      delete next.interventions
+      delete next.recoveryVehicleId
+    }
+    return next
+  })
+
+  return updated.map((instance) => {
+    const source = updated.find(
+      (candidate) => candidate.id === instance.recoveryVehicleId
+    )
+    if (
+      instance.recoveryVehicleId !== undefined &&
+      (!source ||
+        !isVehicleClassKey(source.classKey) ||
+        !isTowAllowed(source.classKey, instance.classKey))
+    ) {
+      const next = { ...instance }
+      delete next.recoveryVehicleId
+      return next
+    }
+    return instance
+  })
+}
+
+/** A copy of the list with vehicle-specific answers set on the instance. */
+export function setInstanceVehicleAssessment(
+  instances: Instance[],
+  id: number,
+  assessment: Pick<
+    Instance,
+    "vehicleStatus" | "difficulty" | "interventions" | "recoveryVehicleId"
+  >
+): Instance[] {
   return instances.map((instance) =>
-    instance.id === id ? { ...instance, classKey } : instance
+    instance.id === id ? { ...instance, ...assessment } : instance
   )
+}
+
+export function isTowAllowed(sourceClass: string, targetClass: string): boolean {
+  return !(sourceClass === "atv" && targetClass === "loaded_truck")
 }
 
 /** A copy of the list without the instance of `id`. */
 export function removeInstance(instances: Instance[], id: number): Instance[] {
-  return instances.filter((instance) => instance.id !== id)
+  return instances
+    .filter((instance) => instance.id !== id)
+    .map((instance) => {
+      if (instance.recoveryVehicleId !== id) return instance
+      const next = { ...instance }
+      delete next.recoveryVehicleId
+      return next
+    })
 }
 
 /** A copy of the list with a stroke added to the mask of `id`. */

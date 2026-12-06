@@ -73,7 +73,10 @@ exports/<local date_time>/
 frames"), present in every project from schema version 5. Version 6 adds
 `annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
 (see "The account"). Version 7 marks the versioned segmentation field in frame-answer JSON;
-it changes no table, but keeps older builds from silently dropping annotations:
+it changes no table, but keeps older builds from silently dropping annotations. Version 8
+adds per-vehicle outcome metadata to that JSON and likewise keeps older builds from
+silently dropping it. Version 9 adds recovery-vehicle links to that JSON; it also changes
+no table, and older builds must not silently discard the relationship:
 
 | Table | Holds |
 |---|---|
@@ -245,10 +248,14 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   but neither draws them nor takes a pointer. The blur tool holds the other tools while a
   region is pending, and a new image of the same size keeps the viewport, so marks stay on
   their ground. Returning to the form overlays the visible marks on the image preview and
-  keeps them in the form draft. Saving stores `annotations` in the answer JSON as format
-  version 1: each instance's class and image-pixel polygon, box or brush strokes. Each
-  `frame_history` answer retains that revision's set, and opening a saved frame restores its
-  instances in the workspace.
+  keeps them in the form draft. Saving stores `annotations` in the answer JSON: format
+  version 1 holds each instance's class and image-pixel polygon, box or brush strokes;
+  version 2 can also hold a vehicle's stuck/passing outcome, passing difficulty, and one or
+  more recovery interventions for a stuck vehicle; version 3 can link a stuck vehicle to the
+  segmented vehicle that pulled it. Right-clicking a segmented vehicle opens these choices
+  in the workspace. An ATV cannot be linked as pulling a loaded truck; other vehicle pairs
+  are not restricted. Each `frame_history` answer retains that revision's set, and opening a
+  saved frame restores its instances and assessments.
 - **The form in progress** (including unsaved segmentations) is written to `frame-draft.json` 0.4 s after each change, through
   a rename, and read when the page opens; the page writes nothing until it has read it, so
   a draft that could not be read is never replaced by a blank form. Before writing,
@@ -260,11 +267,13 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   annotator's words. They live in the answer's JSON, so frames saved before them read as
   empty and the schema did not change; `frames.csv` and `frame_history.csv` carry them in
   `observations`.
-- **Vehicles passing** are graded: for each kind, how many got through at each grade
-  (normal; slow, no slipping; slipping or swerving but alone; only with help; cannot
-  tell), since two cars may pass one mud trap differently. A kind passing carries its
-  counts in `difficulty`, never a count of its own. `frames.csv` keeps one 0/1 column per
-  kind; the counts are in `frame_vehicles.csv`, one row per frame, group, kind and grade.
+- **Vehicles** are assessed per segmented instance. Passing instances take one difficulty
+  grade; stuck instances take one or more recovery interventions (for example, gravel added)
+  and can link the vehicle that pulled them. A linked tractor derives `towed_by_tractor`;
+  another linked vehicle derives `towed_by_vehicle`. The workspace shows the scene's class
+  counts, outcomes, recovery links and methods. Counts and the frame-level intervention
+  columns in exports are derived from those instances. Older answers without per-instance
+  assessments retain their existing grouped vehicle fields.
 - **Exports** (`exports/video.go`) carry no time of their own: the GeoPackage's
   `last_change` is the latest save of a frame, and the sidecar has no date, so the same
   project exported twice gives the same bytes. Every GeoPackage column is TEXT, as in the

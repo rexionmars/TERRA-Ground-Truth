@@ -1,21 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react"
 import type { Frame, Site, VideoLists, VideoRow } from "@/lib/types"
 import type { FrameFormState } from "@/components/FrameForm"
 import { api, errorText } from "@/lib/api"
 import type { Rect } from "@/lib/blurRegions"
 import type { Point, Size } from "@/lib/viewport"
-import { TAXONOMY, taxonomyClass, type TaxonomyGroup } from "@/lib/taxonomy"
+import {
+  isVehicleClassKey,
+  TAXONOMY,
+  taxonomyClass,
+  type TaxonomyGroup,
+} from "@/lib/taxonomy"
 import {
   appendStroke,
   hitShape,
   maskAt,
   removeInstance,
   setInstanceClass,
+  setInstanceVehicleAssessment,
+  isTowAllowed,
   type AnnotationSet,
   type BoxShape,
   type Instance,
   type InstanceShape,
 } from "@/lib/annotations"
+import { toggleIntervention } from "@/lib/videoFrame"
 import {
   beginHistory,
   canRedoHistory,
@@ -46,6 +61,7 @@ export interface WorkspaceSnapshot {
   selectedId: number | null
   activeClass: string
   hidden: Set<string>
+  annotationVersion: 1 | 2 | 3
 }
 
 export function workspaceSnapshotFromAnnotations(
@@ -59,6 +75,7 @@ export function workspaceSnapshotFromAnnotations(
     activeClass:
       instances.length > 0 ? instances[instances.length - 1].classKey : "mud",
     hidden: new Set(),
+    annotationVersion: annotations.version,
   }
 }
 
@@ -115,9 +132,24 @@ export function FrameWorkspace({
   const [history, setHistory] = useState(
     () => initial?.history ?? beginHistory<Instance[]>([])
   )
+  const [annotationVersion, setAnnotationVersion] = useState<1 | 2 | 3>(
+    () => initial?.annotationVersion ?? 1
+  )
   const [selectedId, setSelectedId] = useState<number | null>(
     () => initial?.selectedId ?? null
   )
+  const [vehicleMenu, setVehicleMenu] = useState<{
+    id: number
+    x: number
+    y: number
+  } | null>(null)
+  const vehicleMenuDrag = useRef<{
+    pointerId: number
+    pointerX: number
+    pointerY: number
+    menuX: number
+    menuY: number
+  } | null>(null)
   const [blurRegions, setBlurRegions] = useState<Rect[]>([])
   const [blurBusy, setBlurBusy] = useState(false)
   const [blurError, setBlurError] = useState("")
@@ -126,6 +158,14 @@ export function FrameWorkspace({
 
   const instances = history.present
   const selected = instances.find((instance) => instance.id === selectedId) ?? null
+  const menuInstance = vehicleMenu
+    ? (instances.find((instance) => instance.id === vehicleMenu.id) ?? null)
+    : null
+  const selectedRecoverySource =
+    selected?.recoveryVehicleId === undefined
+      ? null
+      : (instances.find((instance) => instance.id === selected.recoveryVehicleId) ??
+        null)
   const active = taxonomyClass(activeClass)
 
   const detail = frame
@@ -140,8 +180,16 @@ export function FrameWorkspace({
       selectedId,
       activeClass,
       hidden: new Set(hidden),
+      annotationVersion:
+        annotationVersion === 3 ||
+        history.present.some((instance) => instance.recoveryVehicleId !== undefined)
+          ? 3
+          : annotationVersion === 2 ||
+              history.present.some((instance) => isVehicleClassKey(instance.classKey))
+            ? 2
+            : 1,
     })
-  }, [onBack, history, selectedId, activeClass, hidden])
+  }, [onBack, history, selectedId, activeClass, hidden, annotationVersion])
 
   const mutate = useCallback((next: (list: Instance[]) => Instance[]) => {
     setHistory((h) => recordHistory(h, next(h.present)))
@@ -247,7 +295,144 @@ export function FrameWorkspace({
     if (!selected) return
     mutate((list) => removeInstance(list, selected.id))
     setSelectedId(null)
+    setVehicleMenu(null)
   }, [selected, mutate])
+
+  const openVehicleMenu = useCallback(
+    (id: number, x: number, y: number) => {
+      select(id)
+      setVehicleMenu({ id, x, y })
+    },
+    [select]
+  )
+
+  const setVehicleStatus = (status: "stuck" | "passing") => {
+    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    if (selected.vehicleStatus === status) return
+    mutate((list) =>
+      setInstanceVehicleAssessment(
+        list,
+        selected.id,
+        status === "stuck"
+          ? {
+              vehicleStatus: status,
+              difficulty: undefined,
+              interventions: [],
+              recoveryVehicleId: undefined,
+            }
+          : {
+              vehicleStatus: status,
+              difficulty: undefined,
+              interventions: undefined,
+              recoveryVehicleId: undefined,
+            }
+      )
+    )
+    setAnnotationVersion(3)
+  }
+
+  const setVehicleDifficulty = (difficulty: string) => {
+    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    mutate((list) =>
+      setInstanceVehicleAssessment(list, selected.id, {
+        vehicleStatus: "passing",
+        difficulty,
+        interventions: undefined,
+      })
+    )
+    setAnnotationVersion(3)
+  }
+
+  const toggleVehicleIntervention = (id: string) => {
+    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    const interventions = toggleIntervention(selected.interventions ?? [], id)
+    mutate((list) =>
+      setInstanceVehicleAssessment(list, selected.id, {
+        vehicleStatus: "stuck",
+        difficulty: undefined,
+        recoveryVehicleId:
+          interventions.includes("none") || interventions.includes("cannot_tell")
+            ? undefined
+            : selected.recoveryVehicleId,
+        interventions,
+      })
+    )
+    setAnnotationVersion(3)
+  }
+
+  const setRecoveryVehicle = (value: string) => {
+    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    const recoveryVehicleId = value === "" ? undefined : Number(value)
+    const source = instances.find((instance) => instance.id === recoveryVehicleId)
+    if (
+      recoveryVehicleId !== undefined &&
+      (!source ||
+        !isVehicleClassKey(source.classKey) ||
+        !isTowAllowed(source.classKey, selected.classKey))
+    )
+      return
+    const interventions = (selected.interventions ?? []).filter(
+      (id) => id !== "towed_by_vehicle" && id !== "towed_by_tractor"
+    )
+    mutate((list) =>
+      setInstanceVehicleAssessment(list, selected.id, {
+        vehicleStatus: "stuck",
+        difficulty: undefined,
+        recoveryVehicleId,
+        interventions:
+          recoveryVehicleId === undefined
+            ? interventions
+            : interventions.filter((id) => id !== "none" && id !== "cannot_tell"),
+      })
+    )
+    setAnnotationVersion(3)
+  }
+
+  const startVehicleMenuDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (
+      event.button !== 0 ||
+      (event.target instanceof Element && event.target.closest("button"))
+    )
+      return
+    if (!vehicleMenu) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    vehicleMenuDrag.current = {
+      pointerId: event.pointerId,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      menuX: vehicleMenu.x,
+      menuY: vehicleMenu.y,
+    }
+  }
+
+  const moveVehicleMenu = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = vehicleMenuDrag.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const x = drag.menuX + event.clientX - drag.pointerX
+    const y = drag.menuY + event.clientY - drag.pointerY
+    setVehicleMenu((menu) =>
+      menu
+        ? {
+            ...menu,
+            x: Math.max(8, Math.min(x, window.innerWidth - 352)),
+            y: Math.max(8, Math.min(y, window.innerHeight - 560)),
+          }
+        : null
+    )
+  }
+
+  const endVehicleMenuDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (vehicleMenuDrag.current?.pointerId !== event.pointerId) return
+    vehicleMenuDrag.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const closeVehicleMenu = () => {
+    vehicleMenuDrag.current = null
+    setVehicleMenu(null)
+  }
 
   const undo = useCallback(() => setHistory((h) => undoHistory(h)), [])
   const redo = useCallback(() => setHistory((h) => redoHistory(h)), [])
@@ -354,6 +539,12 @@ export function FrameWorkspace({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && vehicleMenu) {
+        e.preventDefault()
+        vehicleMenuDrag.current = null
+        setVehicleMenu(null)
+        return
+      }
       const inField =
         e.target instanceof HTMLElement &&
         e.target.closest("input, textarea, select, [contenteditable='true']") !== null
@@ -431,6 +622,7 @@ export function FrameWorkspace({
     chooseTool,
     canBlur,
     tool,
+    vehicleMenu,
     cancelBlur,
     undoLastBlur,
   ])
@@ -496,6 +688,7 @@ export function FrameWorkspace({
             activeColor={active?.color ?? "#d4d4d8"}
             blurRegions={blurRegions}
             onSelect={select}
+            onVehicleContextMenu={openVehicleMenu}
             onPolygon={onPolygon}
             onBox={onBox}
             onStroke={paint}
@@ -505,6 +698,181 @@ export function FrameWorkspace({
             onSize={setImageSize}
             onImageLoad={onImageLoad}
           />
+
+          {vehicleMenu && menuInstance && (
+            <div className="fixed inset-0 z-40" onPointerDown={closeVehicleMenu}>
+              <section
+                role="dialog"
+                aria-label={`${taxonomyClass(menuInstance.classKey)?.label ?? "Vehicle"} ${menuInstance.id}`}
+                className="fixed z-50 flex max-h-[min(76vh,560px)] w-[min(21rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-md border border-border bg-panel shadow-xl"
+                style={{
+                  left: Math.max(8, Math.min(vehicleMenu.x, window.innerWidth - 352)),
+                  top: Math.max(8, Math.min(vehicleMenu.y, window.innerHeight - 560)),
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <div
+                  className="flex cursor-move items-start gap-2 border-b border-border bg-sunk/70 px-3 py-2.5 select-none"
+                  onPointerDown={startVehicleMenuDrag}
+                  onPointerMove={moveVehicleMenu}
+                  onPointerUp={endVehicleMenuDrag}
+                  onPointerCancel={endVehicleMenuDrag}
+                >
+                  <span
+                    className="mt-1 size-2.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor:
+                        taxonomyClass(menuInstance.classKey)?.color ?? "#d4d4d8",
+                    }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-label font-semibold text-foreground">
+                      {taxonomyClass(menuInstance.classKey)?.label ??
+                        menuInstance.classKey}
+                      {" · "}#{menuInstance.id}
+                    </p>
+                    <p className="text-meta text-muted-foreground">
+                      Drag to move · click outside to dismiss
+                    </p>
+                  </div>
+                  <Button size="dense" onClick={closeVehicleMenu}>
+                    Done
+                  </Button>
+                </div>
+
+                <div className="panel-scroll flex flex-col gap-3 overflow-y-auto p-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-label text-muted-foreground">Outcome</span>
+                    <select
+                      className={inputClass}
+                      value={menuInstance.vehicleStatus ?? ""}
+                      onChange={(event) => {
+                        if (
+                          event.target.value === "stuck" ||
+                          event.target.value === "passing"
+                        )
+                          setVehicleStatus(event.target.value)
+                      }}
+                    >
+                      <option value="">Choose an outcome</option>
+                      <option value="stuck">Stuck</option>
+                      <option value="passing">Passing</option>
+                    </select>
+                  </label>
+
+                  {menuInstance.vehicleStatus === "passing" && (
+                    <label className="flex flex-col gap-1">
+                      <span className="text-label text-muted-foreground">
+                        Difficulty getting through
+                      </span>
+                      <select
+                        className={inputClass}
+                        value={menuInstance.difficulty ?? ""}
+                        onChange={(event) => {
+                          if (event.target.value)
+                            setVehicleDifficulty(event.target.value)
+                        }}
+                      >
+                        <option value="">Choose a difficulty</option>
+                        {lists.difficulty.map((grade) => (
+                          <option key={grade.id} value={grade.id}>
+                            {grade.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  {menuInstance.vehicleStatus === "stuck" && (
+                    <>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-label text-muted-foreground">
+                          Who pulled it?
+                        </span>
+                        <select
+                          className={inputClass}
+                          value={menuInstance.recoveryVehicleId ?? ""}
+                          onChange={(event) => setRecoveryVehicle(event.target.value)}
+                        >
+                          <option value="">No linked vehicle</option>
+                          {instances
+                            .filter(
+                              (candidate) =>
+                                candidate.id !== menuInstance.id &&
+                                isVehicleClassKey(candidate.classKey)
+                            )
+                            .map((candidate) => {
+                              const vehicleClass = taxonomyClass(candidate.classKey)
+                              const allowed = isTowAllowed(
+                                candidate.classKey,
+                                menuInstance.classKey
+                              )
+                              return (
+                                <option
+                                  key={candidate.id}
+                                  value={candidate.id}
+                                  disabled={!allowed}
+                                >
+                                  {vehicleClass?.label ?? candidate.classKey} #
+                                  {candidate.id}
+                                  {!allowed ? " · incompatible" : ""}
+                                </option>
+                              )
+                            })}
+                        </select>
+                        {menuInstance.classKey === "loaded_truck" && (
+                          <span className="text-meta text-muted-foreground">
+                            An ATV cannot pull a loaded truck.
+                          </span>
+                        )}
+                        {(menuInstance.interventions ?? []).some((id) =>
+                          ["towed_by_vehicle", "towed_by_tractor"].includes(id)
+                        ) &&
+                          menuInstance.recoveryVehicleId === undefined && (
+                            <span className="text-meta text-warning">
+                              This older answer says “towed” without identifying the
+                              vehicle.
+                            </span>
+                          )}
+                      </div>
+
+                      <fieldset className="flex flex-col gap-1.5">
+                        <legend className="mb-1 text-label text-muted-foreground">
+                          Other recovery methods · select all that apply
+                        </legend>
+                        {lists.interventions
+                          .filter(
+                            (intervention) =>
+                              intervention.id !== "towed_by_vehicle" &&
+                              intervention.id !== "towed_by_tractor"
+                          )
+                          .map((intervention) => {
+                            const checked = (menuInstance.interventions ?? []).includes(
+                              intervention.id
+                            )
+                            return (
+                              <label
+                                key={intervention.id}
+                                className="flex cursor-pointer items-center gap-2 rounded-sm border border-border px-2.5 py-2 text-label text-foreground hover:bg-hover"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    toggleVehicleIntervention(intervention.id)
+                                  }
+                                />
+                                <span>{intervention.label}</span>
+                              </label>
+                            )
+                          })}
+                      </fieldset>
+                    </>
+                  )}
+                </div>
+              </section>
+            </div>
+          )}
 
           {tool === "blur" && (
             <div className="absolute inset-x-3 top-3 z-10 flex flex-wrap items-start gap-2 rounded-sm border border-border bg-panel/95 px-3 py-2 shadow">
@@ -545,100 +913,105 @@ export function FrameWorkspace({
               </div>
             </div>
           )}
-
-          <div className="absolute bottom-3 left-3 flex items-center gap-1 rounded-sm border border-border bg-panel/95 p-1">
-            <IconButton
-              label={"Zoom out (\u2212)"}
-              title={"Zoom out (\u2212)"}
-              onClick={() => canvasRef.current?.zoomBy(1 / 1.5)}
-            >
-              <Minus className="size-3.5" />
-            </IconButton>
-            <span className="telemetry w-10 text-center text-meta text-muted-foreground">
-              {Math.round(scale * 100)}%
-            </span>
-            <IconButton
-              label="Zoom in (+)"
-              title="Zoom in (+)"
-              onClick={() => canvasRef.current?.zoomBy(1.5)}
-            >
-              <Plus className="size-3.5" />
-            </IconButton>
-            <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-            <Button
-              size="dense"
-              onClick={() => canvasRef.current?.fit()}
-              title="Fit the frame in the window (0)"
-            >
-              Fit
-            </Button>
-            <Button
-              size="dense"
-              onClick={() => canvasRef.current?.actualSize()}
-              title="One image pixel per screen pixel (1)"
-            >
-              100%
-            </Button>
-          </div>
         </div>
 
         <aside className="flex w-[340px] shrink-0 flex-col border-l border-border bg-panel">
-          <section className="shrink-0 border-b border-border px-3 py-3">
-            <div className="mb-2 flex items-baseline gap-2">
-              <span className="eyebrow flex-1">Instance</span>
-              <span className="telemetry text-meta text-muted-foreground">
-                {instances.length} {instances.length === 1 ? "instance" : "instances"}
-              </span>
-            </div>
-            {selected ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-baseline gap-2">
-                  <span className="telemetry rounded-sm border border-border px-1.5 py-0.5 text-meta text-foreground">
-                    #{selected.id}
-                  </span>
-                  <span className="text-meta text-muted-foreground">
-                    {shapeLabel(selected)}
-                  </span>
-                </div>
-                <label className="flex flex-col gap-1">
-                  <span className="text-label text-muted-foreground">Class</span>
-                  <select
-                    className={inputClass}
-                    value={selected.classKey}
-                    onChange={(e) => reclassify(e.target.value)}
-                  >
-                    {TAXONOMY.map((group) => (
-                      <optgroup key={group.key} label={group.label}>
-                        {group.classes.map((c) => (
-                          <option key={c.key} value={c.key}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-                <div className="flex gap-1">
-                  <Button
-                    size="dense"
-                    onClick={deleteSelected}
-                    title="Delete the selected instance (Delete)"
-                  >
-                    Delete
-                  </Button>
-                  <Button size="dense" onClick={() => setSelectedId(null)}>
-                    Deselect
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <p className="text-label text-muted-foreground">
-                No instance selected. Draw a polygon or a box, or paint a mask with the
-                brush; the class chosen below names it.
-              </p>
-            )}
-          </section>
           <div className="panel-scroll min-h-0 flex-1 overflow-y-auto">
+            <SceneOverview instances={instances} lists={lists} />
+            <section className="shrink-0 border-b border-border px-3 py-3">
+              <div className="mb-2 flex items-baseline gap-2">
+                <span className="eyebrow flex-1">Instance</span>
+                <span className="telemetry text-meta text-muted-foreground">
+                  {instances.length} {instances.length === 1 ? "instance" : "instances"}
+                </span>
+              </div>
+              <p className="mb-2 text-meta text-muted-foreground">
+                Right-click a segmented vehicle to set its outcome and recovery details.
+              </p>
+              {selected ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-baseline gap-2">
+                    <span className="telemetry rounded-sm border border-border px-1.5 py-0.5 text-meta text-foreground">
+                      #{selected.id}
+                    </span>
+                    <span className="text-meta text-muted-foreground">
+                      {shapeLabel(selected)}
+                    </span>
+                  </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-label text-muted-foreground">Class</span>
+                    <select
+                      className={inputClass}
+                      value={selected.classKey}
+                      onChange={(e) => reclassify(e.target.value)}
+                    >
+                      {TAXONOMY.map((group) => (
+                        <optgroup key={group.key} label={group.label}>
+                          {group.classes.map((c) => (
+                            <option key={c.key} value={c.key}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  {selected.vehicleStatus && (
+                    <p className="text-meta text-muted-foreground">
+                      {selected.vehicleStatus === "stuck"
+                        ? `Stuck · ${
+                            selectedRecoverySource
+                              ? `pulled by ${
+                                  taxonomyClass(selectedRecoverySource.classKey)
+                                    ?.label ?? selectedRecoverySource.classKey
+                                } #${selectedRecoverySource.id}${
+                                  (selected.interventions ?? []).length > 0
+                                    ? ` · ${(selected.interventions ?? [])
+                                        .map(
+                                          (id) =>
+                                            lists.interventions.find(
+                                              (option) => option.id === id
+                                            )?.label ?? id
+                                        )
+                                        .join(", ")}`
+                                    : ""
+                                }`
+                              : (selected.interventions ?? [])
+                                  .map(
+                                    (id) =>
+                                      lists.interventions.find(
+                                        (option) => option.id === id
+                                      )?.label ?? id
+                                  )
+                                  .join(", ") || "recovery not set"
+                          }`
+                        : `Passing · ${
+                            lists.difficulty.find(
+                              (grade) => grade.id === selected.difficulty
+                            )?.label ?? "difficulty not set"
+                          }`}
+                    </p>
+                  )}
+                  <div className="flex gap-1">
+                    <Button
+                      size="dense"
+                      onClick={deleteSelected}
+                      title="Delete the selected instance (Delete)"
+                    >
+                      Delete
+                    </Button>
+                    <Button size="dense" onClick={() => setSelectedId(null)}>
+                      Deselect
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-label text-muted-foreground">
+                  No instance selected. Draw a polygon or a box, or paint a mask with
+                  the brush; the class chosen below names it.
+                </p>
+              )}
+            </section>
             <FrameInfo
               frame={frame}
               form={form}
@@ -659,17 +1032,48 @@ export function FrameWorkspace({
         </aside>
       </div>
 
-      <footer className="flex h-8 shrink-0 items-center gap-3 border-t border-border bg-panel px-3 text-meta text-muted-foreground">
+      <footer className="flex h-10 shrink-0 items-center gap-3 border-t border-border bg-panel px-3 text-meta text-muted-foreground">
         <span className="telemetry">
           x {cursor ? Math.round(cursor.x) : "—"} y{" "}
           {cursor ? Math.round(cursor.y) : "—"}
         </span>
         <span aria-hidden>·</span>
-        <span className="telemetry">zoom {Math.round(scale * 100)}%</span>
-        <span aria-hidden>·</span>
         <span className="telemetry">
           {imageSize ? `${imageSize.width}×${imageSize.height}` : "—"}
         </span>
+        <span aria-hidden>·</span>
+        <div className="flex items-center gap-0.5">
+          <span className="text-meta text-muted-foreground">zoom</span>
+          <IconButton
+            label={"Zoom out (\u2212)"}
+            title={"Zoom out (\u2212)"}
+            onClick={() => canvasRef.current?.zoomBy(1 / 1.5)}
+          >
+            <Minus className="size-3.5" />
+          </IconButton>
+          <span className="telemetry w-10 text-center">{Math.round(scale * 100)}%</span>
+          <IconButton
+            label="Zoom in (+)"
+            title="Zoom in (+)"
+            onClick={() => canvasRef.current?.zoomBy(1.5)}
+          >
+            <Plus className="size-3.5" />
+          </IconButton>
+          <Button
+            size="dense"
+            onClick={() => canvasRef.current?.fit()}
+            title="Fit the frame in the window (0)"
+          >
+            Fit
+          </Button>
+          <Button
+            size="dense"
+            onClick={() => canvasRef.current?.actualSize()}
+            title="One image pixel per screen pixel (1)"
+          >
+            100%
+          </Button>
+        </div>
         <span aria-hidden>·</span>
         <span>
           class <span className="text-foreground">{active?.label ?? "—"}</span>
@@ -707,4 +1111,209 @@ function shapeLabel(instance: Instance): string {
   if (shape.kind === "box") return "Bounding box"
   const strokes = shape.strokes.length
   return `Mask · ${strokes} ${strokes === 1 ? "stroke" : "strokes"}`
+}
+
+function SceneOverview({
+  instances,
+  lists,
+}: {
+  instances: Instance[]
+  lists: VideoLists
+}) {
+  const summary = useMemo(() => {
+    const classCounts = TAXONOMY.flatMap((group) => group.classes)
+      .map((vehicleClass) => ({
+        ...vehicleClass,
+        count: instances.filter((instance) => instance.classKey === vehicleClass.key)
+          .length,
+      }))
+      .filter((vehicleClass) => vehicleClass.count > 0)
+    const vehicles = instances.filter((instance) =>
+      isVehicleClassKey(instance.classKey)
+    )
+    const stuck = vehicles.filter((instance) => instance.vehicleStatus === "stuck")
+    const passing = vehicles.filter((instance) => instance.vehicleStatus === "passing")
+    const recoveryMethods = new Map<string, number>()
+    const recoveryLinks = stuck.flatMap((target) => {
+      const source = instances.find(
+        (instance) => instance.id === target.recoveryVehicleId
+      )
+      if (source) {
+        const method =
+          source.classKey === "tractor" ? "towed_by_tractor" : "towed_by_vehicle"
+        recoveryMethods.set(method, (recoveryMethods.get(method) ?? 0) + 1)
+        for (const otherMethod of target.interventions ?? []) {
+          if (
+            otherMethod === "none" ||
+            otherMethod === "towed_by_vehicle" ||
+            otherMethod === "towed_by_tractor"
+          )
+            continue
+          recoveryMethods.set(otherMethod, (recoveryMethods.get(otherMethod) ?? 0) + 1)
+        }
+        return [{ source, target }]
+      }
+
+      for (const method of target.interventions ?? []) {
+        if (method === "none") continue
+        recoveryMethods.set(method, (recoveryMethods.get(method) ?? 0) + 1)
+      }
+      return []
+    })
+    const methodRows = [...recoveryMethods.entries()]
+      .map(([id, count]) => ({
+        id,
+        count,
+        label: lists.interventions.find((method) => method.id === id)?.label ?? id,
+      }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+
+    return {
+      classCounts,
+      vehicles,
+      stuck,
+      passing,
+      methodRows,
+      recoveryLinks,
+      unlinkedTows: stuck.filter(
+        (target) =>
+          target.recoveryVehicleId === undefined &&
+          (target.interventions ?? []).some((id) =>
+            ["towed_by_vehicle", "towed_by_tractor"].includes(id)
+          )
+      ),
+    }
+  }, [instances, lists.interventions])
+
+  const largestClassCount = Math.max(
+    1,
+    ...summary.classCounts.map((vehicleClass) => vehicleClass.count)
+  )
+  const largestMethodCount = Math.max(
+    1,
+    ...summary.methodRows.map((method) => method.count)
+  )
+
+  return (
+    <section className="flex flex-col gap-3 border-b border-border px-3 py-3">
+      <header className="flex items-baseline gap-2">
+        <h2 className="eyebrow flex-1">Scene</h2>
+        <span className="telemetry text-meta text-muted-foreground">
+          {instances.length} {instances.length === 1 ? "instance" : "instances"}
+        </span>
+      </header>
+
+      <div className="grid grid-cols-2 gap-2">
+        {[
+          { label: "Vehicles", count: summary.vehicles.length },
+          { label: "Stuck", count: summary.stuck.length },
+          { label: "Passing", count: summary.passing.length },
+          { label: "Classes", count: summary.classCounts.length },
+        ].map((metric) => (
+          <div
+            key={metric.label}
+            className="rounded-sm border border-border bg-sunk/40 px-2.5 py-2"
+          >
+            <p className="text-meta text-muted-foreground">{metric.label}</p>
+            <p className="telemetry text-label text-foreground">{metric.count}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h3 className="text-label text-foreground">Instances by class</h3>
+        {summary.classCounts.length === 0 ? (
+          <p className="text-meta text-muted-foreground">No instances yet.</p>
+        ) : (
+          <div
+            role="img"
+            aria-label="Bar chart showing the number of instances in each class"
+            className="flex flex-col gap-1.5"
+          >
+            {summary.classCounts.map((vehicleClass) => (
+              <div
+                key={vehicleClass.key}
+                className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-2 gap-y-1"
+              >
+                <span className="truncate text-meta text-muted-foreground">
+                  {vehicleClass.label}
+                </span>
+                <span className="telemetry text-right text-meta text-foreground">
+                  {vehicleClass.count}
+                </span>
+                <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-sunk">
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: `${(vehicleClass.count / largestClassCount) * 100}%`,
+                      backgroundColor: vehicleClass.color,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {(summary.recoveryLinks.length > 0 ||
+        summary.unlinkedTows.length > 0 ||
+        summary.methodRows.length > 0) && (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <h3 className="text-label text-foreground">Recovery</h3>
+          {summary.recoveryLinks.length > 0 && (
+            <ul className="flex flex-col gap-1.5">
+              {summary.recoveryLinks.map(({ source, target }) => (
+                <li
+                  key={target.id}
+                  className="rounded-sm border border-border px-2 py-1.5 text-meta text-muted-foreground"
+                >
+                  <span className="text-foreground">
+                    {taxonomyClass(source.classKey)?.label ?? source.classKey} #
+                    {source.id}
+                  </span>{" "}
+                  pulled{" "}
+                  <span className="text-foreground">
+                    {taxonomyClass(target.classKey)?.label ?? target.classKey} #
+                    {target.id}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {summary.unlinkedTows.map((target) => (
+            <p key={target.id} className="text-meta text-warning">
+              Tow recorded for {taxonomyClass(target.classKey)?.label ?? "vehicle"} #
+              {target.id}, but no pulling vehicle is linked.
+            </p>
+          ))}
+          {summary.methodRows.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {summary.methodRows.map((method) => (
+                <div
+                  key={method.id}
+                  className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-2 gap-y-1"
+                >
+                  <span className="truncate text-meta text-muted-foreground">
+                    {method.label}
+                  </span>
+                  <span className="telemetry text-right text-meta text-foreground">
+                    {method.count}
+                  </span>
+                  <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-sunk">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{
+                        width: `${(method.count / largestMethodCount) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
 }

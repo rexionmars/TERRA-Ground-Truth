@@ -163,16 +163,25 @@ func TestFrameAnnotationsSurviveReopeningAndStayWithEachRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	recoveryVehicleID := 2
 	second := &videoframe.AnnotationSet{
 		Version: videoframe.AnnotationFormatVersion,
-		Instances: []videoframe.AnnotationInstance{{
-			ID: 2, ClassKey: "atv", Shape: videoframe.AnnotationShape{
-				Kind: "mask", Strokes: []videoframe.AnnotationStroke{{
-					Points: []videoframe.AnnotationPoint{{X: 4, Y: 5}, {X: 8, Y: 9}},
-					Radius: 3,
-				}},
+		Instances: []videoframe.AnnotationInstance{
+			{
+				ID: 1, ClassKey: "car", VehicleStatus: "stuck",
+				RecoveryVehicleID: &recoveryVehicleID,
+				Shape:             videoframe.AnnotationShape{Kind: "box", Width: 1, Height: 1},
 			},
-		}},
+			{
+				ID: 2, ClassKey: "atv", VehicleStatus: "passing", Difficulty: "normal",
+				Shape: videoframe.AnnotationShape{
+					Kind: "mask", Strokes: []videoframe.AnnotationStroke{{
+						Points: []videoframe.AnnotationPoint{{X: 4, Y: 5}, {X: 8, Y: 9}},
+						Radius: 3,
+					}},
+				},
+			},
+		},
 	}
 	edit := FrameDraft{FrameID: &f.ID, SiteID: &f.SiteID, Answer: f.Answer}
 	edit.Answer.Annotations = second
@@ -192,8 +201,11 @@ func TestFrameAnnotationsSurviveReopeningAndStayWithEachRevision(t *testing.T) {
 	t.Cleanup(func() { _ = reopened.Close() })
 	got, err := reopened.Frame(id)
 	if err != nil || got.Answer.Annotations == nil ||
-		got.Answer.Annotations.Instances[0].Shape.Kind != "mask" ||
-		got.Answer.Annotations.Instances[0].Shape.Strokes[0].Radius != 3 {
+		len(got.Answer.Annotations.Instances) != 2 ||
+		got.Answer.Annotations.Instances[0].RecoveryVehicleID == nil ||
+		*got.Answer.Annotations.Instances[0].RecoveryVehicleID != 2 ||
+		got.Answer.Annotations.Instances[1].Shape.Kind != "mask" ||
+		got.Answer.Annotations.Instances[1].Shape.Strokes[0].Radius != 3 {
 		t.Fatalf("reopened frame annotations = %+v, %v", got, err)
 	}
 	history, err := reopened.FrameHistory(id)
@@ -201,7 +213,10 @@ func TestFrameAnnotationsSurviveReopeningAndStayWithEachRevision(t *testing.T) {
 		history[0].Answer.Annotations == nil ||
 		history[0].Answer.Annotations.Instances[0].Shape.Kind != "polygon" ||
 		history[1].Answer.Annotations == nil ||
-		history[1].Answer.Annotations.Instances[0].ClassKey != "atv" {
+		len(history[1].Answer.Annotations.Instances) != 2 ||
+		history[1].Answer.Annotations.Instances[0].ClassKey != "car" ||
+		history[1].Answer.Annotations.Instances[0].RecoveryVehicleID == nil ||
+		*history[1].Answer.Annotations.Instances[0].RecoveryVehicleID != 2 {
 		t.Fatalf("annotation history = %+v, %v", history, err)
 	}
 }

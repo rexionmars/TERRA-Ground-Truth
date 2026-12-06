@@ -487,7 +487,7 @@ export interface FrameAnswer {
   rut_depth: string
   vehicles_stuck: VehicleCount[] | null
   vehicles_passing: VehicleCount[] | null
-  /** several may hold; "none" and "cannot_tell" stand alone */
+  /** legacy frame-level list; newer annotation formats derive it from stuck vehicles */
   interventions: string[] | null
   not_visible: string
   /** reports around the frame in the annotator's words; missing in frames saved before it existed */

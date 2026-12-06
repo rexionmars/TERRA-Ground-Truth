@@ -1843,6 +1843,10 @@ export namespace videoframe {
 	export class AnnotationInstance {
 	    id: number;
 	    classKey: string;
+	    vehicleStatus?: string;
+	    difficulty?: string;
+	    interventions?: string[];
+	    recoveryVehicleId?: number;
 	    shape: AnnotationShape;
 	
 	    static createFrom(source: any = {}) {
@@ -1853,6 +1857,10 @@ export namespace videoframe {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
 	        this.classKey = source["classKey"];
+	        this.vehicleStatus = source["vehicleStatus"];
+	        this.difficulty = source["difficulty"];
+	        this.interventions = source["interventions"];
+	        this.recoveryVehicleId = source["recoveryVehicleId"];
 	        this.shape = this.convertValues(source["shape"], AnnotationShape);
 	    }
 	

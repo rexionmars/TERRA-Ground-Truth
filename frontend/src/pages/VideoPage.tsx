@@ -23,7 +23,7 @@ import {
   type WorkspaceSnapshot,
 } from "@/pages/FrameWorkspace"
 import type { Tool } from "@/components/segmentation/ToolRail"
-import { ANNOTATION_FORMAT_VERSION, type Instance } from "@/lib/annotations"
+import type { Instance } from "@/lib/annotations"
 import { LineExport, LineFiles, Plus, Warning } from "@/components/icons"
 import { Rail } from "@/components/Rail"
 import { PathPlace, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
@@ -366,8 +366,8 @@ export function VideoPage({
       answer: {
         ...current.answer,
         annotations:
-          instances.length > 0
-            ? { version: ANNOTATION_FORMAT_VERSION, instances }
+          instances.length > 0 || state.annotationVersion >= 2
+            ? { version: state.annotationVersion, instances }
             : undefined,
       },
     }))

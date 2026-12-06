@@ -96,3 +96,7 @@ export function taxonomyClass(key: string): TaxonomyClass | null {
 export function taxonomyGroupOf(key: string): TaxonomyGroup | null {
   return TAXONOMY.find((g) => g.classes.some((c) => c.key === key)) ?? null
 }
+
+export function isVehicleClassKey(key: string): boolean {
+  return taxonomyGroupOf(key)?.key === "vehicles"
+}

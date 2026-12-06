@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { Frame, Site, VehicleCount } from "./types"
+import type { Frame, FrameDraft, Site, VehicleCount } from "./types"
 import {
   emptyAnswer,
   formatOffset,
@@ -116,7 +116,6 @@ describe("what a frame still needs", () => {
       "the surface",
       "water standing in ruts",
       "the rut depth",
-      "the intervention",
       "keeping it as a frame of the test years (tick the box above)",
     ])
     const done = {
@@ -130,19 +129,111 @@ describe("what a frame still needs", () => {
         surface: "dry",
         standing_water: "no",
         rut_depth: "up_to_quarter",
-        interventions: ["machine_grading"],
-        vehicles_passing: [{ kind: "car", count: null }] as VehicleCount[],
+        vehicles_stuck: [] as VehicleCount[],
+        vehicles_passing: [] as VehicleCount[],
       },
     }
-    expect(missingForSave(done, flags)).toEqual([
-      "how each vehicle passing got through",
-    ])
-    done.answer.vehicles_passing = toggleGrade(
-      done.answer.vehicles_passing,
-      "car",
-      "slow"
-    )
     expect(missingForSave(done, flags)).toEqual([])
+  })
+
+  it("requires a status and vehicle-specific details for segmented vehicles", () => {
+    const frame: FrameDraft = {
+      frame_id: null,
+      video_id: 1,
+      video: null,
+      offset_s: 90,
+      image_path: "/frame.png",
+      blurred: true,
+      site_id: 1,
+      new_site_label: "",
+      answer: {
+        ...emptyAnswer(),
+        recorded_date: "2026-11-20",
+        recorded_time: "unknown",
+        date_source: "title",
+        mechanism: "dust",
+        surface: "dry",
+        standing_water: "no",
+        rut_depth: "up_to_quarter",
+        annotations: {
+          version: 2,
+          instances: [
+            {
+              id: 1,
+              classKey: "car",
+              shape: { kind: "box" as const, x: 0, y: 0, width: 10, height: 10 },
+            },
+          ],
+        },
+      },
+      accept_test_period: true,
+      opened_at: "",
+    }
+    const flags = { isNew: true, placeOK: true, needsAcceptance: true }
+    expect(missingForSave(frame, flags)).toContain(
+      "the status of each segmented vehicle (right-click it)"
+    )
+    const annotations = frame.answer.annotations
+    if (!annotations) throw new Error("test annotations are missing")
+    annotations.instances[0] = {
+      ...annotations.instances[0],
+      vehicleStatus: "stuck",
+      interventions: ["towed_by_vehicle"],
+    }
+    expect(missingForSave(frame, flags)).toEqual([])
+  })
+
+  it("accepts a linked rescuer without a generic tow answer and rejects an invalid link", () => {
+    const frame: FrameDraft = {
+      frame_id: null,
+      video_id: 1,
+      video: null,
+      offset_s: 90,
+      image_path: "/frame.png",
+      blurred: true,
+      site_id: 1,
+      new_site_label: "",
+      answer: {
+        ...emptyAnswer(),
+        recorded_date: "2026-11-20",
+        recorded_time: "unknown",
+        date_source: "title",
+        mechanism: "dust",
+        surface: "dry",
+        standing_water: "no",
+        rut_depth: "up_to_quarter",
+        annotations: {
+          version: 3,
+          instances: [
+            {
+              id: 1,
+              classKey: "loaded_truck",
+              vehicleStatus: "stuck",
+              recoveryVehicleId: 2,
+              shape: { kind: "box", x: 0, y: 0, width: 10, height: 10 },
+            },
+            {
+              id: 2,
+              classKey: "car",
+              vehicleStatus: "passing",
+              difficulty: "normal",
+              shape: { kind: "box", x: 20, y: 0, width: 10, height: 10 },
+            },
+          ],
+        },
+      },
+      accept_test_period: true,
+      opened_at: "",
+    }
+    const flags = { isNew: true, placeOK: true, needsAcceptance: true }
+    expect(missingForSave(frame, flags)).toEqual([])
+
+    const annotations = frame.answer.annotations
+    if (!annotations) throw new Error("test annotations are missing")
+    annotations.instances[1].classKey = "atv"
+    expect(missingForSave(frame, flags)).toContain(
+      "a vehicle that can pull the selected loaded truck"
+    )
   })
 })
 

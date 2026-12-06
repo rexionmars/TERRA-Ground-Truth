@@ -11,6 +11,7 @@ import {
 import type { Tool } from "@/components/segmentation/ToolRail"
 import { drawAnnotations } from "@/components/segmentation/drawAnnotations"
 import { cn } from "@/components/ui"
+import { isVehicleClassKey } from "@/lib/taxonomy"
 import {
   boxFromPoints,
   cleanPolygon,
@@ -78,6 +79,7 @@ export function ImageCanvas({
   activeColor,
   blurRegions,
   onSelect,
+  onVehicleContextMenu,
   onPolygon,
   onBox,
   onStroke,
@@ -97,6 +99,7 @@ export function ImageCanvas({
   /** Pending blur rectangles, in image pixels. */
   blurRegions: Rect[]
   onSelect: (id: number | null) => void
+  onVehicleContextMenu: (id: number, x: number, y: number) => void
   onPolygon: (points: Point[]) => void
   onBox: (box: BoxShape) => void
   onStroke: (points: Point[], radius: number, erase: boolean) => void
@@ -582,6 +585,20 @@ export function ImageCanvas({
     commitPolygon()
   }
 
+  const onContextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    const v = viewportRef.current
+    if (!v) return
+    const bounds = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - bounds.left
+    const y = e.clientY - bounds.top
+    const p = screenToImage(v, x, y)
+    if (!insideImage(p)) return
+    const hit = instanceAt(instances, p, hidden, 4 / v.scale)
+    if (!hit || !isVehicleClassKey(hit.classKey)) return
+    e.preventDefault()
+    onVehicleContextMenu(hit.id, e.clientX, e.clientY)
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "+" || e.key === "=") {
       e.preventDefault()
@@ -624,6 +641,7 @@ export function ImageCanvas({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onContextMenu={onContextMenu}
       onPointerEnter={() => {
         hoverRef.current = true
       }}

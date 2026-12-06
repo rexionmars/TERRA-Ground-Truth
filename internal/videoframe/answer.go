@@ -75,7 +75,8 @@ var (
 		{"motorcycle", "Motorcycle"}, {"car", "Car"}, {"pickup_4x4", "4x4 pickup"},
 		{"pickup_4x2", "4x2 pickup"}, {"bus", "Bus"}, {"school_bus", "School bus"},
 		{"truck_empty", "Empty truck"}, {"truck_loaded", "Loaded truck"},
-		{"tractor", "Tractor"}, {CannotTell, "Cannot tell"},
+		{"tractor", "Tractor"}, {"atv", "All-terrain vehicle (ATV)"},
+		{CannotTell, "Cannot tell"},
 	}
 	// Difficulty grades how a vehicle passing got through, from what the
 	// frame shows of it.
@@ -163,8 +164,9 @@ type GradeCount struct {
 	Count *int   `json:"count"`
 }
 
-// AnnotationFormatVersion is the shape of the optional segmentations in an answer.
-const AnnotationFormatVersion = 1
+// AnnotationFormatVersion adds links from stuck vehicles to the vehicle that
+// pulled them.
+const AnnotationFormatVersion = 3
 
 // AnnotationSet is the segmentation of a frame, saved with each answer revision.
 type AnnotationSet struct {
@@ -174,9 +176,13 @@ type AnnotationSet struct {
 
 // AnnotationInstance is one labeled region in the frame's image pixels.
 type AnnotationInstance struct {
-	ID       int             `json:"id"`
-	ClassKey string          `json:"classKey"`
-	Shape    AnnotationShape `json:"shape"`
+	ID                int             `json:"id"`
+	ClassKey          string          `json:"classKey"`
+	VehicleStatus     string          `json:"vehicleStatus,omitempty"`
+	Difficulty        string          `json:"difficulty,omitempty"`
+	Interventions     []string        `json:"interventions,omitempty"`
+	RecoveryVehicleID *int            `json:"recoveryVehicleId,omitempty"`
+	Shape             AnnotationShape `json:"shape"`
 }
 
 // AnnotationShape carries the fields used by its kind. Unused numeric fields
@@ -217,9 +223,8 @@ type Answer struct {
 	RutDepth        string         `json:"rut_depth"`
 	VehiclesStuck   []VehicleCount `json:"vehicles_stuck"`
 	VehiclesPassing []VehicleCount `json:"vehicles_passing"`
-	// Interventions are every intervention the frame shows: several can
-	// act on one mud trap (towed while people push). "none" and "cannot
-	// tell" stand alone.
+	// Interventions is the exportable union of recovery methods. In the current
+	// annotation format it is derived from each stuck vehicle's selected methods.
 	Interventions []string `json:"interventions"`
 	// NotVisible says what the frame does not show, such as the whole
 	// width of the road.
@@ -267,6 +272,7 @@ func (a *Answer) Normalize() {
 	for i := range a.Place.Municipalities {
 		a.Place.Municipalities[i] = strings.TrimSpace(a.Place.Municipalities[i])
 	}
+	a.normalizeVehicleAssessments()
 	order := func(v []VehicleCount) []VehicleCount {
 		out := []VehicleCount{}
 		for _, o := range Vehicles {
@@ -294,6 +300,89 @@ func (a *Answer) Normalize() {
 		}
 	}
 	a.Interventions = interventions
+}
+
+var vehicleClassKinds = map[string]string{
+	"motorcycle":   "motorcycle",
+	"car":          "car",
+	"pickup_4x4":   "pickup_4x4",
+	"pickup_4x2":   "pickup_4x2",
+	"bus":          "bus",
+	"school_bus":   "school_bus",
+	"loaded_truck": "truck_loaded",
+	"tractor":      "tractor",
+	"atv":          "atv",
+}
+
+func (a *Answer) normalizeVehicleAssessments() {
+	if a.Annotations == nil || a.Annotations.Version != AnnotationFormatVersion {
+		return
+	}
+	stuck := make(map[string]int)
+	passing := make(map[string]map[string]int)
+	interventions := make(map[string]bool)
+	classes := make(map[int]string, len(a.Annotations.Instances))
+	for _, instance := range a.Annotations.Instances {
+		classes[instance.ID] = instance.ClassKey
+	}
+	for _, instance := range a.Annotations.Instances {
+		kind, vehicle := vehicleClassKinds[instance.ClassKey]
+		if !vehicle {
+			continue
+		}
+		switch instance.VehicleStatus {
+		case "stuck":
+			stuck[kind]++
+			if instance.RecoveryVehicleID != nil {
+				if sourceClass, ok := classes[*instance.RecoveryVehicleID]; ok {
+					if sourceClass == "tractor" {
+						interventions["towed_by_tractor"] = true
+					} else {
+						interventions["towed_by_vehicle"] = true
+					}
+				}
+			}
+			for _, intervention := range instance.Interventions {
+				interventions[intervention] = true
+			}
+		case "passing":
+			if passing[kind] == nil {
+				passing[kind] = make(map[string]int)
+			}
+			passing[kind][instance.Difficulty]++
+		}
+	}
+	a.VehiclesStuck = []VehicleCount{}
+	a.VehiclesPassing = []VehicleCount{}
+	a.Interventions = []string{}
+	for _, option := range Vehicles {
+		if option.ID == CannotTell {
+			continue
+		}
+		if count := stuck[option.ID]; count > 0 {
+			n := count
+			a.VehiclesStuck = append(a.VehiclesStuck, VehicleCount{
+				Kind: option.ID, Count: &n,
+			})
+		}
+		grades := []GradeCount{}
+		for _, grade := range Difficulty {
+			if count := passing[option.ID][grade.ID]; count > 0 {
+				n := count
+				grades = append(grades, GradeCount{Grade: grade.ID, Count: &n})
+			}
+		}
+		if len(grades) > 0 {
+			a.VehiclesPassing = append(a.VehiclesPassing, VehicleCount{
+				Kind: option.ID, Difficulty: grades,
+			})
+		}
+	}
+	for _, option := range Interventions {
+		if interventions[option.ID] {
+			a.Interventions = append(a.Interventions, option.ID)
+		}
+	}
 }
 
 // orderGrades puts grades in the order of the list; a grade not in it is
@@ -363,6 +452,15 @@ func (a Answer) Check() error {
 	if err := checkVehicles("vehicles passing", a.VehiclesPassing, true); err != nil {
 		return err
 	}
+	if a.Annotations != nil && a.Annotations.Version == AnnotationFormatVersion {
+		return checkInterventionIDs(a.Interventions)
+	}
+	if len(a.Interventions) == 0 {
+		if len(a.VehiclesStuck) > 0 {
+			return checkInterventions(a.Interventions)
+		}
+		return nil
+	}
 	return checkInterventions(a.Interventions)
 }
 
@@ -370,7 +468,7 @@ func (s *AnnotationSet) Check() error {
 	if s == nil {
 		return nil
 	}
-	if s.Version != AnnotationFormatVersion {
+	if s.Version != 1 && s.Version != 2 && s.Version != AnnotationFormatVersion {
 		return fmt.Errorf("the annotation format version %d is not supported", s.Version)
 	}
 	seen := make(map[int]struct{}, len(s.Instances))
@@ -385,11 +483,101 @@ func (s *AnnotationSet) Check() error {
 		if strings.TrimSpace(instance.ClassKey) == "" {
 			return fmt.Errorf("annotation %d has no class", instance.ID)
 		}
+		if err := instance.checkVehicleAssessment(s.Version); err != nil {
+			return err
+		}
 		if err := instance.Shape.check(instance.ID); err != nil {
 			return err
 		}
 	}
+	if s.Version >= AnnotationFormatVersion {
+		for _, instance := range s.Instances {
+			if instance.RecoveryVehicleID == nil {
+				continue
+			}
+			sourceID := *instance.RecoveryVehicleID
+			source, ok := findAnnotationInstance(s.Instances, sourceID)
+			if !ok {
+				return fmt.Errorf("annotation %d refers to missing recovery vehicle %d", instance.ID, sourceID)
+			}
+			if sourceID == instance.ID {
+				return fmt.Errorf("annotation %d cannot recover itself", instance.ID)
+			}
+			if _, vehicle := vehicleClassKinds[source.ClassKey]; !vehicle {
+				return fmt.Errorf("annotation %d refers to recovery annotation %d, which is not a vehicle", instance.ID, sourceID)
+			}
+			if !towAllowed(source.ClassKey, instance.ClassKey) {
+				return fmt.Errorf("an ATV cannot pull a loaded truck (annotations %d and %d)", sourceID, instance.ID)
+			}
+		}
+	}
 	return nil
+}
+
+func findAnnotationInstance(instances []AnnotationInstance, id int) (AnnotationInstance, bool) {
+	for _, instance := range instances {
+		if instance.ID == id {
+			return instance, true
+		}
+	}
+	return AnnotationInstance{}, false
+}
+
+func towAllowed(sourceClass, targetClass string) bool {
+	return sourceClass != "atv" || targetClass != "loaded_truck"
+}
+
+func (i AnnotationInstance) checkVehicleAssessment(version int) error {
+	kind, vehicle := vehicleClassKinds[i.ClassKey]
+	hasAssessment := i.VehicleStatus != "" || i.Difficulty != "" || len(i.Interventions) > 0 ||
+		i.RecoveryVehicleID != nil
+	if !vehicle {
+		if hasAssessment {
+			return fmt.Errorf("annotation %d is not a vehicle and cannot have a vehicle assessment", i.ID)
+		}
+		return nil
+	}
+	if version < AnnotationFormatVersion && i.RecoveryVehicleID != nil {
+		return fmt.Errorf("annotation %d has a recovery vehicle in annotation format %d", i.ID, version)
+	}
+	if version == 1 {
+		if hasAssessment {
+			return fmt.Errorf("annotation %d has a vehicle assessment in annotation format 1", i.ID)
+		}
+		return nil
+	}
+	if i.VehicleStatus == "" {
+		return fmt.Errorf("annotation %d (%s) needs an outcome: stuck or passing", i.ID, kind)
+	}
+	switch i.VehicleStatus {
+	case "stuck":
+		if i.Difficulty != "" {
+			return fmt.Errorf("annotation %d: a stuck vehicle takes no difficulty grade", i.ID)
+		}
+		if i.RecoveryVehicleID != nil {
+			for _, intervention := range i.Interventions {
+				if intervention == "none" || intervention == CannotTell ||
+					intervention == "towed_by_vehicle" || intervention == "towed_by_tractor" {
+					return fmt.Errorf("annotation %d: a linked recovery vehicle replaces a standalone towing intervention and cannot be combined with %q", i.ID, intervention)
+				}
+			}
+			if len(i.Interventions) == 0 {
+				return nil
+			}
+			return checkInterventions(i.Interventions)
+		}
+		return checkInterventions(i.Interventions)
+	case "passing":
+		if len(i.Interventions) > 0 || i.RecoveryVehicleID != nil {
+			return fmt.Errorf("annotation %d: a passing vehicle takes no intervention", i.ID)
+		}
+		if !has(Difficulty, i.Difficulty) {
+			return fmt.Errorf("annotation %d: choose how the vehicle got through", i.ID)
+		}
+		return nil
+	default:
+		return fmt.Errorf("annotation %d has an unknown vehicle outcome %q", i.ID, i.VehicleStatus)
+	}
 }
 
 func (s AnnotationShape) check(id int) error {
@@ -442,8 +630,20 @@ var interventionAlone = map[string]string{"none": "none", CannotTell: "cannot te
 
 func checkInterventions(list []string) error {
 	if len(list) == 0 {
-		return errors.New("choose the intervention, or none, or cannot tell")
+		return errors.New("a stuck vehicle needs an intervention, none, or cannot tell")
 	}
+	if err := checkInterventionIDs(list); err != nil {
+		return err
+	}
+	for _, id := range list {
+		if label, alone := interventionAlone[id]; alone && len(list) > 1 {
+			return fmt.Errorf("intervention: %q cannot be chosen with another answer", label)
+		}
+	}
+	return nil
+}
+
+func checkInterventionIDs(list []string) error {
 	seen := map[string]bool{}
 	for _, id := range list {
 		if !has(Interventions, id) {
@@ -453,9 +653,6 @@ func checkInterventions(list []string) error {
 			return fmt.Errorf("the intervention lists %s twice", id)
 		}
 		seen[id] = true
-		if label, alone := interventionAlone[id]; alone && len(list) > 1 {
-			return fmt.Errorf("intervention: %q cannot be chosen with another answer", label)
-		}
 	}
 	return nil
 }

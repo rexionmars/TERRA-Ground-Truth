@@ -147,6 +147,12 @@ ALTER TABLE frame_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
 	// 7: answer JSON can now carry versioned segmentations. No table changes:
 	// the version bump keeps older builds from silently dropping that field.
 	`SELECT 1;`,
+	// 8: segmented vehicles can carry their outcome, difficulty and recovery
+	// interventions. Older builds must refuse to rewrite those annotations.
+	`SELECT 1;`,
+	// 9: a stuck vehicle can link the vehicle that pulled it. Older builds
+	// must refuse to rewrite those annotations.
+	`SELECT 1;`,
 }
 
 // schemaVersion is the version this build of the application writes.

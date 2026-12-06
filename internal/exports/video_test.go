@@ -93,17 +93,23 @@ func videoProject(t *testing.T) *annotation.Project {
 	video := &videoframe.Video{URL: "https://youtu.be/aaaaaaaaaaa", Platform: "youtube", PublishedDate: "2019-04-01"}
 	// Saved out of order: the later day first.
 	firstAnswer := answer("2019-03-20", exact)
+	recoveryVehicleID := 3
 	firstAnswer.Annotations = &videoframe.AnnotationSet{
 		Version: videoframe.AnnotationFormatVersion,
 		Instances: []videoframe.AnnotationInstance{
 			{ID: 1, ClassKey: "atv", Shape: videoframe.AnnotationShape{
 				Kind: "box", X: 0, Y: 0, Width: 2, Height: 2,
-			}},
+			}, VehicleStatus: "stuck", RecoveryVehicleID: &recoveryVehicleID,
+				Interventions: []string{"machine_grading"}},
 			{ID: 2, ClassKey: "person", Shape: videoframe.AnnotationShape{
 				Kind: "mask", Strokes: []videoframe.AnnotationStroke{{
 					Points: []videoframe.AnnotationPoint{{X: 1, Y: 1}}, Radius: 0.5,
 				}},
 			}},
+			{
+				ID: 3, ClassKey: "tractor", VehicleStatus: "passing", Difficulty: "normal",
+				Shape: videoframe.AnnotationShape{Kind: "box", X: 3, Y: 3, Width: 1, Height: 1},
+			},
 		},
 	}
 	f1, err := p.SaveFrame(annotation.FrameDraft{Video: video, OffsetS: 10, ImagePath: img, Blurred: true,
@@ -175,7 +181,8 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	if first["lon"] != "" || second["lon"] != "-53" || second["road_km"] != "2600.000" || second["km_stated"] != "147" {
 		t.Fatalf("places: %v / %v", first, second)
 	}
-	if second["stuck_truck_loaded"] != "1" || second["stuck_truck_loaded_count"] != "3" || second["stuck_car"] != "0" ||
+	if second["stuck_atv"] != "1" || second["stuck_atv_count"] != "1" ||
+		second["stuck_truck_loaded"] != "0" || second["stuck_car"] != "0" ||
 		second["municipality_names"] != "Uruará" || second["test_period"] != "0" ||
 		second["intervention_towed_by_tractor"] != "1" || second["intervention_machine_grading"] != "1" ||
 		second["intervention_people_pushing"] != "0" {
@@ -186,15 +193,17 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	}
 	currentAnnotations := annotationsFromJSON(t, second["annotations_json"])
 	if currentAnnotations.Version != videoframe.AnnotationFormatVersion ||
-		len(currentAnnotations.Instances) != 2 ||
+		len(currentAnnotations.Instances) != 3 ||
+		currentAnnotations.Instances[0].RecoveryVehicleID == nil ||
+		*currentAnnotations.Instances[0].RecoveryVehicleID != 3 ||
 		currentAnnotations.Instances[1].Shape.Strokes[0].Radius != 0.5 {
 		t.Fatalf("current frame annotations: %+v", currentAnnotations)
 	}
 	if first["annotations_json"] != "" {
 		t.Fatalf("frame without annotations exported %q", first["annotations_json"])
 	}
-	if second["passing_car"] != "1" {
-		t.Fatalf("the car passing is not marked: %v", second)
+	if second["passing_car"] != "0" {
+		t.Fatalf("the car without a passing instance is marked: %v", second)
 	}
 	history := readCSV(t, filepath.Join(res.Dir, FrameHistoryCSV))
 	if len(history) == 0 || history[0]["frame_id"] != second["frame_id"] ||
@@ -208,7 +217,7 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 			grades = append(grades, v["group"]+" "+v["kind"]+" "+v["difficulty"]+" "+v["count"])
 		}
 	}
-	if strings.Join(grades, " | ") != "stuck truck_loaded  3 | passing car normal 2 | passing car with_help 1" {
+	if strings.Join(grades, " | ") != "stuck atv  1 | passing tractor normal 1" {
 		t.Fatalf("frame_vehicles.csv rows of a frame: %v", grades)
 	}
 	sites := readCSV(t, filepath.Join(res.Dir, SitesCSV))

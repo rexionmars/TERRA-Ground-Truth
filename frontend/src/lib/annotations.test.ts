@@ -9,6 +9,7 @@ import {
   pointInPolygon,
   removeInstance,
   setInstanceClass,
+  setInstanceVehicleAssessment,
   shapeBounds,
   type Instance,
   type Stroke,
@@ -122,6 +123,78 @@ describe("editing a list of instances", () => {
     const next = setInstanceClass(list, 2, "bus")
     expect(next.map((i) => i.classKey)).toEqual(["mud", "bus"])
     expect(list[1].classKey).toBe("car")
+  })
+
+  it("keeps a vehicle assessment with its instance and clears it when reclassified", () => {
+    const car = {
+      ...instance(1, "car", { kind: "box", x: 0, y: 0, width: 10, height: 10 }),
+      vehicleStatus: "stuck" as const,
+      interventions: ["towed_by_vehicle"],
+    }
+    const assessed = setInstanceVehicleAssessment([car], 1, {
+      vehicleStatus: "passing",
+      difficulty: "slow",
+    })
+    expect(assessed[0]).toMatchObject({
+      vehicleStatus: "passing",
+      difficulty: "slow",
+    })
+    const reclassified = setInstanceClass(assessed, 1, "mud")
+    expect(reclassified[0]).not.toHaveProperty("vehicleStatus")
+    expect(reclassified[0]).not.toHaveProperty("interventions")
+  })
+
+  it("clears recovery links when the pulling vehicle is removed or reclassified", () => {
+    const target = {
+      ...instance(1, "loaded_truck", {
+        kind: "box" as const,
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+      }),
+      vehicleStatus: "stuck" as const,
+      recoveryVehicleId: 2,
+    }
+    const source = instance(2, "car", {
+      kind: "box",
+      x: 10,
+      y: 10,
+      width: 10,
+      height: 10,
+    })
+
+    expect(removeInstance([target, source], source.id)[0]).not.toHaveProperty(
+      "recoveryVehicleId"
+    )
+    expect(
+      setInstanceClass([target, source], source.id, "person")[0]
+    ).not.toHaveProperty("recoveryVehicleId")
+  })
+
+  it("clears an ATV link when its target is changed to a loaded truck", () => {
+    const target = {
+      ...instance(1, "car", {
+        kind: "box" as const,
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+      }),
+      vehicleStatus: "stuck" as const,
+      recoveryVehicleId: 2,
+    }
+    const source = instance(2, "atv", {
+      kind: "box",
+      x: 10,
+      y: 10,
+      width: 10,
+      height: 10,
+    })
+
+    expect(
+      setInstanceClass([target, source], target.id, "loaded_truck")[0]
+    ).not.toHaveProperty("recoveryVehicleId")
   })
 
   it("adds a stroke to a mask and leaves geometry alone", () => {

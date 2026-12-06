@@ -206,17 +206,17 @@ func TestAnAnswerIsCompleteOnlyWithEveryClosedListAnswered(t *testing.T) {
 		t.Fatalf("vehicles are not in the order of the list: %+v", good.VehiclesStuck)
 	}
 	for name, change := range map[string]func(a *Answer){
-		"no mechanism":           func(a *Answer) { a.Mechanism = "" },
-		"mechanism not listed":   func(a *Answer) { a.Mechanism = "landslide" },
-		"date as day/month":      func(a *Answer) { a.RecordedDate = "16/04/2026" },
-		"time without colon":     func(a *Answer) { a.RecordedTime = "1900" },
-		"no date source":         func(a *Answer) { a.DateSource = "" },
-		"zero count":             func(a *Answer) { a.VehiclesStuck = []VehicleCount{{Kind: "car", Count: ptr(0)}} },
-		"cannot tell and a kind": func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: CannotTell}, {Kind: "car"}} },
-		"vehicle twice":          func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: "car"}, {Kind: "car"}} },
-		"observations too long":  func(a *Answer) { a.Observations = strings.Repeat("a", MaxObservations+1) },
-		"no intervention":        func(a *Answer) { a.Interventions = nil },
-		"passing without grade":  func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: "car"}} },
+		"no mechanism":                               func(a *Answer) { a.Mechanism = "" },
+		"mechanism not listed":                       func(a *Answer) { a.Mechanism = "landslide" },
+		"date as day/month":                          func(a *Answer) { a.RecordedDate = "16/04/2026" },
+		"time without colon":                         func(a *Answer) { a.RecordedTime = "1900" },
+		"no date source":                             func(a *Answer) { a.DateSource = "" },
+		"zero count":                                 func(a *Answer) { a.VehiclesStuck = []VehicleCount{{Kind: "car", Count: ptr(0)}} },
+		"cannot tell and a kind":                     func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: CannotTell}, {Kind: "car"}} },
+		"vehicle twice":                              func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: "car"}, {Kind: "car"}} },
+		"observations too long":                      func(a *Answer) { a.Observations = strings.Repeat("a", MaxObservations+1) },
+		"no intervention for a legacy stuck vehicle": func(a *Answer) { a.Interventions = nil },
+		"passing without grade":                      func(a *Answer) { a.VehiclesPassing = []VehicleCount{{Kind: "car"}} },
 		"passing counted whole": func(a *Answer) {
 			a.VehiclesPassing = []VehicleCount{{Kind: "car", Count: ptr(2), Difficulty: []GradeCount{{Grade: "normal"}}}}
 		},
@@ -244,9 +244,142 @@ func TestAnAnswerIsCompleteOnlyWithEveryClosedListAnswered(t *testing.T) {
 	}
 }
 
+func TestVehicleAssessmentsOnInstancesProduceTheFrameVehicleAnswers(t *testing.T) {
+	answer := Answer{
+		RecordedDate: "2026-04-16", RecordedTime: Unknown, DateSource: "stated_in_video",
+		Place:     Place{Precision: PrecisionMunicipality, Municipalities: []string{"1500001"}},
+		Mechanism: "mud", Surface: "wet", StandingWater: "yes", RutDepth: "quarter_to_half",
+		Annotations: &AnnotationSet{
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{
+				{
+					ID: 1, ClassKey: "car", VehicleStatus: "stuck",
+					Interventions: []string{"towed_by_vehicle", "gravel_added"},
+					Shape:         AnnotationShape{Kind: "box", Width: 1, Height: 1},
+				},
+				{
+					ID: 2, ClassKey: "car", VehicleStatus: "passing", Difficulty: "normal",
+					Shape: AnnotationShape{Kind: "box", X: 2, Width: 1, Height: 1},
+				},
+				{
+					ID: 3, ClassKey: "loaded_truck", VehicleStatus: "passing", Difficulty: "with_help",
+					Shape: AnnotationShape{Kind: "box", X: 4, Width: 1, Height: 1},
+				},
+			},
+		},
+	}
+	answer.Normalize()
+	if err := answer.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if len(answer.VehiclesStuck) != 1 || answer.VehiclesStuck[0].Kind != "car" ||
+		answer.VehiclesStuck[0].Count == nil || *answer.VehiclesStuck[0].Count != 1 {
+		t.Fatalf("stuck vehicles = %+v", answer.VehiclesStuck)
+	}
+	if len(answer.VehiclesPassing) != 2 || answer.VehiclesPassing[0].Kind != "car" ||
+		answer.VehiclesPassing[0].Difficulty[0].Grade != "normal" ||
+		*answer.VehiclesPassing[0].Difficulty[0].Count != 1 ||
+		answer.VehiclesPassing[1].Kind != "truck_loaded" ||
+		answer.VehiclesPassing[1].Difficulty[0].Grade != "with_help" {
+		t.Fatalf("passing vehicles = %+v", answer.VehiclesPassing)
+	}
+	if strings.Join(answer.Interventions, ",") != "towed_by_vehicle,gravel_added" {
+		t.Fatalf("interventions = %v", answer.Interventions)
+	}
+}
+
+func TestLinkedRecoveryDerivesTheSpecificTowIntervention(t *testing.T) {
+	sourceID := 2
+	answer := Answer{
+		Annotations: &AnnotationSet{
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{
+				{
+					ID: 1, ClassKey: "car", VehicleStatus: "stuck",
+					RecoveryVehicleID: &sourceID,
+					Shape:             AnnotationShape{Kind: "box", Width: 1, Height: 1},
+				},
+				{
+					ID: 2, ClassKey: "tractor", VehicleStatus: "passing", Difficulty: "normal",
+					Shape: AnnotationShape{Kind: "box", X: 2, Width: 1, Height: 1},
+				},
+			},
+		},
+	}
+
+	answer.Normalize()
+	if err := answer.Annotations.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(answer.Interventions, ",") != "towed_by_tractor" {
+		t.Fatalf("interventions = %v, want the linked tractor's tow method", answer.Interventions)
+	}
+}
+
+func TestRecoveryLinksRequireAnotherVehicleAndRespectTheKnownTowLimit(t *testing.T) {
+	linkedSet := func(sourceClass, targetClass string, sourceID int) *AnnotationSet {
+		source := AnnotationInstance{
+			ID: 2, ClassKey: sourceClass,
+			Shape: AnnotationShape{Kind: "box", X: 2, Width: 1, Height: 1},
+		}
+		if _, vehicle := vehicleClassKinds[sourceClass]; vehicle {
+			source.VehicleStatus = "passing"
+			source.Difficulty = "normal"
+		}
+		return &AnnotationSet{
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{
+				{
+					ID: 1, ClassKey: targetClass, VehicleStatus: "stuck",
+					RecoveryVehicleID: &sourceID,
+					Shape:             AnnotationShape{Kind: "box", Width: 1, Height: 1},
+				},
+				source,
+			},
+		}
+	}
+
+	if err := linkedSet("atv", "car", 2).Check(); err != nil {
+		t.Fatalf("an ATV pulling a car was refused: %v", err)
+	}
+	for name, set := range map[string]*AnnotationSet{
+		"ATV cannot pull a loaded truck": linkedSet("atv", "loaded_truck", 2),
+		"missing source":                 linkedSet("car", "car", 99),
+		"source is not a vehicle":        linkedSet("person", "car", 2),
+		"vehicle cannot pull itself": {
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{{
+				ID: 1, ClassKey: "car", VehicleStatus: "stuck",
+				RecoveryVehicleID: ptr(1),
+				Shape:             AnnotationShape{Kind: "box", Width: 1, Height: 1},
+			}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := set.Check(); err == nil {
+				t.Fatal("invalid recovery link was accepted")
+			}
+		})
+	}
+}
+
+func TestAnnotationFormatTwoRemainsReadable(t *testing.T) {
+	legacy := &AnnotationSet{
+		Version: 2,
+		Instances: []AnnotationInstance{{
+			ID: 1, ClassKey: "car", VehicleStatus: "stuck",
+			Interventions: []string{"towed_by_vehicle"},
+			Shape:         AnnotationShape{Kind: "box", Width: 1, Height: 1},
+		}},
+	}
+	if err := legacy.Check(); err != nil {
+		t.Fatalf("format 2 should remain readable: %v", err)
+	}
+}
+
 func TestAnnotationSetsValidateTheirVersionAndShapeGeometry(t *testing.T) {
 	valid := &AnnotationSet{
-		Version: AnnotationFormatVersion,
+		Version: 1,
 		Instances: []AnnotationInstance{
 			{ID: 1, ClassKey: "atv", Shape: AnnotationShape{
 				Kind: "polygon", Points: []AnnotationPoint{{X: 0, Y: 0}, {X: 8, Y: 0}, {X: 4, Y: 6}},
@@ -299,6 +432,28 @@ func TestAnnotationSetsValidateTheirVersionAndShapeGeometry(t *testing.T) {
 				t.Fatal("invalid annotation set was accepted")
 			}
 		})
+	}
+}
+
+func TestAStuckVehicleNeedsAnInterventionAndCanHaveSeveral(t *testing.T) {
+	base := AnnotationSet{
+		Version: AnnotationFormatVersion,
+		Instances: []AnnotationInstance{{
+			ID: 1, ClassKey: "atv", VehicleStatus: "stuck",
+			Interventions: []string{"towed_by_vehicle", "gravel_added"},
+			Shape:         AnnotationShape{Kind: "box", Width: 1, Height: 1},
+		}},
+	}
+	if err := base.Check(); err != nil {
+		t.Fatal(err)
+	}
+	base.Instances[0].Interventions = []string{"none", "gravel_added"}
+	if err := base.Check(); err == nil {
+		t.Fatal("none was combined with another intervention for the same vehicle")
+	}
+	base.Instances[0].Interventions = nil
+	if err := base.Check(); err == nil {
+		t.Fatal("a stuck vehicle without an intervention was accepted")
 	}
 }
 

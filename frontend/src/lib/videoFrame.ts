@@ -1,10 +1,11 @@
 /*
-  The frame form without React: reading the time in the video, the dates and
-  times as videos write them, and the vehicle lists. The rules a save must
-  meet are Go's (internal/videoframe); this module only reads what is typed
-  into the shapes Go checks.
+  The frame form without React: reading the time and dates as videos write
+  them, and checking the fields a draft still needs. Go owns the save rules;
+  vehicle assessments live on segmented instances.
 */
 import type { Frame, FrameAnswer, FrameDraft, Place, Site, VehicleCount } from "./types"
+import { isVehicleClassKey } from "@/lib/taxonomy"
+import { isTowAllowed } from "@/lib/annotations"
 
 export const UNKNOWN = "unknown"
 export const CANNOT_TELL = "cannot_tell"
@@ -181,13 +182,47 @@ export function missingForSave(
   if (!a.surface) out.push("the surface")
   if (!a.standing_water) out.push("water standing in ruts")
   if (!a.rut_depth) out.push("the rut depth")
-  if (
-    (a.vehicles_passing ?? []).some(
-      (v) => v.kind !== CANNOT_TELL && (v.difficulty ?? []).length === 0
+  if ((a.annotations?.version ?? 0) >= 2 && a.annotations) {
+    const annotations = a.annotations
+    const vehicles = annotations.instances.filter((instance) =>
+      isVehicleClassKey(instance.classKey)
     )
-  )
-    out.push("how each vehicle passing got through")
-  if ((a.interventions ?? []).length === 0) out.push("the intervention")
+    if (vehicles.some((instance) => !instance.vehicleStatus))
+      out.push("the status of each segmented vehicle (right-click it)")
+    if (
+      vehicles.some(
+        (instance) => instance.vehicleStatus === "passing" && !instance.difficulty
+      )
+    )
+      out.push("how each passing vehicle got through")
+    if (
+      vehicles.some(
+        (instance) =>
+          instance.vehicleStatus === "stuck" &&
+          (instance.interventions ?? []).length === 0 &&
+          !(annotations.version >= 3 && instance.recoveryVehicleId !== undefined)
+      )
+    )
+      out.push("how each stuck vehicle was freed")
+    if (annotations.version >= 3) {
+      for (const target of vehicles) {
+        if (target.recoveryVehicleId === undefined) continue
+        if (target.vehicleStatus !== "stuck") {
+          out.push(`a stuck outcome for linked recovery target #${target.id}`)
+          continue
+        }
+        const source = annotations.instances.find(
+          (instance) => instance.id === target.recoveryVehicleId
+        )
+        if (!source || source.id === target.id || !isVehicleClassKey(source.classKey)) {
+          out.push(`a valid pulling vehicle for instance #${target.id}`)
+          continue
+        }
+        if (!isTowAllowed(source.classKey, target.classKey))
+          out.push("a vehicle that can pull the selected loaded truck")
+      }
+    }
+  }
   if (s.needsAcceptance && !d.accept_test_period)
     out.push("keeping it as a frame of the test years (tick the box above)")
   return out
