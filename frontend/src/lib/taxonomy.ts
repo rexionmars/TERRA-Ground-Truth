@@ -62,6 +62,7 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { key: "school_bus", label: "School bus", color: "#0072b2" },
       { key: "loaded_truck", label: "Loaded truck", color: "#0b5c93" },
       { key: "tractor", label: "Tractor", color: "#3f5fa8" },
+      { key: "atv", label: "All-terrain vehicle (ATV)", color: "#244b78" },
     ],
   },
   {
@@ -74,6 +75,12 @@ export const TAXONOMY: TaxonomyGroup[] = [
       { key: "drainage", label: "Drainage", color: "#22b985" },
       { key: "road_sign", label: "Road sign", color: "#009e73" },
     ],
+  },
+  {
+    key: "people",
+    label: "People",
+    color: "#a15cc4",
+    classes: [{ key: "person", label: "Person", color: "#a15cc4" }],
   },
 ]
 

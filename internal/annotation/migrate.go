@@ -14,7 +14,8 @@ import (
 /*
 migrations take the project database from one version to the next:
 migrations[0] from 1 to 2, migrations[1] from 2 to 3, and so on. A migration
-only adds tables, columns and triggers. It never rewrites a row of
+only adds tables, columns or triggers, or marks a data-format change that
+older builds must refuse to rewrite. It never rewrites a row of
 annotation_history, whose triggers stay in force while it runs.
 */
 var migrations = []string{
@@ -143,6 +144,9 @@ BEGIN SELECT RAISE(ABORT, 'frame_history only receives additions'); END;`,
 ALTER TABLE annotation_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
 ALTER TABLE frame ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
 ALTER TABLE frame_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';`,
+	// 7: answer JSON can now carry versioned segmentations. No table changes:
+	// the version bump keeps older builds from silently dropping that field.
+	`SELECT 1;`,
 }
 
 // schemaVersion is the version this build of the application writes.

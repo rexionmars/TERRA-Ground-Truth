@@ -72,7 +72,8 @@ exports/<local date_time>/
 `annotations.sqlite` has six tables for points, and four for video frames (see "Video
 frames"), present in every project from schema version 5. Version 6 adds
 `annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
-(see "The account"):
+(see "The account"). Version 7 marks the versioned segmentation field in frame-answer JSON;
+it changes no table, but keeps older builds from silently dropping annotations:
 
 | Table | Holds |
 |---|---|
@@ -189,8 +190,8 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 |---|---|
 | `video` | one row per video: `video_key` (`youtube:<id>`, or host and path), address, platform, publication date as shown and as YYYY-MM-DD, the hash and size of a saved copy; never changed or deleted |
 | `site` | one row per physical place on the road; never changed or deleted |
-| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON, the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
-| `frame_history` | one row per saved revision, with the same answer columns and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
+| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
+| `frame_history` | one row per saved revision, with the same answer JSON and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
 
 - **References.** Places are checked against three files recorded in `video_settings`
   with their SHA-256: the road line (TERRA-unicef's `path_vertices.csv`), the reserve list
@@ -223,14 +224,32 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   of the three videos already seen, or recorded in 2024–2025 at road km 2,500–2,700 within
   25 km (the corridor's half-width) of the line. A frame of the test years needs the
   annotator's confirmation, kept as `test_period_accepted_at`.
-- **The mask** (`components/BlurEditor.tsx`, `lib/blurRegions.ts`) blurs faces and plates
-  in a new frame's image: each rectangle dragged over the picture is drawn down to 8 px on
-  its longest side and back up with smoothing, which leaves no feature to read back, as a
-  blur filter of a few pixels might. The result goes to Go as a PNG and is kept in the
-  application's cache folder (`SaveBlurredImage`), and that file becomes the frame's
-  image, so the picture it was made from never enters the project. The blurred box is
-  still the annotator's to tick, once every face and plate is covered.
-- **The form in progress** is written to `frame-draft.json` 0.4 s after each change, through
+- **The blur tool** (`pages/FrameWorkspace.tsx`, `lib/blurRegions.ts`) blurs faces and
+  plates in a new frame's image from the workspace's `Blur faces` tool (`F`). Each
+  rectangle dragged over the picture is drawn down to 8 px on its longest side and back up
+  with smoothing, which leaves no feature to read back, as a blur filter of a few pixels
+  might. Pending rectangles are pixelated on the canvas with a dashed outline; nothing is
+  written until Apply. The result goes to Go as a PNG and is kept in the application's
+  cache folder (`SaveBlurredImage`), and that file becomes the frame's image, so the
+  picture it was made from never enters the project. The tool is not offered for a saved
+  frame, whose image cannot change. The blurred box is still the annotator's to tick,
+  once every face and plate is covered.
+- **The workspace** (`pages/FrameWorkspace.tsx`) opens from the frame's image. It draws the
+  classes of the field sheet grouped, with a hue per group and a tone per class; vehicles
+  include ATVs and people have their own group. Every mark carries a label with its id and
+  class, and each mark is an instance with an id the frame never reuses. A polygon, box or
+  mask is kept in image pixels, so it stays on the same ground at every zoom; the brush's
+  on-screen cursor matches its stroke width, a brush stroke joins the selected mask of its
+  class, the eraser removes from the mask under it, and geometry is removed with Delete.
+  Undo and redo step through a history of the instances, and a hidden class keeps its marks
+  but neither draws them nor takes a pointer. The blur tool holds the other tools while a
+  region is pending, and a new image of the same size keeps the viewport, so marks stay on
+  their ground. Returning to the form overlays the visible marks on the image preview and
+  keeps them in the form draft. Saving stores `annotations` in the answer JSON as format
+  version 1: each instance's class and image-pixel polygon, box or brush strokes. Each
+  `frame_history` answer retains that revision's set, and opening a saved frame restores its
+  instances in the workspace.
+- **The form in progress** (including unsaved segmentations) is written to `frame-draft.json` 0.4 s after each change, through
   a rename, and read when the page opens; the page writes nothing until it has read it, so
   a draft that could not be read is never replaced by a blank form. Before writing,
   `WriteFrameDraft` takes the place out when anything of it, finished or not, points at a
@@ -250,7 +269,9 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   `last_change` is the latest save of a frame, and the sidecar has no date, so the same
   project exported twice gives the same bytes. Every GeoPackage column is TEXT, as in the
   CSV, so an empty cell stays empty. A frame or site whose place is not exact has an empty
-  geometry.
+  geometry. `frames.csv` and the frames layer of `video_frames.gpkg` have an
+  `annotations_json` column for the current set; `frame_history.csv` carries that column for
+  each revision. An empty value means the frame has no segmentation.
 
 ## The account
 

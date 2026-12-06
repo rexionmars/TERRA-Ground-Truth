@@ -163,6 +163,47 @@ type GradeCount struct {
 	Count *int   `json:"count"`
 }
 
+// AnnotationFormatVersion is the shape of the optional segmentations in an answer.
+const AnnotationFormatVersion = 1
+
+// AnnotationSet is the segmentation of a frame, saved with each answer revision.
+type AnnotationSet struct {
+	Version   int                  `json:"version"`
+	Instances []AnnotationInstance `json:"instances"`
+}
+
+// AnnotationInstance is one labeled region in the frame's image pixels.
+type AnnotationInstance struct {
+	ID       int             `json:"id"`
+	ClassKey string          `json:"classKey"`
+	Shape    AnnotationShape `json:"shape"`
+}
+
+// AnnotationShape carries the fields used by its kind. Unused numeric fields
+// remain zero so coordinates at the image origin are not omitted from JSON.
+type AnnotationShape struct {
+	Kind    string             `json:"kind"`
+	Points  []AnnotationPoint  `json:"points,omitempty"`
+	X       float64            `json:"x"`
+	Y       float64            `json:"y"`
+	Width   float64            `json:"width"`
+	Height  float64            `json:"height"`
+	Strokes []AnnotationStroke `json:"strokes,omitempty"`
+}
+
+// AnnotationPoint is a point in the frame's image pixels.
+type AnnotationPoint struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// AnnotationStroke is one brush or eraser path in image pixels.
+type AnnotationStroke struct {
+	Points []AnnotationPoint `json:"points"`
+	Radius float64           `json:"radius"`
+	Erase  bool              `json:"erase"`
+}
+
 // Answer is what the annotator records about one frame.
 type Answer struct {
 	// RecordedDate is YYYY-MM-DD or Unknown; RecordedTime is HH:MM or Unknown.
@@ -187,7 +228,8 @@ type Answer struct {
 	// their own words: a fall, how the stretch looks or is described in the
 	// video. Free text is never counted; no names of people, and speech is
 	// told, not transcribed.
-	Observations string `json:"observations"`
+	Observations string         `json:"observations"`
+	Annotations  *AnnotationSet `json:"annotations,omitempty"`
 }
 
 var clock = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
@@ -286,6 +328,9 @@ func (a Answer) Check() error {
 	if n := len([]rune(a.Observations)); n > MaxObservations {
 		return fmt.Errorf("the observations have %d characters; the limit is %d", n, MaxObservations)
 	}
+	if err := a.Annotations.Check(); err != nil {
+		return err
+	}
 	if err := CheckDate("recording date", a.RecordedDate); err != nil {
 		return err
 	}
@@ -319,6 +364,77 @@ func (a Answer) Check() error {
 		return err
 	}
 	return checkInterventions(a.Interventions)
+}
+
+func (s *AnnotationSet) Check() error {
+	if s == nil {
+		return nil
+	}
+	if s.Version != AnnotationFormatVersion {
+		return fmt.Errorf("the annotation format version %d is not supported", s.Version)
+	}
+	seen := make(map[int]struct{}, len(s.Instances))
+	for _, instance := range s.Instances {
+		if instance.ID <= 0 {
+			return errors.New("an annotation id must be greater than zero")
+		}
+		if _, ok := seen[instance.ID]; ok {
+			return fmt.Errorf("annotation id %d is repeated", instance.ID)
+		}
+		seen[instance.ID] = struct{}{}
+		if strings.TrimSpace(instance.ClassKey) == "" {
+			return fmt.Errorf("annotation %d has no class", instance.ID)
+		}
+		if err := instance.Shape.check(instance.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s AnnotationShape) check(id int) error {
+	switch s.Kind {
+	case "polygon":
+		if len(s.Points) < 3 || len(s.Strokes) > 0 {
+			return fmt.Errorf("annotation %d has an invalid polygon", id)
+		}
+		for _, point := range s.Points {
+			if !point.valid() {
+				return fmt.Errorf("annotation %d has an invalid polygon point", id)
+			}
+		}
+	case "box":
+		if len(s.Points) > 0 || len(s.Strokes) > 0 ||
+			!finite(s.X) || !finite(s.Y) || !finite(s.Width) || !finite(s.Height) ||
+			s.X < 0 || s.Y < 0 || s.Width <= 0 || s.Height <= 0 {
+			return fmt.Errorf("annotation %d has an invalid box", id)
+		}
+	case "mask":
+		if len(s.Points) > 0 || len(s.Strokes) == 0 {
+			return fmt.Errorf("annotation %d has an invalid mask", id)
+		}
+		for _, stroke := range s.Strokes {
+			if len(stroke.Points) == 0 || !finite(stroke.Radius) || stroke.Radius <= 0 {
+				return fmt.Errorf("annotation %d has an invalid brush stroke", id)
+			}
+			for _, point := range stroke.Points {
+				if !point.valid() {
+					return fmt.Errorf("annotation %d has an invalid brush point", id)
+				}
+			}
+		}
+	default:
+		return fmt.Errorf("annotation %d has an unknown shape %q", id, s.Kind)
+	}
+	return nil
+}
+
+func (p AnnotationPoint) valid() bool {
+	return finite(p.X) && finite(p.Y) && p.X >= 0 && p.Y >= 0
+}
+
+func finite(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
 // interventionAlone are the answers that cannot be chosen with another.

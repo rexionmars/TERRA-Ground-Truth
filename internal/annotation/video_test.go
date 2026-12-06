@@ -144,6 +144,68 @@ func TestAFrameIsSavedWithItsVideoSiteImageAndAHistoryRow(t *testing.T) {
 	}
 }
 
+func TestFrameAnnotationsSurviveReopeningAndStayWithEachRevision(t *testing.T) {
+	p, refs, img := newVideoProject(t)
+	first := &videoframe.AnnotationSet{
+		Version: videoframe.AnnotationFormatVersion,
+		Instances: []videoframe.AnnotationInstance{{
+			ID: 1, ClassKey: "person", Shape: videoframe.AnnotationShape{
+				Kind: "polygon", Points: []videoframe.AnnotationPoint{
+					{X: 2, Y: 3}, {X: 10, Y: 3}, {X: 6, Y: 12},
+				},
+			},
+		}},
+	}
+	draft := newDraft(img, inUruara, "2019-03-01")
+	draft.Answer.Annotations = first
+	f, err := p.SaveFrame(draft, refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second := &videoframe.AnnotationSet{
+		Version: videoframe.AnnotationFormatVersion,
+		Instances: []videoframe.AnnotationInstance{{
+			ID: 2, ClassKey: "atv", Shape: videoframe.AnnotationShape{
+				Kind: "mask", Strokes: []videoframe.AnnotationStroke{{
+					Points: []videoframe.AnnotationPoint{{X: 4, Y: 5}, {X: 8, Y: 9}},
+					Radius: 3,
+				}},
+			},
+		}},
+	}
+	edit := FrameDraft{FrameID: &f.ID, SiteID: &f.SiteID, Answer: f.Answer}
+	edit.Answer.Annotations = second
+	f, err = p.SaveFrame(edit, refs)
+	if err != nil || f.Revision != 2 {
+		t.Fatalf("revised frame = %+v, %v", f, err)
+	}
+	dir, id := p.Dir(), f.ID
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	got, err := reopened.Frame(id)
+	if err != nil || got.Answer.Annotations == nil ||
+		got.Answer.Annotations.Instances[0].Shape.Kind != "mask" ||
+		got.Answer.Annotations.Instances[0].Shape.Strokes[0].Radius != 3 {
+		t.Fatalf("reopened frame annotations = %+v, %v", got, err)
+	}
+	history, err := reopened.FrameHistory(id)
+	if err != nil || len(history) != 2 ||
+		history[0].Answer.Annotations == nil ||
+		history[0].Answer.Annotations.Instances[0].Shape.Kind != "polygon" ||
+		history[1].Answer.Annotations == nil ||
+		history[1].Answer.Annotations.Instances[0].ClassKey != "atv" {
+		t.Fatalf("annotation history = %+v, %v", history, err)
+	}
+}
+
 func TestAFrameWithoutTheBlurFlagIsNotSaved(t *testing.T) {
 	p, refs, img := newVideoProject(t)
 	d := newDraft(img, inUruara, "2019-03-01")

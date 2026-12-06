@@ -4,11 +4,22 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type Ref,
 } from "react"
 import type { Tool } from "@/components/segmentation/ToolRail"
+import { drawAnnotations } from "@/components/segmentation/drawAnnotations"
 import { cn } from "@/components/ui"
+import {
+  boxFromPoints,
+  cleanPolygon,
+  instanceAt,
+  type BoxShape,
+  type Draft,
+  type Instance,
+} from "@/lib/annotations"
+import { drawBlurRegion, MIN_REGION, type Rect } from "@/lib/blurRegions"
 import {
   actualSizeViewport,
   clampPan,
@@ -26,48 +37,99 @@ export interface ImageCanvasHandle {
   zoomBy: (factor: number) => void
   fit: () => void
   actualSize: () => void
+  /** Closes the polygon being drawn; false when there is none. */
+  finishDraft: () => boolean
+  /** Drops the mark being drawn; false when there is none. */
+  cancelDraft: () => boolean
+  /** The frame with the pending blur regions, as a full-resolution PNG. */
+  blurPNG: () => string | null
 }
 
 /** How much one wheel notch or button press changes the zoom. */
 const ZOOM_STEP = 1.5
 
+/** The brush's radius on screen, turned into image pixels at the current zoom. */
+const BRUSH_RADIUS = 12
+
+type Gesture =
+  | { pointerId: number; kind: "box" }
+  | { pointerId: number; kind: "blur" }
+  | { pointerId: number; kind: "stroke" }
+
 /**
- * The frame, drawn at the current zoom over the container's sunken ground.
- * The pointer zooms at the wheel and pans with space, the middle button or
- * the pan tool; the image's own pixels are reported for the status bar.
+ * The frame, drawn at the current zoom over the container's sunken ground,
+ * with the instances over it. The pointer zooms at the wheel and pans with
+ * space, the middle button or the pan tool; the chosen tool then selects,
+ * draws a polygon or a box, paints and erases a mask, or marks a region of the
+ * image to blur. The image's own pixels are reported for the status bar.
  *
- * The canvas is sized in device pixels and drawn in CSS pixels, so the frame
- * stays sharp on a Retina screen; above 100 % the image is not smoothed, so a
- * pixel is a square of pixels.
+ * The canvases are sized in device pixels and drawn in CSS pixels, so the
+ * frame stays sharp on a Retina screen; above 100 % the image is not smoothed,
+ * so a pixel is a square of pixels. Geometry is reported in image pixels, so
+ * the workspace keeps marks on the feature at any zoom.
  */
 export function ImageCanvas({
   ref,
   src,
   tool,
+  instances,
+  selectedId,
+  hidden,
+  activeColor,
+  blurRegions,
+  onSelect,
+  onPolygon,
+  onBox,
+  onStroke,
+  onBlurRegion,
   onScale,
   onCursor,
   onSize,
+  onImageLoad,
 }: {
   ref?: Ref<ImageCanvasHandle>
   src: string
   tool: Tool
+  instances: Instance[]
+  selectedId: number | null
+  hidden: ReadonlySet<string>
+  activeColor: string
+  /** Pending blur rectangles, in image pixels. */
+  blurRegions: Rect[]
+  onSelect: (id: number | null) => void
+  onPolygon: (points: Point[]) => void
+  onBox: (box: BoxShape) => void
+  onStroke: (points: Point[], radius: number, erase: boolean) => void
+  onBlurRegion: (region: Rect) => void
   onScale: (scale: number) => void
   onCursor: (point: Point | null) => void
   onSize: (size: Size) => void
+  /** Called once a newly given frame has been decoded. */
+  onImageLoad?: () => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const overlayRef = useRef<HTMLCanvasElement>(null)
+  const scratchRef = useRef<HTMLCanvasElement | null>(null)
   const imageRef = useRef<HTMLImageElement | null>(null)
   const viewportRef = useRef<Viewport | null>(null)
   const sizeRef = useRef<Size>({ width: 0, height: 0 })
   const dragRef = useRef<{ sx: number; sy: number; viewport: Viewport } | null>(null)
+  const gestureRef = useRef<Gesture | null>(null)
+  const draftRef = useRef<Draft | null>(null)
   const hoverRef = useRef(false)
+  const onImageLoadRef = useRef(onImageLoad)
+  onImageLoadRef.current = onImageLoad
 
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
   const [viewport, setViewport] = useState<Viewport | null>(null)
   const [holdingSpace, setHoldingSpace] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [hover, setHover] = useState<Point | null>(null)
+  /** Where the pointer is on screen, for the brush's ring. */
+  const [pointer, setPointer] = useState<Point | null>(null)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -75,16 +137,33 @@ export function ImageCanvas({
     viewportRef.current = viewport
   }, [size, viewport])
 
+  const updateDraft = (next: Draft | null) => {
+    draftRef.current = next
+    setDraft(next)
+  }
+
   useEffect(() => {
     setError("")
-    setImage(null)
-    imageRef.current = null
-    setViewport(null)
+    draftRef.current = null
+    setDraft(null)
+    gestureRef.current = null
     const img = new Image()
     img.onload = () => {
+      const previous = imageRef.current
+      const sameSize =
+        previous !== null &&
+        previous.naturalWidth === img.naturalWidth &&
+        previous.naturalHeight === img.naturalHeight
       imageRef.current = img
       setImage(img)
       onSize({ width: img.naturalWidth, height: img.naturalHeight })
+      /*
+        A blurred frame replaces the one before it at the same size. Keeping
+        the view leaves the annotator where they were, with their marks on the
+        same ground; a frame of another size is fitted anew.
+      */
+      if (!sameSize) setViewport(null)
+      onImageLoadRef.current?.()
     }
     img.onerror = () => setError("The frame image could not be read.")
     img.src = src
@@ -93,6 +172,14 @@ export function ImageCanvas({
       img.onerror = null
     }
   }, [src, onSize])
+
+  // A tool change drops a polygon half drawn, rather than leaving its points
+  // to join the next mark.
+  useEffect(() => {
+    gestureRef.current = null
+    updateDraft(null)
+    setHover(null)
+  }, [tool])
 
   // The container's size, so the image can be fitted into whatever the window
   // gives the workspace.
@@ -151,7 +238,56 @@ export function ImageCanvas({
       image.naturalWidth * viewport.scale,
       image.naturalHeight * viewport.scale
     )
-  }, [image, viewport, size])
+    /*
+      Pending blur regions are pixelated over the frame itself, from the same
+      source and in the same way the final PNG is made. The dashed outline is
+      only on screen: it shows what Apply would fix.
+    */
+    if (blurRegions.length > 0) {
+      ctx.save()
+      ctx.translate(viewport.x, viewport.y)
+      ctx.scale(viewport.scale, viewport.scale)
+      for (const region of blurRegions) drawBlurRegion(ctx, image, region)
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)"
+      ctx.lineWidth = 1 / viewport.scale
+      ctx.setLineDash([4 / viewport.scale, 3 / viewport.scale])
+      for (const region of blurRegions)
+        ctx.strokeRect(region.x, region.y, region.w, region.h)
+      ctx.setLineDash([])
+      ctx.restore()
+    }
+  }, [image, viewport, size, blurRegions])
+
+  // The marks live over the image in their own canvas, so moving the pointer
+  // over a polygon or a mask does not redraw the frame beneath it.
+  useEffect(() => {
+    const canvas = overlayRef.current
+    if (!canvas) return
+    const dpr = window.devicePixelRatio || 1
+    const width = Math.max(1, Math.round(size.width * dpr))
+    const height = Math.max(1, Math.round(size.height * dpr))
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (!viewport || size.width <= 0 || size.height <= 0) {
+      ctx.clearRect(0, 0, size.width, size.height)
+      return
+    }
+    const scratch =
+      scratchRef.current ?? (scratchRef.current = document.createElement("canvas"))
+    drawAnnotations(ctx, scratch, {
+      view: viewport,
+      size,
+      instances,
+      selectedId,
+      hidden,
+      draft,
+      hover,
+      activeColor,
+    })
+  }, [viewport, size, instances, selectedId, hidden, draft, hover, activeColor])
 
   // The wheel is taken before the page can scroll, so a zoom over a detail
   // never moves the panel behind it.
@@ -184,6 +320,7 @@ export function ImageCanvas({
         null
     const down = (e: globalThis.KeyboardEvent) => {
       if (e.code !== "Space" || inControl(e.target)) return
+      if (gestureRef.current) return
       if (hoverRef.current) e.preventDefault()
       setHoldingSpace(true)
     }
@@ -216,10 +353,42 @@ export function ImageCanvas({
     setViewport(actualSizeViewport(imageSize(), sizeRef.current))
   }
 
+  const commitPolygon = () => {
+    const d = draftRef.current
+    if (!d || d.kind !== "polygon") return false
+    const scale = viewportRef.current?.scale ?? 1
+    const points = cleanPolygon(d.points, 0.5 / scale)
+    updateDraft(null)
+    if (points.length >= 3) onPolygon(points)
+    return true
+  }
+
+  /** The full frame with every pending region pixelated, ready to be kept. */
+  const blurPNG = () => {
+    const img = imageRef.current
+    if (!img) return null
+    const canvas = document.createElement("canvas")
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return null
+    ctx.drawImage(img, 0, 0)
+    for (const region of blurRegions) drawBlurRegion(ctx, img, region)
+    return canvas.toDataURL("image/png")
+  }
+
   useImperativeHandle(ref, () => ({
     zoomBy: zoomCentre,
     fit,
     actualSize: actual,
+    finishDraft: commitPolygon,
+    cancelDraft: () => {
+      if (!draftRef.current) return false
+      updateDraft(null)
+      gestureRef.current = null
+      return true
+    },
+    blurPNG,
   }))
 
   const at = (e: PointerEvent<HTMLDivElement>) => {
@@ -236,11 +405,17 @@ export function ImageCanvas({
     else onCursor(null)
   }
 
+  const insideImage = (p: Point): boolean => {
+    const s = imageSize()
+    return p.x >= 0 && p.y >= 0 && p.x <= s.width && p.y <= s.height
+  }
+
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const v = viewportRef.current
     if (!v) return
     e.currentTarget.focus()
     const { x, y } = at(e)
+    setPointer({ x, y })
     if (e.button === 1 || tool === "pan" || holdingSpace) {
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -252,6 +427,64 @@ export function ImageCanvas({
       const factor = e.altKey ? 1 / ZOOM_STEP : ZOOM_STEP
       const next = zoomAt(v, x, y, factor)
       setViewport(clampPan(next, imageSize(), sizeRef.current))
+      return
+    }
+    if (e.button !== 0) return
+    const p = screenToImage(v, x, y)
+    if (!insideImage(p)) return
+
+    if (tool === "select") {
+      const hit = instanceAt(instances, p, hidden, 4 / v.scale)
+      onSelect(hit ? hit.id : null)
+      return
+    }
+
+    if (tool === "polygon") {
+      const d = draftRef.current
+      if (!d || d.kind !== "polygon") {
+        updateDraft({ kind: "polygon", points: [p] })
+        setHover(p)
+        return
+      }
+      const first = d.points[0]
+      if (
+        d.points.length >= 3 &&
+        Math.hypot(p.x - first.x, p.y - first.y) <= 8 / v.scale
+      ) {
+        commitPolygon()
+        return
+      }
+      const last = d.points[d.points.length - 1]
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 1 / v.scale) {
+        updateDraft({ kind: "polygon", points: [...d.points, p] })
+      }
+      setHover(p)
+      return
+    }
+
+    if (tool === "box") {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      gestureRef.current = { pointerId: e.pointerId, kind: "box" }
+      updateDraft({ kind: "box", start: p, current: p })
+      return
+    }
+
+    if (tool === "blur") {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      gestureRef.current = { pointerId: e.pointerId, kind: "blur" }
+      updateDraft({ kind: "blur", start: p, current: p })
+      return
+    }
+
+    if (tool === "brush" || tool === "eraser") {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      gestureRef.current = { pointerId: e.pointerId, kind: "stroke" }
+      updateDraft({
+        kind: "stroke",
+        points: [p],
+        radius: BRUSH_RADIUS / v.scale,
+        erase: tool === "eraser",
+      })
     }
   }
 
@@ -259,19 +492,94 @@ export function ImageCanvas({
     const v = viewportRef.current
     if (!v) return
     const { x, y } = at(e)
+    setPointer({ x, y })
     reportCursor(x, y, v)
+    const p = screenToImage(v, x, y)
+    if (tool === "polygon") setHover(insideImage(p) ? p : null)
+
     const drag = dragRef.current
-    if (!drag) return
-    const next = panBy(drag.viewport, x - drag.sx, y - drag.sy)
-    setViewport(clampPan(next, imageSize(), sizeRef.current))
+    if (drag) {
+      const next = panBy(drag.viewport, x - drag.sx, y - drag.sy)
+      setViewport(clampPan(next, imageSize(), sizeRef.current))
+      return
+    }
+
+    const gesture = gestureRef.current
+    const d = draftRef.current
+    if (!gesture || !d) return
+    if (
+      (gesture.kind === "box" && d.kind === "box") ||
+      (gesture.kind === "blur" && d.kind === "blur")
+    ) {
+      const s = imageSize()
+      updateDraft({
+        ...d,
+        current: {
+          x: Math.min(Math.max(p.x, 0), s.width),
+          y: Math.min(Math.max(p.y, 0), s.height),
+        },
+      })
+      return
+    }
+    if (gesture.kind === "stroke" && d.kind === "stroke" && insideImage(p)) {
+      const last = d.points[d.points.length - 1]
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 1 / v.scale) {
+        updateDraft({
+          kind: "stroke",
+          points: [...d.points, p],
+          radius: d.radius,
+          erase: d.erase,
+        })
+      }
+    }
   }
 
-  const endDrag = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return
-    dragRef.current = null
-    setDragging(false)
+  const release = (e: PointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId)
+  }
+
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current) {
+      dragRef.current = null
+      setDragging(false)
+      release(e)
+      return
+    }
+    const gesture = gestureRef.current
+    if (!gesture) return
+    gestureRef.current = null
+    const d = draftRef.current
+    const scale = viewportRef.current?.scale ?? 1
+    if (d?.kind === "blur" && gesture.kind === "blur") {
+      updateDraft(null)
+      const box = boxFromPoints(d.start, d.current)
+      if (box.width * scale >= MIN_REGION && box.height * scale >= MIN_REGION)
+        onBlurRegion({ x: box.x, y: box.y, w: box.width, h: box.height })
+    } else if (d?.kind === "box" && gesture.kind === "box") {
+      updateDraft(null)
+      const box = boxFromPoints(d.start, d.current)
+      if (box.width >= 3 / scale && box.height >= 3 / scale) onBox(box)
+    } else if (d?.kind === "stroke" && gesture.kind === "stroke") {
+      updateDraft(null)
+      onStroke(d.points, d.radius, d.erase)
+    }
+    release(e)
+  }
+
+  const onPointerCancel = (e: PointerEvent<HTMLDivElement>) => {
+    dragRef.current = null
+    setDragging(false)
+    setPointer(null)
+    gestureRef.current = null
+    if (draftRef.current && draftRef.current.kind !== "polygon") updateDraft(null)
+    release(e)
+  }
+
+  const onDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (tool !== "polygon") return
+    e.preventDefault()
+    commitPolygon()
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -298,7 +606,9 @@ export function ImageCanvas({
         ? "cursor-zoom-in"
         : tool === "select"
           ? "cursor-default"
-          : "cursor-crosshair"
+          : tool === "brush" && pointer
+            ? "cursor-none"
+            : "cursor-crosshair"
 
   return (
     <div
@@ -312,18 +622,43 @@ export function ImageCanvas({
       )}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
       onPointerEnter={() => {
         hoverRef.current = true
       }}
       onPointerLeave={() => {
         hoverRef.current = false
+        setPointer(null)
         onCursor(null)
+        if (!gestureRef.current) setHover(null)
       }}
+      onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+      <canvas
+        ref={overlayRef}
+        className="pointer-events-none absolute inset-0 block h-full w-full"
+      />
+      {/*
+        The brush's cursor is the brush: a ring of the stroke's screen radius,
+        with a dot at the ground it paints.
+      */}
+      {tool === "brush" && pointer && !holdingSpace && !dragging && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white shadow-[0_0_0_1px_rgba(0,0,0,0.65)]"
+          style={{
+            left: pointer.x,
+            top: pointer.y,
+            width: BRUSH_RADIUS * 2,
+            height: BRUSH_RADIUS * 2,
+          }}
+        >
+          <span className="absolute top-1/2 left-1/2 size-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.65)]" />
+        </div>
+      )}
       {error ? (
         <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-label text-destructive-quiet">
           {error}

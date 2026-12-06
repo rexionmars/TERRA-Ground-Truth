@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { api, errorText } from "@/lib/api"
 import { formatCount } from "@/lib/format"
 import type {
@@ -17,7 +17,13 @@ import {
   restoreFrameState,
   type FrameFormState,
 } from "@/components/FrameForm"
-import { FrameWorkspace } from "@/pages/FrameWorkspace"
+import {
+  FrameWorkspace,
+  workspaceSnapshotFromAnnotations,
+  type WorkspaceSnapshot,
+} from "@/pages/FrameWorkspace"
+import type { Tool } from "@/components/segmentation/ToolRail"
+import { ANNOTATION_FORMAT_VERSION, type Instance } from "@/lib/annotations"
 import { LineExport, LineFiles, Plus, Warning } from "@/components/icons"
 import { Rail } from "@/components/Rail"
 import { PathPlace, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
@@ -40,6 +46,14 @@ const REFERENCES: { name: ReferenceName; what: string }[] = [
 function baseName(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path
 }
+
+/** The workspace marks of a saved frame, or of the one unsaved frame. */
+function workspaceStateKey(frameId: number | null): string {
+  return frameId === null ? "new" : `frame:${frameId}`
+}
+
+const EMPTY_INSTANCES: Instance[] = []
+const EMPTY_HIDDEN_CLASSES = new Set<string>()
 
 /** The reference files of the project, each with its hash and status. */
 function ReferencesDialog({
@@ -200,7 +214,17 @@ export function VideoPage({
   const [filesOpen, setFilesOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   /** the frame's image as the form shows it, while the workspace is open */
-  const [workspace, setWorkspace] = useState<{ src: string } | null>(null)
+  const [workspace, setWorkspace] = useState<{
+    src: string
+    tool?: Tool
+    key: string
+    initial?: WorkspaceSnapshot
+  } | null>(null)
+  /**
+   * The marks each frame had when its workspace was last closed. They live for
+   * the page, not the project, so returning to the form does not discard them.
+   */
+  const workspaceStates = useRef(new Map<string, WorkspaceSnapshot>())
 
   const reload = useCallback(async () => {
     const next = await api.videoRecords()
@@ -257,6 +281,9 @@ export function VideoPage({
     () => records.frames.find((f) => f.id === selected) ?? null,
     [records.frames, selected]
   )
+  const annotationSnapshot = workspaceStates.current.get(
+    workspaceStateKey(form.frameId)
+  )
   const groups = useMemo(() => framesBySite(records.sites, records.frames), [records])
   const videoOf = (id: number) => records.videos.find((v) => v.id === id)
 
@@ -265,11 +292,23 @@ export function VideoPage({
     setForm(frameState(f))
   }
   const startNew = () => {
+    workspaceStates.current.delete("new")
     setSelected(null)
     setForm(newFrameState())
   }
   const onSaved = async (f: Frame, next: boolean) => {
+    const wasNew = form.frameId === null
     await reload()
+    /*
+      The marks of the frame just saved move from the one unsaved frame to its
+      id, so opening it again in this page still shows what was drawn. The next
+      blank frame starts with none.
+    */
+    if (wasNew) {
+      const state = workspaceStates.current.get("new")
+      if (state) workspaceStates.current.set(workspaceStateKey(f.id), state)
+      workspaceStates.current.delete("new")
+    }
     if (next) {
       setSelected(null)
       setForm(newFrameState({ ...form, videoId: f.video_id, siteId: f.site_id }))
@@ -289,6 +328,7 @@ export function VideoPage({
   // A saved frame's video, site, date and place carry over, as after
   // "Save and next frame"; its own answers about the road do not.
   const nextFrom = (f: Frame) => {
+    workspaceStates.current.delete("new")
     setSelected(null)
     setForm(newFrameState(frameState(f)))
     setNotice({
@@ -298,6 +338,58 @@ export function VideoPage({
   }
   const onError = useCallback((t: string) => setError(t), [])
   const onNotice = useCallback((t: string) => setNotice({ text: t, tone: "info" }), [])
+
+  /*
+    The blur tool hands back the frame Go kept in the cache. It becomes the
+    form's image and the picture in the workspace at once; the confirmation
+    box is reset, since covering every face and plate is the annotator's call.
+  */
+  const onWorkspaceImage = useCallback((path: string, src: string) => {
+    setForm((f) => ({ ...f, imagePath: path, blurred: false }))
+    setWorkspace((w) => (w ? { ...w, src } : w))
+  }, [])
+
+  const openWorkspace = (src: string, tool?: Tool) => {
+    const key = workspaceStateKey(form.frameId)
+    const saved = form.answer.annotations
+    const initial =
+      workspaceStates.current.get(key) ??
+      (saved ? workspaceSnapshotFromAnnotations(saved) : undefined)
+    setWorkspace({ src, tool, key, initial })
+  }
+
+  const closeWorkspace = (state: WorkspaceSnapshot) => {
+    if (workspace) workspaceStates.current.set(workspace.key, state)
+    const instances = state.history.present
+    setForm((current) => ({
+      ...current,
+      answer: {
+        ...current.answer,
+        annotations:
+          instances.length > 0
+            ? { version: ANNOTATION_FORMAT_VERSION, instances }
+            : undefined,
+      },
+    }))
+    setWorkspace(null)
+  }
+
+  /*
+    A new frame's picture can be replaced while its form is shown. Marks drawn
+    on the old picture would sit on the wrong ground, so they are dropped. A
+    blur changes the image inside the workspace, where the marks stay.
+  */
+  const lastNewImage = useRef(form.imagePath)
+  useEffect(() => {
+    if (form.frameId !== null) {
+      lastNewImage.current = form.imagePath
+      return
+    }
+    if (lastNewImage.current === form.imagePath) return
+    lastNewImage.current = form.imagePath
+    if (workspace) return
+    workspaceStates.current.delete("new")
+  }, [form.imagePath, form.frameId, workspace])
 
   const exportFrames = async () => {
     setBusy(true)
@@ -398,7 +490,11 @@ export function VideoPage({
           lists={lists}
           videos={records.videos}
           sites={records.sites}
-          onBack={() => setWorkspace(null)}
+          initialTool={workspace.tool}
+          initial={workspace.initial}
+          onBack={closeWorkspace}
+          onImageChanged={onWorkspaceImage}
+          onNotice={onNotice}
         />
       ) : (
         <div className="panel-row flex min-h-0 flex-1 gap-2">
@@ -500,12 +596,24 @@ export function VideoPage({
                 sites={records.sites}
                 frame={frame}
                 form={form}
-                onChange={setForm}
+                onChange={(next) => {
+                  if (form.frameId === null && next.imagePath !== form.imagePath)
+                    workspaceStates.current.delete("new")
+                  setForm(next)
+                }}
                 onSaved={(f, next) => void onSaved(f, next)}
                 onNextFrom={nextFrom}
                 onError={onError}
                 onNotice={onNotice}
-                onOpenWorkspace={(src) => setWorkspace({ src })}
+                onOpenWorkspace={openWorkspace}
+                annotationInstances={
+                  annotationSnapshot?.history.present ??
+                  form.answer.annotations?.instances ??
+                  EMPTY_INSTANCES
+                }
+                hiddenAnnotationClasses={
+                  annotationSnapshot?.hidden ?? EMPTY_HIDDEN_CLASSES
+                }
               />
             )}
           </Panel>

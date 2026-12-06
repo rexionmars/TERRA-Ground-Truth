@@ -222,16 +222,32 @@ func answerColumns() []string {
 	for _, o := range videoframe.Interventions {
 		cols = append(cols, "intervention_"+o.ID)
 	}
-	return append(cols, "not_visible", "observations", "test_period", "test_period_reason", "test_period_accepted_at")
+	return append(cols, "not_visible", "observations", "test_period", "test_period_reason",
+		"test_period_accepted_at", "annotations_json")
 }
 
-func answerCells(st annotation.FrameState) []string {
+func annotationJSON(set *videoframe.AnnotationSet) (string, error) {
+	if set == nil {
+		return "", nil
+	}
+	data, err := json.Marshal(set)
+	if err != nil {
+		return "", fmt.Errorf("encode frame annotations: %w", err)
+	}
+	return string(data), nil
+}
+
+func answerCells(st annotation.FrameState) ([]string, error) {
 	a := st.Answer
 	lon, lat := position(a.Place)
 	codes, names, states := municipalityCells(st)
 	accepted := ""
 	if st.TestPeriodAcceptedAt != nil {
 		accepted = *st.TestPeriodAcceptedAt
+	}
+	annotations, err := annotationJSON(a.Annotations)
+	if err != nil {
+		return nil, err
 	}
 	cells := []string{knownOrEmpty(a.RecordedDate), yesNo(a.RecordedDate != videoframe.Unknown),
 		knownOrEmpty(a.RecordedTime), a.DateSource,
@@ -244,7 +260,8 @@ func answerCells(st annotation.FrameState) []string {
 	for _, o := range videoframe.Interventions {
 		cells = append(cells, yesNo(slices.Contains(a.Interventions, o.ID)))
 	}
-	return append(cells, a.NotVisible, a.Observations, yesNo(st.TestPeriod.InTest), st.TestPeriod.Reason, accepted)
+	return append(cells, a.NotVisible, a.Observations, yesNo(st.TestPeriod.InTest), st.TestPeriod.Reason,
+		accepted, annotations), nil
 }
 
 var frameHead = []string{"frame_id", "site_id", "site_label", "site_position", "days_since_previous_in_site",
@@ -253,7 +270,7 @@ var frameHead = []string{"frame_id", "site_id", "site_label", "site_position", "
 var frameTail = []string{"blurred", "image_path", "image_sha256", "image_bytes", "annotator", "created_at",
 	"updated_at", "revision"}
 
-func frameRow(f orderedFrame) []string {
+func frameRow(f orderedFrame) ([]string, error) {
 	gap := ""
 	if f.gap != nil {
 		gap = strconv.Itoa(*f.gap)
@@ -261,9 +278,13 @@ func frameRow(f orderedFrame) []string {
 	row := []string{strconv.FormatInt(f.ID, 10), strconv.FormatInt(f.SiteID, 10), f.SiteLabel,
 		strconv.Itoa(f.position), gap, strconv.FormatInt(f.VideoID, 10), f.video.URL, f.video.Key,
 		f.video.Platform, f.video.PublishedAsShown, knownOrEmpty(f.video.PublishedDate), strconv.FormatInt(f.OffsetS, 10)}
-	row = append(row, answerCells(f.FrameState)...)
+	answer, err := answerCells(f.FrameState)
+	if err != nil {
+		return nil, err
+	}
+	row = append(row, answer...)
 	return append(row, yesNo(f.Blurred), f.Image.Path, f.Image.SHA256, strconv.FormatInt(f.Image.Bytes, 10),
-		f.Annotator, f.CreatedAt, f.UpdatedAt, strconv.Itoa(f.Revision))
+		f.Annotator, f.CreatedAt, f.UpdatedAt, strconv.Itoa(f.Revision)), nil
 }
 
 // precisionRank orders the classes from the finest.
@@ -379,7 +400,11 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 	header := append(append(append([]string{}, frameHead...), answerColumns()...), frameTail...)
 	var rows [][]string
 	for _, f := range ordered {
-		rows = append(rows, frameRow(f))
+		row, err := frameRow(f)
+		if err != nil {
+			return nil, fmt.Errorf("export frame %d: %w", f.ID, err)
+		}
+		rows = append(rows, row)
 	}
 	if err := writeCSV(filepath.Join(dir, FramesCSV), header, rows); err != nil {
 		return nil, err
@@ -394,7 +419,11 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 		}
 		row := []string{strconv.FormatInt(h.ID, 10), strconv.FormatInt(h.FrameID, 10), strconv.Itoa(h.Revision),
 			strconv.FormatInt(h.SiteID, 10)}
-		row = append(row, answerCells(h.FrameState)...)
+		answer, err := answerCells(h.FrameState)
+		if err != nil {
+			return nil, fmt.Errorf("export frame history %d: %w", h.ID, err)
+		}
+		row = append(row, answer...)
 		rows = append(rows, append(row, h.Annotator, h.SavedAt, opened))
 	}
 	if err := writeCSV(filepath.Join(dir, FrameHistoryCSV), hHeader, rows); err != nil {
@@ -466,8 +495,13 @@ func writeFramesGeoPackage(path string, header []string, frames []orderedFrame, 
 	}
 	var fr, sr []gpkg.PointRow
 	for _, f := range frames {
+		row, err := frameRow(f)
+		if err != nil {
+			_ = w.Close()
+			return fmt.Errorf("export frame %d: %w", f.ID, err)
+		}
 		lon, lat := position(f.Answer.Place)
-		fr = append(fr, point(lon, lat, frameRow(f)))
+		fr = append(fr, point(lon, lat, row))
 	}
 	for _, s := range siteRows {
 		sr = append(sr, point(s.lon, s.lat, s.cells()))
@@ -529,6 +563,7 @@ func writeSidecar(dir string, files []string, info annotation.Info) error {
 			"lon and lat are given only for a place of precision exact_km; road_km is the km along TERRA-unicef's path_vertices.csv, computed from lon and lat.",
 			"km_stated is the km the video gives, in the reference km_reference names, not a road km.",
 			"Images are not copied: image_path is relative to project_dir, and image_sha256 identifies the file.",
+			"annotations_json is the versioned segmentation of each current frame or saved revision, in image pixels.",
 		},
 	}
 	for _, name := range files {

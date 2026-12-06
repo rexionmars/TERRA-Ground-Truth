@@ -1750,6 +1750,165 @@ export namespace municipality {
 
 export namespace videoframe {
 	
+	export class AnnotationStroke {
+	    points: AnnotationPoint[];
+	    radius: number;
+	    erase: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnnotationStroke(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.points = this.convertValues(source["points"], AnnotationPoint);
+	        this.radius = source["radius"];
+	        this.erase = source["erase"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AnnotationPoint {
+	    x: number;
+	    y: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnnotationPoint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	    }
+	}
+	export class AnnotationShape {
+	    kind: string;
+	    points?: AnnotationPoint[];
+	    x: number;
+	    y: number;
+	    width: number;
+	    height: number;
+	    strokes?: AnnotationStroke[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AnnotationShape(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.points = this.convertValues(source["points"], AnnotationPoint);
+	        this.x = source["x"];
+	        this.y = source["y"];
+	        this.width = source["width"];
+	        this.height = source["height"];
+	        this.strokes = this.convertValues(source["strokes"], AnnotationStroke);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AnnotationInstance {
+	    id: number;
+	    classKey: string;
+	    shape: AnnotationShape;
+	
+	    static createFrom(source: any = {}) {
+	        return new AnnotationInstance(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.classKey = source["classKey"];
+	        this.shape = this.convertValues(source["shape"], AnnotationShape);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class AnnotationSet {
+	    version: number;
+	    instances: AnnotationInstance[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AnnotationSet(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.version = source["version"];
+	        this.instances = this.convertValues(source["instances"], AnnotationInstance);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 	export class GradeCount {
 	    grade: string;
 	    count?: number;
@@ -1838,6 +1997,7 @@ export namespace videoframe {
 	    interventions: string[];
 	    not_visible: string;
 	    observations: string;
+	    annotations?: AnnotationSet;
 	
 	    static createFrom(source: any = {}) {
 	        return new Answer(source);
@@ -1858,6 +2018,7 @@ export namespace videoframe {
 	        this.interventions = source["interventions"];
 	        this.not_visible = source["not_visible"];
 	        this.observations = source["observations"];
+	        this.annotations = this.convertValues(source["annotations"], AnnotationSet);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

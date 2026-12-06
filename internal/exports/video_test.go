@@ -92,8 +92,22 @@ func videoProject(t *testing.T) *annotation.Project {
 		Lon: ptr(-53.0), Lat: ptr(-3.5)}
 	video := &videoframe.Video{URL: "https://youtu.be/aaaaaaaaaaa", Platform: "youtube", PublishedDate: "2019-04-01"}
 	// Saved out of order: the later day first.
+	firstAnswer := answer("2019-03-20", exact)
+	firstAnswer.Annotations = &videoframe.AnnotationSet{
+		Version: videoframe.AnnotationFormatVersion,
+		Instances: []videoframe.AnnotationInstance{
+			{ID: 1, ClassKey: "atv", Shape: videoframe.AnnotationShape{
+				Kind: "box", X: 0, Y: 0, Width: 2, Height: 2,
+			}},
+			{ID: 2, ClassKey: "person", Shape: videoframe.AnnotationShape{
+				Kind: "mask", Strokes: []videoframe.AnnotationStroke{{
+					Points: []videoframe.AnnotationPoint{{X: 1, Y: 1}}, Radius: 0.5,
+				}},
+			}},
+		},
+	}
 	f1, err := p.SaveFrame(annotation.FrameDraft{Video: video, OffsetS: 10, ImagePath: img, Blurred: true,
-		NewSiteLabel: "stream crossing", Answer: answer("2019-03-20", exact)}, refs)
+		NewSiteLabel: "stream crossing", Answer: firstAnswer}, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +144,15 @@ func readCSV(t *testing.T, path string) []map[string]string {
 	return out
 }
 
+func annotationsFromJSON(t *testing.T, text string) *videoframe.AnnotationSet {
+	t.Helper()
+	var set videoframe.AnnotationSet
+	if err := json.Unmarshal([]byte(text), &set); err != nil {
+		t.Fatal(err)
+	}
+	return &set
+}
+
 func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	p := videoProject(t)
 	res, err := WriteVideoFrames(p, filepath.Join(t.TempDir(), "video_frames"))
@@ -161,8 +184,22 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	if second["observations"] != "A motorcycle falls in the ruts; the driver says the stretch has been like this for a week." {
 		t.Fatalf("observations: %q", second["observations"])
 	}
+	currentAnnotations := annotationsFromJSON(t, second["annotations_json"])
+	if currentAnnotations.Version != videoframe.AnnotationFormatVersion ||
+		len(currentAnnotations.Instances) != 2 ||
+		currentAnnotations.Instances[1].Shape.Strokes[0].Radius != 0.5 {
+		t.Fatalf("current frame annotations: %+v", currentAnnotations)
+	}
+	if first["annotations_json"] != "" {
+		t.Fatalf("frame without annotations exported %q", first["annotations_json"])
+	}
 	if second["passing_car"] != "1" {
 		t.Fatalf("the car passing is not marked: %v", second)
+	}
+	history := readCSV(t, filepath.Join(res.Dir, FrameHistoryCSV))
+	if len(history) == 0 || history[0]["frame_id"] != second["frame_id"] ||
+		annotationsFromJSON(t, history[0]["annotations_json"]).Instances[0].ClassKey != "atv" {
+		t.Fatalf("frame history annotations: %v", history)
 	}
 	vehicles := readCSV(t, filepath.Join(res.Dir, FrameVehiclesCSV))
 	var grades []string
@@ -196,6 +233,30 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	}
 	if points != 1 {
 		t.Fatalf("%d frames drawn as points, want only the exact one", points)
+	}
+	annotationColumn := -1
+	for i, column := range tab.Columns {
+		if column.Name == "annotations_json" {
+			annotationColumn = i
+			break
+		}
+	}
+	if annotationColumn < 0 {
+		t.Fatal("the GeoPackage has no annotations_json column")
+	}
+	foundAnnotations := false
+	for _, row := range tab.Rows {
+		if row.Values[0] != second["frame_id"] {
+			continue
+		}
+		text, ok := row.Values[annotationColumn].(string)
+		if !ok || annotationsFromJSON(t, text).Instances[1].ClassKey != "person" {
+			t.Fatalf("GeoPackage annotation value = %#v", row.Values[annotationColumn])
+		}
+		foundAnnotations = true
+	}
+	if !foundAnnotations {
+		t.Fatal("the GeoPackage has no row for the annotated frame")
 	}
 	var side struct {
 		SchemaVersion int `json:"schema_version"`

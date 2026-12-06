@@ -5,6 +5,7 @@
   attribute values as `any`; these say what they are.
 */
 import type { FeatureCollection } from "geojson"
+import type { AnnotationSet } from "@/lib/annotations"
 
 export type ColumnValue = string | number | boolean | null
 
@@ -491,6 +492,8 @@ export interface FrameAnswer {
   not_visible: string
   /** reports around the frame in the annotator's words; missing in frames saved before it existed */
   observations?: string
+  /** image-pixel instances, versioned for safe project and export reading */
+  annotations?: AnnotationSet | null
 }
 
 export interface Video {

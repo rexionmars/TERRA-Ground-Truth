@@ -40,10 +40,12 @@ import {
   UNKNOWN,
 } from "@/lib/videoFrame"
 import { ChoiceGroup, Choices, ToggleChip } from "@/components/Choices"
-import { BlurEditor } from "@/components/BlurEditor"
-import { Check, ImageSquare, Warning } from "@/components/icons"
+import type { Tool } from "@/components/segmentation/ToolRail"
+import { FrameAnnotationPreview } from "@/components/segmentation/FrameAnnotationPreview"
+import { Check, Warning } from "@/components/icons"
 import { MunicipalityPicker } from "@/components/MunicipalityPicker"
 import { Button, cn, Field, inputClass } from "@/components/ui"
+import type { Instance } from "@/lib/annotations"
 
 /** What the form holds as typed; draft() turns it into what Go checks. */
 export interface FrameFormState {
@@ -373,6 +375,8 @@ export function FrameForm({
   onError,
   onNotice,
   onOpenWorkspace,
+  annotationInstances,
+  hiddenAnnotationClasses,
 }: {
   lists: VideoLists
   videos: VideoRow[]
@@ -387,28 +391,15 @@ export function FrameForm({
   onError: (text: string) => void
   onNotice: (text: string) => void
   /** opens the image workspace on the frame as the form shows it */
-  onOpenWorkspace: (src: string) => void
+  onOpenWorkspace: (src: string, tool?: Tool) => void
+  /** the marks kept for this frame while the form is open */
+  annotationInstances: Instance[]
+  hiddenAnnotationClasses: ReadonlySet<string>
 }) {
   const [check, setCheck] = useState<FrameCheck | null>(null)
   const [checkError, setCheckError] = useState("")
   const [preview, setPreview] = useState("")
   const [busy, setBusy] = useState(false)
-  const [masking, setMasking] = useState(false)
-
-  /*
-    The mask hands back the blurred frame, which Go keeps in the cache folder;
-    that file becomes the frame's image, so the one chosen first never enters
-    the project. The blurred box stays for the annotator to tick, once every
-    face and plate is covered.
-  */
-  const useBlurred = async (png: string) => {
-    const path = await api.saveBlurredImage(png)
-    onChange({ ...formRef.current, imagePath: path, blurred: false })
-    setMasking(false)
-    onNotice(
-      "The blurred frame replaces the one chosen. Tick the box once every face and plate is covered."
-    )
-  }
   const formRef = useRef(form)
   formRef.current = form
   const set = (patch: Partial<FrameFormState>) => onChange({ ...form, ...patch })
@@ -424,12 +415,16 @@ export function FrameForm({
     const f = formRef.current
     onChange({
       ...f,
-      answer: { ...f.answer, place: placeForPrecision(f.answer.place, "") },
       municipalities: [],
       kmText: "",
       coordText: "",
       imagePath: "",
       blurred: false,
+      answer: {
+        ...f.answer,
+        place: placeForPrecision(f.answer.place, ""),
+        annotations: undefined,
+      },
     })
     setPreview("")
     onNotice(RESERVED_NOTICE)
@@ -516,8 +511,15 @@ export function FrameForm({
   const dropRef = useRef<(path: string) => void>(() => {})
   dropRef.current = (path) => {
     if (!isNew) return
-    if (placeOK) onChange({ ...formRef.current, imagePath: path, blurred: false })
-    else onNotice(`The image was not taken in. ${blocked}`)
+    if (placeOK) {
+      const current = formRef.current
+      onChange({
+        ...current,
+        imagePath: path,
+        blurred: false,
+        answer: { ...current.answer, annotations: undefined },
+      })
+    } else onNotice(`The image was not taken in. ${blocked}`)
   }
   useEffect(() => {
     OnFileDrop((x, y, paths) => {
@@ -530,7 +532,15 @@ export function FrameForm({
   const chooseImage = async () => {
     try {
       const path = await api.pickFrameImage()
-      if (path) set({ imagePath: path, blurred: false })
+      if (path) {
+        const current = formRef.current
+        onChange({
+          ...current,
+          imagePath: path,
+          blurred: false,
+          answer: { ...current.answer, annotations: undefined },
+        })
+      }
     } catch (e) {
       onError(errorText(e))
     }
@@ -911,29 +921,17 @@ export function FrameForm({
             )}
           >
             {preview ? (
-              <button
-                type="button"
-                onClick={() => onOpenWorkspace(preview)}
-                title="Open the image workspace"
-                aria-label="Open the image workspace"
-                className="group relative block h-full w-full cursor-zoom-in focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <img
-                  src={preview}
-                  alt="The frame"
-                  className="max-h-[360px] w-full object-contain"
-                />
-                <span className="pointer-events-none absolute inset-0 flex items-start justify-end p-2 opacity-0 transition-opacity group-hover:bg-black/10 group-hover:opacity-100 group-focus-visible:opacity-100">
-                  <span className="rounded-sm border border-border bg-panel/95 p-1.5 text-foreground shadow">
-                    <ImageSquare className="size-3.5" />
-                  </span>
-                </span>
-              </button>
+              <FrameAnnotationPreview
+                src={preview}
+                instances={annotationInstances}
+                hidden={hiddenAnnotationClasses}
+                onOpen={() => onOpenWorkspace(preview)}
+              />
             ) : (
               <p className="max-w-[300px] px-4 text-center text-label text-muted-foreground">
                 {isNew && !placeOK
                   ? `The image is taken in once the place passes the reserve check. ${blocked}`
-                  : "Drop the frame here or choose it. Blur faces and plates before: only the blurred image is kept."}
+                  : "Drop the frame here or choose it. Blur faces and plates in the workspace before saving: only the blurred image is kept."}
               </p>
             )}
           </div>
@@ -944,8 +942,8 @@ export function FrameForm({
               </Button>
               <Button
                 disabled={!placeOK || !form.imagePath || !preview}
-                onClick={() => setMasking(true)}
-                title="Drag rectangles over faces and plates to blur them"
+                onClick={() => onOpenWorkspace(preview, "blur")}
+                title="Open the image workspace to blur faces and plates"
               >
                 Blur faces and plates…
               </Button>
@@ -1197,13 +1195,6 @@ export function FrameForm({
           </div>
         </footer>
       </div>
-      {masking && preview && (
-        <BlurEditor
-          src={preview}
-          onApply={useBlurred}
-          onClose={() => setMasking(false)}
-        />
-      )}
     </div>
   )
 }

@@ -244,6 +244,64 @@ func TestAnAnswerIsCompleteOnlyWithEveryClosedListAnswered(t *testing.T) {
 	}
 }
 
+func TestAnnotationSetsValidateTheirVersionAndShapeGeometry(t *testing.T) {
+	valid := &AnnotationSet{
+		Version: AnnotationFormatVersion,
+		Instances: []AnnotationInstance{
+			{ID: 1, ClassKey: "atv", Shape: AnnotationShape{
+				Kind: "polygon", Points: []AnnotationPoint{{X: 0, Y: 0}, {X: 8, Y: 0}, {X: 4, Y: 6}},
+			}},
+			{ID: 2, ClassKey: "person", Shape: AnnotationShape{
+				Kind: "box", X: 1, Y: 2, Width: 3, Height: 4,
+			}},
+			{ID: 3, ClassKey: "mud", Shape: AnnotationShape{
+				Kind: "mask", Strokes: []AnnotationStroke{{
+					Points: []AnnotationPoint{{X: 2, Y: 3}, {X: 4, Y: 5}}, Radius: 6,
+				}},
+			}},
+		},
+	}
+	if err := valid.Check(); err != nil {
+		t.Fatal(err)
+	}
+	for name, set := range map[string]*AnnotationSet{
+		"unsupported version": {Version: AnnotationFormatVersion + 1},
+		"duplicate id": {
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{
+				{ID: 1, ClassKey: "car", Shape: AnnotationShape{Kind: "box", Width: 1, Height: 1}},
+				{ID: 1, ClassKey: "person", Shape: AnnotationShape{Kind: "box", Width: 1, Height: 1}},
+			},
+		},
+		"invalid polygon": {
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{{
+				ID: 1, ClassKey: "road_edge", Shape: AnnotationShape{Kind: "polygon", Points: []AnnotationPoint{{X: 1, Y: 1}}},
+			}},
+		},
+		"invalid box": {
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{{
+				ID: 1, ClassKey: "car", Shape: AnnotationShape{Kind: "box", X: -1, Width: 1, Height: 1},
+			}},
+		},
+		"invalid brush radius": {
+			Version: AnnotationFormatVersion,
+			Instances: []AnnotationInstance{{
+				ID: 1, ClassKey: "mud", Shape: AnnotationShape{Kind: "mask", Strokes: []AnnotationStroke{{
+					Points: []AnnotationPoint{{X: 1, Y: 1}}, Radius: 0,
+				}}},
+			}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := set.Check(); err == nil {
+				t.Fatal("invalid annotation set was accepted")
+			}
+		})
+	}
+}
+
 func TestAnUnfinishedPlaceIsRecognisedAsTouchingTheReserve(t *testing.T) {
 	refs := testReferences(t)
 	for name, p := range map[string]Place{

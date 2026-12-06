@@ -656,6 +656,9 @@ func decodeState(answer, found string, st *FrameState) error {
 	if err := json.Unmarshal([]byte(answer), &st.Answer); err != nil {
 		return fmt.Errorf("read frame answer: %w", err)
 	}
+	if err := st.Answer.Annotations.Check(); err != nil {
+		return fmt.Errorf("read frame annotations: %w", err)
+	}
 	if err := json.Unmarshal([]byte(found), &st.Found); err != nil {
 		return fmt.Errorf("read frame municipalities: %w", err)
 	}

@@ -2,17 +2,20 @@ import { describe, expect, it } from "vitest"
 import { TAXONOMY, TAXONOMY_CLASSES, taxonomyClass, taxonomyGroupOf } from "./taxonomy"
 
 describe("the taxonomy of the Transamazônica", () => {
-  it("holds four groups and every class the field sheet lists", () => {
+  it("holds the groups and every class the field sheet lists", () => {
     expect(TAXONOMY.map((g) => g.label)).toEqual([
       "Road surface",
       "Road geometry",
       "Vehicles",
       "Infrastructure",
+      "People",
     ])
-    expect(TAXONOMY.map((g) => g.classes.length)).toEqual([7, 5, 8, 4])
-    expect(TAXONOMY_CLASSES).toHaveLength(24)
+    expect(TAXONOMY.map((g) => g.classes.length)).toEqual([7, 5, 9, 4, 1])
+    expect(TAXONOMY_CLASSES).toHaveLength(26)
     expect(TAXONOMY_CLASSES.map((c) => c.key)).toContain("standing_water")
     expect(TAXONOMY_CLASSES.map((c) => c.key)).toContain("pickup_4x4")
+    expect(TAXONOMY_CLASSES.map((c) => c.key)).toContain("atv")
+    expect(TAXONOMY_CLASSES.map((c) => c.key)).toContain("person")
     expect(TAXONOMY_CLASSES.map((c) => c.key)).toContain("road_sign")
   })
 

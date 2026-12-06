@@ -89,6 +89,37 @@ func TestAProjectFromANewerBuildIsRefused(t *testing.T) {
 	}
 }
 
+func TestVersion6ProjectsAreBackedUpAndMarkedForVersionedAnnotations(t *testing.T) {
+	p, _, _ := newVideoProject(t)
+	dir := p.Dir()
+	if _, err := p.db.Exec(`UPDATE project SET value = '6' WHERE key = 'schema_version'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	upgraded, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = upgraded.Close() }()
+	version, err := upgraded.value("schema_version")
+	if err != nil || version != strconv.Itoa(schemaVersion) {
+		t.Fatalf("upgraded schema version = %q, %v", version, err)
+	}
+
+	backup, err := openDB(filepath.Join(dir, "annotations.schema-6.sqlite"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = backup.Close() }()
+	if err := backup.QueryRow(`SELECT value FROM project WHERE key = 'schema_version'`).Scan(&version); err != nil ||
+		version != "6" {
+		t.Fatalf("kept copy's schema version = %q, %v", version, err)
+	}
+}
+
 func TestTheReferenceDateIsCheckedAndKeptWithTheOpeningTime(t *testing.T) {
 	p, _ := newProject(t)
 	for _, bad := range []string{"2023-13", "14/03/2023", "2023-02-30", "soon"} {
