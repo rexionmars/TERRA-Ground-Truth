@@ -961,7 +961,10 @@ export function FrameForm({
             </div>
           )}
           {frame && (
-            <p className="telemetry text-meta text-muted-foreground">
+            <p
+              className="telemetry text-meta text-muted-foreground"
+              title={frame.image.path}
+            >
               {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
             </p>
           )}
