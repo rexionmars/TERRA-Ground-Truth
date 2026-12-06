@@ -41,7 +41,7 @@ import {
 } from "@/lib/videoFrame"
 import { ChoiceGroup, Choices, ToggleChip } from "@/components/Choices"
 import { BlurEditor } from "@/components/BlurEditor"
-import { Check, Warning } from "@/components/icons"
+import { Check, ImageSquare, Warning } from "@/components/icons"
 import { MunicipalityPicker } from "@/components/MunicipalityPicker"
 import { Button, cn, Field, inputClass } from "@/components/ui"
 
@@ -372,6 +372,7 @@ export function FrameForm({
   onNextFrom,
   onError,
   onNotice,
+  onOpenWorkspace,
 }: {
   lists: VideoLists
   videos: VideoRow[]
@@ -385,6 +386,8 @@ export function FrameForm({
   onNextFrom: (f: Frame) => void
   onError: (text: string) => void
   onNotice: (text: string) => void
+  /** opens the image workspace on the frame as the form shows it */
+  onOpenWorkspace: (src: string) => void
 }) {
   const [check, setCheck] = useState<FrameCheck | null>(null)
   const [checkError, setCheckError] = useState("")
@@ -908,11 +911,24 @@ export function FrameForm({
             )}
           >
             {preview ? (
-              <img
-                src={preview}
-                alt="The frame"
-                className="max-h-[360px] w-full object-contain"
-              />
+              <button
+                type="button"
+                onClick={() => onOpenWorkspace(preview)}
+                title="Open the image workspace"
+                aria-label="Open the image workspace"
+                className="group relative block h-full w-full cursor-zoom-in focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <img
+                  src={preview}
+                  alt="The frame"
+                  className="max-h-[360px] w-full object-contain"
+                />
+                <span className="pointer-events-none absolute inset-0 flex items-start justify-end p-2 opacity-0 transition-opacity group-hover:bg-black/10 group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span className="rounded-sm border border-border bg-panel/95 p-1.5 text-foreground shadow">
+                    <ImageSquare className="size-3.5" />
+                  </span>
+                </span>
+              </button>
             ) : (
               <p className="max-w-[300px] px-4 text-center text-label text-muted-foreground">
                 {isNew && !placeOK

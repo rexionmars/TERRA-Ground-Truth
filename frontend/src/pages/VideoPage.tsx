@@ -17,6 +17,7 @@ import {
   restoreFrameState,
   type FrameFormState,
 } from "@/components/FrameForm"
+import { FrameWorkspace } from "@/pages/FrameWorkspace"
 import { LineExport, LineFiles, Plus, Warning } from "@/components/icons"
 import { Rail } from "@/components/Rail"
 import { PathPlace, ProjectCrumb, WindowFrame } from "@/components/WindowFrame"
@@ -172,8 +173,9 @@ function ReferencesDialog({
 
 /**
  * A project of video frames: the frames listed site by site, and the form.
- * The page shows no model output, no rain and no road layer: the annotator
- * records what the image shows before anyone compares it with a model.
+ * A press on the image opens the workspace it is annotated in. The page shows
+ * no model output, no rain and no road layer: the annotator records what the
+ * image shows before anyone compares it with a model.
  */
 export function VideoPage({
   project,
@@ -197,9 +199,13 @@ export function VideoPage({
   const [notice, setNotice] = useState<{ text: string; tone: ToastTone } | null>(null)
   const [filesOpen, setFilesOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** the frame's image as the form shows it, while the workspace is open */
+  const [workspace, setWorkspace] = useState<{ src: string } | null>(null)
 
   const reload = useCallback(async () => {
-    setRecords(await api.videoRecords())
+    const next = await api.videoRecords()
+    setRecords(next)
+    return next
   }, [])
   /*
     The form in progress is kept in the project folder as it changes, and
@@ -211,16 +217,13 @@ export function VideoPage({
   useEffect(() => {
     void api.videoLists().then(setLists)
     reload()
-      .then(() => api.frameDraft())
-      .then(async (text) => {
+      .then(async (records) => {
+        const text = await api.frameDraft()
         const kept = text ? restoreFrameState(text) : null
-        if (!kept) {
-          setDraftRead(true)
-          return
-        }
-        const { frames } = await api.videoRecords()
         setDraftRead(true)
-        if (kept.frameId !== null && !frames.some((f) => f.id === kept.frameId)) return
+        if (!kept) return
+        if (kept.frameId !== null && !records.frames.some((f) => f.id === kept.frameId))
+          return
         setSelected(kept.frameId)
         setForm(kept)
         setNotice({
@@ -359,9 +362,16 @@ export function VideoPage({
           }
           onClose={onClose}
         />,
-        <PathPlace key="k" current>
+        <PathPlace key="k" current={!workspace}>
           Video frames
         </PathPlace>,
+        ...(workspace
+          ? [
+              <PathPlace key="w" current>
+                Workspace
+              </PathPlace>,
+            ]
+          : []),
       ]}
       rail={<Rail />}
       panels
@@ -380,112 +390,127 @@ export function VideoPage({
         </div>
       )}
 
-      <div className="panel-row flex min-h-0 flex-1 gap-2">
-        <Panel className="w-[300px] shrink-0">
-          <PanelHeader
-            title="Frames"
-            detail={
-              <>
-                <span className="telemetry">{formatCount(records.frames.length)}</span>{" "}
-                in <span className="telemetry">{formatCount(groups.length)}</span>{" "}
-                {groups.length === 1 ? "site" : "sites"}
-              </>
-            }
-          >
-            <Button
-              size="dense"
-              onClick={startNew}
-              title="A blank frame. To keep a frame's video, site, date and place, open it and use New frame from this video."
+      {workspace && lists ? (
+        <FrameWorkspace
+          src={workspace.src}
+          frame={frame}
+          form={form}
+          lists={lists}
+          videos={records.videos}
+          sites={records.sites}
+          onBack={() => setWorkspace(null)}
+        />
+      ) : (
+        <div className="panel-row flex min-h-0 flex-1 gap-2">
+          <Panel className="w-[300px] shrink-0">
+            <PanelHeader
+              title="Frames"
+              detail={
+                <>
+                  <span className="telemetry">
+                    {formatCount(records.frames.length)}
+                  </span>{" "}
+                  in <span className="telemetry">{formatCount(groups.length)}</span>{" "}
+                  {groups.length === 1 ? "site" : "sites"}
+                </>
+              }
             >
-              <Plus className="size-3.5" />
-              New frame
-            </Button>
-          </PanelHeader>
-          <div className="panel-scroll min-h-0 flex-1 overflow-y-auto py-1">
-            {groups.length === 0 && (
-              <p className="px-3 py-2 text-label text-muted-foreground">
-                No frame yet. A saved frame is listed under its site, in the order of
-                its recording date.
-              </p>
-            )}
-            {groups.map((g) => (
-              <div key={g.site.id} className="pb-1">
-                <p
-                  className="truncate px-3 pt-2 pb-1 text-label font-medium text-foreground"
-                  title={g.site.label}
-                >
-                  {g.site.label}
+              <Button
+                size="dense"
+                onClick={startNew}
+                title="A blank frame. To keep a frame's video, site, date and place, open it and use New frame from this video."
+              >
+                <Plus className="size-3.5" />
+                New frame
+              </Button>
+            </PanelHeader>
+            <div className="panel-scroll min-h-0 flex-1 overflow-y-auto py-1">
+              {groups.length === 0 && (
+                <p className="px-3 py-2 text-label text-muted-foreground">
+                  No frame yet. A saved frame is listed under its site, in the order of
+                  its recording date.
                 </p>
-                {g.frames.map((f) => {
-                  const v = videoOf(f.video_id)
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => open(f)}
-                      className={cn(
-                        "flex w-full flex-col items-start px-3 py-1 text-left hover:bg-hover",
-                        f.id === selected && "bg-selected"
-                      )}
-                    >
-                      <span className="flex w-full items-baseline gap-2 text-label">
-                        <span className="telemetry text-foreground">
-                          {f.answer.recorded_date === "unknown"
-                            ? "date unknown"
-                            : f.answer.recorded_date}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                          {
-                            lists?.mechanisms.find((m) => m.id === f.answer.mechanism)
-                              ?.label
-                          }
-                        </span>
-                        {f.test_period.in_test && (
-                          <span
-                            className="text-meta text-warning"
-                            title={f.test_period.reason}
-                          >
-                            test years
-                          </span>
+              )}
+              {groups.map((g) => (
+                <div key={g.site.id} className="pb-1">
+                  <p
+                    className="truncate px-3 pt-2 pb-1 text-label font-medium text-foreground"
+                    title={g.site.label}
+                  >
+                    {g.site.label}
+                  </p>
+                  {g.frames.map((f) => {
+                    const v = videoOf(f.video_id)
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => open(f)}
+                        className={cn(
+                          "flex w-full flex-col items-start px-3 py-1 text-left hover:bg-hover",
+                          f.id === selected && "bg-selected"
                         )}
-                      </span>
-                      <span className="telemetry w-full truncate text-meta text-muted-foreground">
-                        {v?.platform} · {formatOffset(f.offset_s)} · frame {f.id}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </div>
-        </Panel>
+                      >
+                        <span className="flex w-full items-baseline gap-2 text-label">
+                          <span className="telemetry text-foreground">
+                            {f.answer.recorded_date === "unknown"
+                              ? "date unknown"
+                              : f.answer.recorded_date}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                            {
+                              lists?.mechanisms.find((m) => m.id === f.answer.mechanism)
+                                ?.label
+                            }
+                          </span>
+                          {f.test_period.in_test && (
+                            <span
+                              className="text-meta text-warning"
+                              title={f.test_period.reason}
+                            >
+                              test years
+                            </span>
+                          )}
+                        </span>
+                        <span className="telemetry w-full truncate text-meta text-muted-foreground">
+                          {v?.platform} · {formatOffset(f.offset_s)} · frame {f.id}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          </Panel>
 
-        <Panel className="min-w-0 flex-1">
-          <PanelHeader
-            title={frame ? `Frame ${frame.id}` : "New frame"}
-            detail={
-              frame
-                ? frame.site_label
-                : "Place first: the image is taken in only once the place passes the reserve check."
-            }
-          />
-          {lists && (
-            <FrameForm
-              key={selected ?? "new"}
-              lists={lists}
-              videos={records.videos}
-              sites={records.sites}
-              frame={frame}
-              form={form}
-              onChange={setForm}
-              onSaved={(f, next) => void onSaved(f, next)}
-              onNextFrom={nextFrom}
-              onError={onError}
-              onNotice={onNotice}
+          <Panel className="min-w-0 flex-1">
+            <PanelHeader
+              title={frame ? `Frame ${frame.id}` : "New frame"}
+              detail={
+                frame
+                  ? frame.site_label
+                  : "Place first: the image is taken in only once the place passes the reserve check."
+              }
             />
-          )}
-        </Panel>
-      </div>
+            {lists && (
+              <FrameForm
+                key={selected ?? "new"}
+                lists={lists}
+                videos={records.videos}
+                sites={records.sites}
+                frame={frame}
+                form={form}
+                onChange={setForm}
+                onSaved={(f, next) => void onSaved(f, next)}
+                onNextFrom={nextFrom}
+                onError={onError}
+                onNotice={onNotice}
+                onOpenWorkspace={(src) => setWorkspace({ src })}
+              />
+            )}
+          </Panel>
+        </div>
+      )}
 
       {(error || notice) && (
         <div className="pointer-events-none fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2.5">
