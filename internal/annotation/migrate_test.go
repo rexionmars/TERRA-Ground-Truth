@@ -2,6 +2,7 @@ package annotation
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -92,7 +93,11 @@ func TestAProjectFromANewerBuildIsRefused(t *testing.T) {
 func TestVersion6ProjectsAreBackedUpAndMarkedForVersionedAnnotations(t *testing.T) {
 	p, _, _ := newVideoProject(t)
 	dir := p.Dir()
-	if _, err := p.db.Exec(`UPDATE project SET value = '6' WHERE key = 'schema_version'`); err != nil {
+	fromVersion := 6
+	if _, err := p.db.Exec(`DROP TABLE frame_climate`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.db.Exec(`UPDATE project SET value = ? WHERE key = 'schema_version'`, strconv.Itoa(fromVersion)); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.Close(); err != nil {
@@ -109,13 +114,13 @@ func TestVersion6ProjectsAreBackedUpAndMarkedForVersionedAnnotations(t *testing.
 		t.Fatalf("upgraded schema version = %q, %v", version, err)
 	}
 
-	backup, err := openDB(filepath.Join(dir, "annotations.schema-6.sqlite"), false)
+	backup, err := openDB(filepath.Join(dir, fmt.Sprintf("annotations.schema-%d.sqlite", fromVersion)), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = backup.Close() }()
 	if err := backup.QueryRow(`SELECT value FROM project WHERE key = 'schema_version'`).Scan(&version); err != nil ||
-		version != "6" {
+		version != strconv.Itoa(fromVersion) {
 		t.Fatalf("kept copy's schema version = %q, %v", version, err)
 	}
 }

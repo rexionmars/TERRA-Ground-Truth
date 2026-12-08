@@ -2,7 +2,8 @@
 
 TERRA Ground Truth is a local desktop application. A Wails v2 binary hosts a React page in the
 system web view; the page calls Go methods through generated bindings. There is no server,
-and the only network traffic is basemap tiles.
+and the application sends network requests only to basemap providers and, when explicitly
+requested for a saved frame, Open-Meteo and NASA Earthdata for climate estimates.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -76,7 +77,9 @@ frames"), present in every project from schema version 5. Version 6 adds
 it changes no table, but keeps older builds from silently dropping annotations. Version 8
 adds per-vehicle outcome metadata to that JSON and likewise keeps older builds from
 silently dropping it. Version 9 adds recovery-vehicle links to that JSON; it also changes
-no table, and older builds must not silently discard the relationship:
+no table, and older builds must not silently discard the relationship. Version 11 adds the
+append-only `frame_climate` table; the complete schema is created for new projects and
+added by the version 10→11 migration:
 
 | Table | Holds |
 |---|---|
@@ -192,9 +195,10 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 | Table | Holds |
 |---|---|
 | `video` | one row per video: `video_key` (`youtube:<id>`, or host and path), address, platform, publication date as shown and as YYYY-MM-DD, the hash and size of a saved copy; never changed or deleted |
-| `site` | one row per physical place on the road; never changed or deleted |
+| `site` | one row per physical place on the road; never changed or deleted. Frames at different points within the same km share a site, so its label is the km |
 | `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
 | `frame_history` | one row per saved revision, with the same answer JSON and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
+| `frame_climate` | append-only climate retrieval snapshots, each linked to a frame and the exact saved-answer revision it describes |
 
 - **References.** Places are checked against three files recorded in `video_settings`
   with their SHA-256: the road line (TERRA-unicef's `path_vertices.csv`), the reserve list
@@ -215,6 +219,21 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   and the .dbf columns CD_MUN, NM_MUN and SIGLA_UF, from inside the zip, with counts checked
   against the bytes left. A .prj that is not a GEOGCS is refused. A point is inside by the
   even–odd rule over every ring, which takes holes and islands.
+- **A place's precision is the annotator's choice**, and every place field stays visible.
+  An exact place carries the km the video gives and/or coordinates; the two places the
+  video names ("Medicilândia sentido Uruará") may also be filled, as the direction of that
+  point. A stretch keeps a km only as context and is never turned into a point by it; a
+  place known only by its municipality has neither. Coordinates are stored only for an
+  exact place. Changing the precision class never clears a field: `Place.Check` refuses a
+  field the chosen class cannot take, and the form shows the class the filled fields
+  suggest without overriding the annotator.
+- **Local km calibration** (`annotation.VideoSettings.KmZero`) is the road km of local km 0.
+  It defaults to 2 484.4, measured from the anchors Brasil Novo 46, Nova Fronteira 80,
+  Medicilândia 90 and União da Floresta 120, and is recorded per project. A km counted from
+  Altamira is added to it and `road.Line.PointAt` interpolates the position between the
+  file's vertices; the inverse of `Locate`. The point belongs to the frame, resolved from
+  its place, not to the site or the stretch. A site groups frames within one km, which is
+  the ±1 km precision of an exact place.
 - **Road km** (`internal/road`) is TERRA-unicef's: the nearest segment in its equidistant
   cylindrical projection (standard parallel 5.5° S, central meridian 50° W), the share along
   it clipped to the segment, and the km interpolated between the file's own vertex km. The
@@ -260,13 +279,42 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   a rename, and read when the page opens; the page writes nothing until it has read it, so
   a draft that could not be read is never replaced by a blank form. Before writing,
   `WriteFrameDraft` takes the place out when anything of it, finished or not, points at a
-  reserved municipality (`TouchesReserve`: a code, a point, or a stretch end typed as a
-  reserved name), or when the reference files cannot be read to check it.
+  reserved municipality (`TouchesReserve`: a code, a point, or, for a place that may be a
+  stretch, an end typed as a reserved name; the two names of an exact place give its
+  direction and are not the place), or when the reference files cannot be read to check it.
 - **Observations** are a second free-text field of the answer, up to 4 000 characters:
   what the video reports around the frame (a fall, how the stretch is described), in the
   annotator's words. They live in the answer's JSON, so frames saved before them read as
   empty and the schema did not change; `frames.csv` and `frame_history.csv` carry them in
   `observations`.
+- **Climate and environment** are separate metadata observations, never visual annotations.
+  A retrieval is available only for a saved frame whose place resolves to a point: its
+  coordinates, or a km counted from Altamira through the project's local-km calibration,
+  with a known recording date. The platform publication date alone is not used. Each
+  attempt is kept with its own observation id and the frame revision, including unavailable
+  values and their reasons. The snapshot records the point, `point_source` (coordinates or
+  `km_from_altamira`), the km and calibration used, and the point's uncertainty (0 for
+  coordinates, 1 km for a km). The saved frame's form and workspace both expose the
+  retrieval controls; an unsaved frame cannot have a climate observation linked to it. The
+  interface reuses the latest observation after later saves only when recording date, time,
+  date source and resolved point still match; it marks the source revision. A change to
+  those inputs requires a new retrieval.
+  The interface sends the location and recording date to Open-Meteo and NASA Earthdata only
+  after the annotator asks for a retrieval; the Earthdata token is sent only to NASA and
+  remains in the operating system credential store.
+  - Open-Meteo Historical Weather API supplies ERA5-Land hourly air temperature, relative
+    humidity, precipitation, rain, wind speed and top-layer soil moisture. When the video
+    time is unknown, the recorded local day's hourly temperature, humidity, wind and soil
+    moisture are averaged, precipitation is summed, and the maximum hourly rain rate is
+    kept. Such values are not represented as conditions at a specific instant.
+  - NASA Harmony supplies GPM IMERG Final V07 `Grid/precipitation` at 30-minute intervals.
+    CMR defines the variable in mm/h, so each rate is multiplied by 0.5 h and summed into
+    complete local calendar days. Antecedent windows cover the 1, 2, 3, 5 and 7 complete
+    days before the recording date, excluding the recording day. `days_since_rain` uses a
+    threshold of 1 mm/day and a maximum 30-day lookback; it is unavailable if the recent
+    daily series is incomplete or no qualifying rain occurred in that period. Harmony's
+    Giovanni time-series service returns CSV through an asynchronous job; the client polls
+    the job status and downloads its data link before parsing the CSV.
 - **Vehicles** are assessed per segmented instance. Passing instances take one difficulty
   grade; stuck instances take one or more recovery interventions (for example, gravel added)
   and can link the vehicle that pulled them. A linked tractor derives `towed_by_tractor`;
@@ -280,7 +328,10 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   CSV, so an empty cell stays empty. A frame or site whose place is not exact has an empty
   geometry. `frames.csv` and the frames layer of `video_frames.gpkg` have an
   `annotations_json` column for the current set; `frame_history.csv` carries that column for
-  each revision. An empty value means the frame has no segmentation.
+  each revision. `frame_climate.csv` is separate and keys each measurement or unavailable
+  result by observation id, frame id and frame revision; it also carries retrieval date,
+  period, source, provenance, the resolved point and its source, and the reason a value is
+  missing. An empty value means the frame has no segmentation.
 
 ## The account
 
@@ -290,6 +341,11 @@ The account is the one TERRA's applications share, kept by the module
 committed puts the checkout beside this one, `../TERRA-account`, in its place. Its folder is `TERRA-Account` under the user's configuration
 folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Observation's
 `terra`. `app_account.go` holds the bound methods.
+
+The optional NASA Earthdata user token is not an account field. It is stored in the
+operating system's credential store, keyed by the signed-in TERRA account id; it is never
+written to the account folder or a project, and the interface only receives whether one is
+configured. Earthdata user tokens expire after 60 days.
 
 - **Read again at each call.** `account.Store.Current` reads `session.token` every time, and
   the page asks again when the window comes back to the front (`AccountProvider`), so a
@@ -434,8 +490,8 @@ messages in the corner (`Toast` in `components/ui.tsx`) are tried here first too
 this window's own shapes: a tab in the colour of the kind rises from the plate's top left
 with the side the frame's pieces fall at (`lib/toastTab.ts`), names the kind in a section
 label's mono capitals, and runs its colour along the plate's top edge; `info` takes a blue
-TERRA does not have. The fonts are bundled from `@fontsource-variable`, so basemap tiles
-stay the only network traffic.
+TERRA does not have. The fonts are bundled from `@fontsource-variable`; climate requests
+are made only when an annotator explicitly asks for them.
 
 - **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is. The window
   opens maximised, the green button's zoom, which keeps the menu bar and the Dock in reach

@@ -25,15 +25,20 @@ import type {
 } from "@/lib/types"
 import {
   emptyAnswer,
+  emptyPlace,
   formatOffset,
   normalizeDate,
   normalizeTime,
+  parseLocalKm,
   parseOffset,
   placeForPrecision,
   missingForSave,
+  suggestPlacePrecision,
+  suggestSiteLabel,
   UNKNOWN,
 } from "@/lib/videoFrame"
 import { ChoiceGroup, Choices } from "@/components/Choices"
+import { FrameClimatePanel } from "@/components/FrameClimatePanel"
 import type { Tool } from "@/components/segmentation/ToolRail"
 import { FrameAnnotationPreview } from "@/components/segmentation/FrameAnnotationPreview"
 import { Check, Warning } from "@/components/icons"
@@ -194,10 +199,10 @@ function draft(s: FrameFormState): FrameDraft {
   const date = normalizeDate(s.dateText)
   const time = normalizeTime(s.timeText)
   const published = normalizeDate(s.publishedText)
-  const km = s.kmText.trim() === "" ? null : Number(s.kmText.replace(",", "."))
+  const km = parseLocalKm(s.kmText)
   const place: Place = {
     ...s.answer.place,
-    km: km !== null && Number.isFinite(km) ? km : null,
+    km,
     municipalities: s.municipalities.map((m) => m.code),
   }
   return {
@@ -211,7 +216,10 @@ function draft(s: FrameFormState): FrameDraft {
     image_path: s.imagePath,
     blurred: s.blurred,
     site_id: s.siteId,
-    new_site_label: s.siteId === null ? s.newSiteLabel : "",
+    new_site_label:
+      s.siteId === null
+        ? s.newSiteLabel.trim() || suggestSiteLabel(place, s.municipalities)
+        : "",
     answer: {
       ...s.answer,
       recorded_date: date ?? s.dateText.trim(),
@@ -243,6 +251,7 @@ export function FrameForm({
   lists,
   videos,
   sites,
+  kmZero,
   frame,
   form,
   onChange,
@@ -257,6 +266,7 @@ export function FrameForm({
   lists: VideoLists
   videos: VideoRow[]
   sites: Site[]
+  kmZero: number | null
   /** the saved frame the form holds, null for a new one */
   frame: Frame | null
   form: FrameFormState
@@ -298,7 +308,7 @@ export function FrameForm({
       blurred: false,
       answer: {
         ...f.answer,
-        place: placeForPrecision(f.answer.place, ""),
+        place: emptyPlace(),
         annotations: undefined,
       },
     })
@@ -345,6 +355,8 @@ export function FrameForm({
   const isNew = form.frameId === null
   /** Why the image cannot be taken in yet; empty once the place has passed. */
   const p = form.answer.place
+  const suggestedPrecision = suggestPlacePrecision(d.answer.place)
+  const suggestedSite = suggestSiteLabel(d.answer.place, form.municipalities)
   const noMunicipality =
     p.precision !== "" &&
     p.precision !== "unknown" &&
@@ -437,9 +449,12 @@ export function FrameForm({
   /*
     A stretch's end named exactly as one open municipality adds it to the
     municipalities the stretch crosses. Nothing is added for a name that is
-    no open municipality's, or several's; those are chosen in the list.
+    no open municipality's, or several's; those are chosen in the list. An
+    exact place's From and To give its direction, not the municipalities it
+    crosses, so they add nothing.
   */
   const addStretchEnd = async (name: string) => {
+    if (formRef.current.answer.place.precision !== "stretch") return
     if (fold(name).length < 3) return
     try {
       const r = await api.searchMunicipalities(name)
@@ -508,6 +523,7 @@ export function FrameForm({
   const offsetBad =
     form.offsetText.trim() !== "" && parseOffset(form.offsetText) === null
   const coordBad = form.coordText.trim() !== "" && !parseLocation(form.coordText).ok
+  const kmBad = form.kmText.trim() !== "" && parseLocalKm(form.kmText) === null
   const missing = missingForSave(draft(form), { isNew, placeOK, needsAcceptance })
   const canSave = !busy && missing.length === 0
 
@@ -639,6 +655,101 @@ export function FrameForm({
         </Section>
 
         <Section title="Place">
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="From"
+              hint="The place the video names first, e.g. Medicilândia."
+            >
+              <input
+                className={inputClass}
+                placeholder="Medicilândia"
+                value={place.stretch_from}
+                onChange={(e) => setPlace({ stretch_from: e.target.value })}
+                onBlur={(e) => void addStretchEnd(e.target.value)}
+              />
+            </Field>
+            <Field label="To" hint="The direction it goes, e.g. Uruará.">
+              <input
+                className={inputClass}
+                placeholder="Uruará"
+                value={place.stretch_to}
+                onChange={(e) => setPlace({ stretch_to: e.target.value })}
+                onBlur={(e) => void addStretchEnd(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-[11rem_1fr] gap-3">
+            <Field
+              label="Km as the video gives it"
+              hint="The km the video reports, e.g. 124; not the road line's cumulative km."
+            >
+              <input
+                className={cn(inputClass, kmBad && "border-warning")}
+                inputMode="decimal"
+                value={form.kmText}
+                onChange={(e) => {
+                  const t = e.target.value
+                  onChange({
+                    ...form,
+                    kmText: t,
+                    answer: {
+                      ...form.answer,
+                      place: {
+                        ...place,
+                        km_reference: t.trim() === "" ? "" : place.km_reference,
+                      },
+                    },
+                  })
+                }}
+              />
+            </Field>
+            {form.kmText.trim() !== "" && (
+              <Choices
+                label="Counted"
+                options={lists.km_references}
+                value={place.km_reference}
+                onChange={(r) => setPlace({ km_reference: r })}
+              />
+            )}
+          </div>
+          {kmBad && (
+            <p className="text-label text-warning">The km is a number, e.g. 124.</p>
+          )}
+          {form.kmText.trim() !== "" && place.km_reference === "from_altamira" && (
+            <p className="text-meta text-muted-foreground">
+              The point is found through the project&apos;s local km calibration, in
+              Files of the project; the default puts local km 0, Altamira, at road km
+              2484.4.
+            </p>
+          )}
+          <Field
+            label="Coordinates (optional)"
+            hint="Paste lat, lon from Google Maps when you have them; they locate the point instead of the km."
+          >
+            <input
+              className={cn(inputClass, coordBad && "border-warning")}
+              value={form.coordText}
+              onChange={(e) => readCoordinates(e.target.value)}
+            />
+          </Field>
+          <ChoiceGroup
+            label={
+              place.precision === "stretch"
+                ? "Municipalities the stretch crosses"
+                : "Municipality"
+            }
+            hint={
+              place.lon !== null
+                ? "Found from the coordinates; choose one only to check them."
+                : undefined
+            }
+          >
+            <MunicipalityPicker
+              chosen={form.municipalities}
+              onChange={(m) => set({ municipalities: m })}
+              onReserved={clearReservedPlace}
+            />
+          </ChoiceGroup>
           <Choices
             label="Precision of the place"
             options={lists.precisions}
@@ -650,104 +761,39 @@ export function FrameForm({
                   ...form.answer,
                   place: placeForPrecision(place, p as Precision | ""),
                 },
-                kmText: p === "exact_km" ? form.kmText : "",
-                coordText: p === "exact_km" ? form.coordText : "",
               })
             }
           />
+          {suggestedPrecision !== "unknown" &&
+            suggestedPrecision !== place.precision && (
+              <p className="text-label text-muted-foreground">
+                The fields suggest{" "}
+                {lists.precisions.find((o) => o.id === suggestedPrecision)?.label ??
+                  suggestedPrecision}
+                .{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    onChange({
+                      ...form,
+                      answer: {
+                        ...form.answer,
+                        place: placeForPrecision(place, suggestedPrecision),
+                      },
+                    })
+                  }
+                >
+                  Use it
+                </button>
+              </p>
+            )}
           {place.precision === "unknown" && (
             <p className="flex items-start gap-2 text-label text-warning">
               <Warning className="mt-px size-3.5 shrink-0" />A frame needs the
               municipality it was filmed in: without it the reserve cannot be checked,
               so the frame is not kept.
             </p>
-          )}
-          {place.precision === "exact_km" && (
-            <>
-              <div className="grid grid-cols-[11rem_1fr] gap-3">
-                <Field label="Km as the video gives it">
-                  <input
-                    className={inputClass}
-                    inputMode="decimal"
-                    value={form.kmText}
-                    onChange={(e) => {
-                      const t = e.target.value
-                      onChange({
-                        ...form,
-                        kmText: t,
-                        answer: {
-                          ...form.answer,
-                          place: {
-                            ...place,
-                            km_reference: t.trim() === "" ? "" : place.km_reference,
-                          },
-                        },
-                      })
-                    }}
-                  />
-                </Field>
-                {form.kmText.trim() !== "" && (
-                  <Choices
-                    label="Counted"
-                    options={lists.km_references}
-                    value={place.km_reference}
-                    onChange={(r) => setPlace({ km_reference: r })}
-                  />
-                )}
-              </div>
-              <Field
-                label="Coordinates (optional)"
-                hint="Only for a place known within a km; pasted from Google Maps as lat, lon."
-              >
-                <input
-                  className={cn(inputClass, coordBad && "border-warning")}
-                  value={form.coordText}
-                  onChange={(e) => readCoordinates(e.target.value)}
-                />
-              </Field>
-            </>
-          )}
-          {place.precision === "stretch" && (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="From">
-                <input
-                  className={inputClass}
-                  placeholder="Uruará"
-                  value={place.stretch_from}
-                  onChange={(e) => setPlace({ stretch_from: e.target.value })}
-                  onBlur={(e) => void addStretchEnd(e.target.value)}
-                />
-              </Field>
-              <Field label="To">
-                <input
-                  className={inputClass}
-                  placeholder="Medicilândia"
-                  value={place.stretch_to}
-                  onChange={(e) => setPlace({ stretch_to: e.target.value })}
-                  onBlur={(e) => void addStretchEnd(e.target.value)}
-                />
-              </Field>
-            </div>
-          )}
-          {place.precision !== "" && place.precision !== "unknown" && (
-            <ChoiceGroup
-              label={
-                place.precision === "stretch"
-                  ? "Municipalities the stretch crosses"
-                  : "Municipality"
-              }
-              hint={
-                place.lon !== null
-                  ? "Found from the coordinates; choose one only to check them."
-                  : undefined
-              }
-            >
-              <MunicipalityPicker
-                chosen={form.municipalities}
-                onChange={(m) => set({ municipalities: m })}
-                onReserved={clearReservedPlace}
-              />
-            </ChoiceGroup>
           )}
           {checkError && (
             <p className="text-label text-destructive-quiet">{checkError}</p>
@@ -851,7 +897,7 @@ export function FrameForm({
           <Section title="Site">
             <Field
               label="Same site as"
-              hint="The same physical place on the road, so its frames form one sequence."
+              hint="The same physical place on the road, so its frames form one sequence. Frames at different points within the same km are one site."
             >
               <select
                 className={inputClass}
@@ -870,15 +916,26 @@ export function FrameForm({
             </Field>
             {form.siteId === null && (
               <Field
-                label="Name of the new site"
-                hint="A place, never a person: “stream crossing at Vila Alvorada”."
+                label="Label of the new site"
+                hint={`A short group name, never a person. ${
+                  suggestedSite
+                    ? `Left empty, it is “${suggestedSite}”.`
+                    : "For example “stream crossing at Vila Alvorada”."
+                }`}
               >
                 <input
                   className={inputClass}
+                  placeholder={suggestedSite}
                   value={form.newSiteLabel}
                   onChange={(e) => set({ newSiteLabel: e.target.value })}
                 />
               </Field>
+            )}
+            {form.siteId === null && sites.some((s) => s.label === suggestedSite) && (
+              <p className="text-meta text-muted-foreground">
+                “{suggestedSite}” already exists; choose it above to keep the frames in
+                one site.
+              </p>
             )}
           </Section>
 
@@ -913,6 +970,10 @@ export function FrameForm({
               value={form.answer.date_source}
               onChange={(v) => setAnswer({ date_source: v })}
             />
+          </Section>
+
+          <Section title="Climate and environment">
+            <FrameClimatePanel frame={frame} kmZero={kmZero} />
           </Section>
 
           <Section title="Road">

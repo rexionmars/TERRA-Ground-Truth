@@ -57,7 +57,7 @@ export function SettingRow({
         stacked ? "flex-col" : "flex-wrap items-center justify-between"
       )}
     >
-      <div className="min-w-0 flex-1 basis-72">
+      <div className={cn("min-w-0", !stacked && "flex-1 basis-72")}>
         <p className="text-read font-medium text-foreground">{title}</p>
         {description && (
           <div className="mt-0.5 max-w-prose text-label text-muted-foreground">

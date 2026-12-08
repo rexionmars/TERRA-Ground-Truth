@@ -108,6 +108,29 @@ func (r *References) Resolve(p Place) (Resolved, error) {
 }
 
 /*
+Point returns the position an exact place gives for a climate query: its
+coordinates when it has them, or the point at its stated km when the km is
+counted from Altamira and kmZero is the road km of local km 0. A place of
+another precision returns no point, so a stretch stays an interval even when
+a km is kept as context.
+*/
+func (r *References) Point(p Place, kmZero float64) (lat, lon float64, source string, ok bool) {
+	if p.Precision != PrecisionExactKm {
+		return 0, 0, "", false
+	}
+	if p.Lon != nil && p.Lat != nil {
+		return *p.Lat, *p.Lon, "coordinates", true
+	}
+	if p.Km != nil && p.KmReference == "from_altamira" && r.Road != nil {
+		lon, lat, ok := r.Road.PointAt(*p.Km + kmZero)
+		if ok {
+			return lat, lon, "km_from_altamira", true
+		}
+	}
+	return 0, 0, "", false
+}
+
+/*
 TouchesReserve reports whether anything of a place, complete or not, points
 at a reserved municipality: a municipality listed, coordinates inside one, or
 a stretch end typed as one's name. It is what keeps a place out of the draft
@@ -123,6 +146,11 @@ func (r *References) TouchesReserve(p Place) bool {
 		if m, ok := r.Boundaries.At(*p.Lon, *p.Lat); ok && r.Reserve.Holds(m.Code) {
 			return true
 		}
+	}
+	// The two names give the direction of an exact place, not the extent of
+	// it; only a place that may still be a stretch is refused by its ends.
+	if p.Precision == PrecisionExactKm {
+		return false
 	}
 	return r.Reserve.NamesReserved(p.StretchFrom) || r.Reserve.NamesReserved(p.StretchTo)
 }

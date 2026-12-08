@@ -132,10 +132,14 @@ const (
 type Place struct {
 	Precision string `json:"precision"`
 	// Km is the km the video gives, in the reference KmReference names;
-	// it is not the road km of TERRA-unicef's line.
+	// it is not the road km of TERRA-unicef's line. An exact place uses it
+	// to find a point through the project's local-km calibration; a stretch
+	// keeps it as context and is not turned into a point by it.
 	Km          *float64 `json:"km"`
 	KmReference string   `json:"km_reference"`
 	// StretchFrom and StretchTo name the two places a stretch lies between.
+	// They also give the direction of an exact place, "Medicilândia sentido
+	// Uruará", where the km locates the point.
 	StretchFrom string `json:"stretch_from"`
 	StretchTo   string `json:"stretch_to"`
 	// Lon and Lat are given only for an exact place.
@@ -760,16 +764,14 @@ func (p Place) Check() error {
 		if p.Km == nil && p.Lon == nil {
 			return errors.New("an exact place needs the km the video gives or the coordinates")
 		}
-		if p.StretchFrom != "" || p.StretchTo != "" {
-			return errors.New("an exact place has no stretch; choose \"stretch between two named places\" instead")
-		}
+		// StretchFrom and StretchTo may name the direction of the point, as
+		// in "Medicilândia sentido Uruará, km 124". They do not make the
+		// place a stretch while the km or the coordinates locate it.
 	case PrecisionStretch:
 		if p.StretchFrom == "" || p.StretchTo == "" {
 			return errors.New("a stretch needs the two places it lies between")
 		}
-		if p.Km != nil {
-			return errors.New("a stretch has no single km; choose \"exact km\" instead")
-		}
+		// A km may be kept as context; only an exact place uses it as a point.
 	case PrecisionMunicipality:
 		if p.Km != nil || p.StretchFrom != "" || p.StretchTo != "" {
 			return errors.New("a place known only by its municipality has no km and no stretch")

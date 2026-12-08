@@ -101,6 +101,16 @@ func TestAPlaceWithCoordinatesGetsItsMunicipalityAndRoadKm(t *testing.T) {
 }
 
 func TestAPlaceNeedsItsMunicipalityAndKeepsCoordinatesOnlyWhenExact(t *testing.T) {
+	// A place may carry the km and the direction together, as the videos do;
+	// the precision class says whether the km locates it.
+	if err := (Place{Precision: PrecisionExactKm, Km: ptr(124.0), KmReference: "from_altamira",
+		StretchFrom: "Medicilândia", StretchTo: "Uruará", Municipalities: []string{"1500002"}}).Check(); err != nil {
+		t.Fatalf("exact km with a direction: %v", err)
+	}
+	if err := (Place{Precision: PrecisionStretch, StretchFrom: "Medicilândia", StretchTo: "Uruará",
+		Km: ptr(124.0), KmReference: "from_altamira", Municipalities: []string{"1500002", "1500001"}}).Check(); err != nil {
+		t.Fatalf("stretch with a km as context: %v", err)
+	}
 	refs := testReferences(t)
 	for name, p := range map[string]Place{
 		"unknown":            {Precision: PrecisionUnknown},
@@ -124,6 +134,48 @@ func TestAPlaceNeedsItsMunicipalityAndKeepsCoordinatesOnlyWhenExact(t *testing.T
 		Municipalities: []string{"1500001", "1500002"}})
 	if err != nil || len(ok.Found) != 2 || ok.RoadKm != nil {
 		t.Fatalf("a stretch across two open municipalities: %+v, %v", ok, err)
+	}
+}
+
+func TestAnExactKmBecomesAPointThroughTheLocalKmCalibration(t *testing.T) {
+	refs := testReferences(t)
+	// Local km 0 is road km 2484.4; local km 115.6 is road km 2600, at 53° W.
+	p := Place{Precision: PrecisionExactKm, Km: ptr(115.6), KmReference: "from_altamira"}
+	lat, lon, source, ok := refs.Point(p, 2484.4)
+	if !ok || source != "km_from_altamira" || lat != -3.5 || lon != -53 {
+		t.Fatalf("point of local km 115.6 = %v, %v, %q, %t; want -3.5, -53, km_from_altamira", lat, lon, source, ok)
+	}
+	// Coordinates are used as they are.
+	p = Place{Precision: PrecisionExactKm, Lon: ptr(-52.8), Lat: ptr(-3.4)}
+	lat, lon, source, ok = refs.Point(p, 2484.4)
+	if !ok || source != "coordinates" || lat != -3.4 || lon != -52.8 {
+		t.Fatalf("point of coordinates = %v, %v, %q, %t", lat, lon, source, ok)
+	}
+	// A km of another reference, or a stretch, gives no point.
+	if _, _, _, ok := refs.Point(Place{Precision: PrecisionExactKm, Km: ptr(115.6), KmReference: "snv_marker"}, 2484.4); ok {
+		t.Fatal("a km of an uncalibrated reference became a point")
+	}
+	if _, _, _, ok := refs.Point(Place{Precision: PrecisionStretch, StretchFrom: "Medicilândia", StretchTo: "Uruará", Km: ptr(115.6), KmReference: "from_altamira"}, 2484.4); ok {
+		t.Fatal("a stretch became a point")
+	}
+}
+
+func TestADirectionOfAnExactPlaceDoesNotMakeItTouchTheReserve(t *testing.T) {
+	refs := testReferences(t)
+	exact := Place{Precision: PrecisionExactKm, Lon: ptr(-53.5), Lat: ptr(-3.5),
+		Municipalities: []string{"1500001"}, StretchFrom: "Uruará", StretchTo: "Closed Town"}
+	if refs.TouchesReserve(exact) {
+		t.Fatal("the direction of an exact place made it touch the reserve")
+	}
+	stretch := exact
+	stretch.Precision = PrecisionStretch
+	if !refs.TouchesReserve(stretch) {
+		t.Fatal("a stretch ending at a reserved municipality was accepted")
+	}
+	unfinished := exact
+	unfinished.Precision = ""
+	if !refs.TouchesReserve(unfinished) {
+		t.Fatal("an unfinished place naming a reserved municipality was taken into the draft")
 	}
 }
 

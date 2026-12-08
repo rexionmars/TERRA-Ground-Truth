@@ -96,6 +96,7 @@ export function FrameWorkspace({
   lists,
   videos,
   sites,
+  kmZero,
   initialTool,
   initial,
   onBack,
@@ -108,6 +109,7 @@ export function FrameWorkspace({
   lists: VideoLists
   videos: VideoRow[]
   sites: Site[]
+  kmZero: number | null
   /** the tool the workspace opens with, when the form asks for one */
   initialTool?: Tool
   /** what the page kept of this frame when the workspace was last open */
@@ -1022,6 +1024,7 @@ export function FrameWorkspace({
               videos={videos}
               sites={sites}
               imageSize={imageSize}
+              kmZero={kmZero}
             />
             <TaxonomyPanel
               activeClass={activeClass}

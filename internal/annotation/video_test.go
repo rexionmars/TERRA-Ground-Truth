@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"terra-ground-truth/internal/climate"
 	"terra-ground-truth/internal/municipality"
 	"terra-ground-truth/internal/road"
 	"terra-ground-truth/internal/videoframe"
@@ -435,5 +436,93 @@ func TestTheFrameInProgressIsKeptWithoutAReservedPlace(t *testing.T) {
 	}
 	if err := p.WriteFrameDraft("not json", refs); err == nil {
 		t.Fatal("a draft that is not JSON was written")
+	}
+}
+
+func TestFrameClimateObservationsStayAppendOnlyAndKeepTheirSourceRevision(t *testing.T) {
+	p, refs, image := newVideoProject(t)
+	place := videoframe.Place{
+		Precision: videoframe.PrecisionExactKm, Km: ptr(2550.0), KmReference: "from_altamira",
+		Lon: ptr(-53.5), Lat: ptr(-3.5), Municipalities: []string{"1500001"},
+	}
+	frame, err := p.SaveFrame(newDraft(image, place, "2022-05-05"), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := climate.Snapshot{
+		FrameID: frame.ID, Revision: frame.Revision, RetrievedAt: "2026-12-06T00:00:00Z",
+		Status: "partial",
+	}
+	added, err := p.AddFrameClimate(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest, err := p.LatestFrameClimate(frame.ID)
+	if err != nil || latest == nil || latest.ID != added.ID || latest.Snapshot.Status != "partial" {
+		t.Fatalf("latest climate observation = %+v, %v", latest, err)
+	}
+	next, err := p.AddFrameClimate(climate.Snapshot{
+		FrameID: frame.ID, Revision: frame.Revision, RetrievedAt: "2026-12-07T00:00:00Z",
+		Status: "available",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest, err = p.LatestFrameClimate(frame.ID)
+	if err != nil || latest == nil || latest.ID != next.ID || latest.ID <= added.ID {
+		t.Fatalf("newest climate observation = %+v, %v", latest, err)
+	}
+	all, err := p.FrameClimateObservations()
+	if err != nil || len(all) != 2 || all[0].FrameID != frame.ID || all[1].FrameID != frame.ID {
+		t.Fatalf("climate observations = %+v, %v", all, err)
+	}
+	if _, err := p.db.Exec(`UPDATE frame SET revision = revision + 1 WHERE id = ?`, frame.ID); err != nil {
+		t.Fatal(err)
+	}
+	latest, err = p.LatestFrameClimate(frame.ID)
+	if err != nil || latest == nil || latest.ID != next.ID || latest.Revision != frame.Revision {
+		t.Fatalf("latest climate observation did not retain its source revision: %+v, %v", latest, err)
+	}
+	if _, err := p.AddFrameClimate(climate.Snapshot{
+		FrameID: frame.ID, Revision: frame.Revision, RetrievedAt: "2026-12-06T00:00:00Z",
+	}); err == nil {
+		t.Fatal("climate data for a stale frame revision was stored")
+	}
+	if _, err := p.db.Exec(`UPDATE frame_climate SET snapshot = '{}'`); err == nil {
+		t.Fatal("a climate observation was updated")
+	}
+	if _, err := p.db.Exec(`DELETE FROM frame_climate`); err == nil {
+		t.Fatal("a climate observation was deleted")
+	}
+}
+
+func TestTheLocalKmCalibrationDefaultsToAltamiraAndCanBeChanged(t *testing.T) {
+	p, _, _ := newVideoProject(t)
+	vs, err := p.VideoSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := vs.CalibrationKmZero(); got != DefaultKmZero {
+		t.Fatalf("calibration = %v, want the measured default %v", got, DefaultKmZero)
+	}
+	if err := p.SetVideoKmZero(2490.5); err != nil {
+		t.Fatal(err)
+	}
+	vs, err = p.VideoSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := vs.CalibrationKmZero(); got != 2490.5 {
+		t.Fatalf("calibration after saving = %v, want 2490.5", got)
+	}
+	if err := p.SetVideoKmZero(-1); err == nil {
+		t.Fatal("a negative local km 0 was accepted")
+	}
+	vs, err = p.VideoSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := vs.CalibrationKmZero(); got != 2490.5 {
+		t.Fatalf("a refused calibration changed the setting to %v", got)
 	}
 }

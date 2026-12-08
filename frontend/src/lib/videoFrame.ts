@@ -3,7 +3,15 @@
   them, and checking the fields a draft still needs. Go owns the save rules;
   vehicle assessments live on segmented instances.
 */
-import type { Frame, FrameAnswer, FrameDraft, Place, Site, VehicleCount } from "./types"
+import type {
+  Frame,
+  FrameAnswer,
+  FrameDraft,
+  Municipality,
+  Place,
+  Site,
+  VehicleCount,
+} from "./types"
 import { isVehicleClassKey } from "@/lib/taxonomy"
 import { isTowAllowed } from "@/lib/annotations"
 
@@ -75,6 +83,22 @@ export function normalizeTime(text: string): string | null {
   }
   if (h > 23 || m > 59) return null
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
+
+/**
+ * A km typed as 2484.4, 2.484,4 or 2,484.4: the last mark is the decimal one
+ * and the other groups thousands. Null when the text is not a number.
+ */
+export function parseLocalKm(text: string): number | null {
+  const t = text.trim().replace(/\s/g, "")
+  if (t === "") return null
+  const comma = t.lastIndexOf(",")
+  const dot = t.lastIndexOf(".")
+  let normalized = t
+  if (comma > dot) normalized = t.replace(/\./g, "").replace(",", ".")
+  else if (dot > comma) normalized = t.replace(/,/g, "")
+  const n = Number(normalized)
+  return Number.isFinite(n) ? n : null
 }
 
 export function emptyPlace(): Place {
@@ -263,16 +287,34 @@ export function setVehicleCount(
   )
 }
 
-/** A place keeps only the fields its precision class takes. */
+/**
+ * A place keeps every field when the precision class changes, so the form
+ * never loses what the annotator typed. The check refuses a field the chosen
+ * class cannot take, rather than clearing it while the annotator looks away.
+ */
 export function placeForPrecision(p: Place, precision: Place["precision"]): Place {
-  const next: Place = { ...emptyPlace(), precision, municipalities: p.municipalities }
-  if (precision === "exact_km") {
-    return { ...next, km: p.km, km_reference: p.km_reference, lon: p.lon, lat: p.lat }
-  }
-  if (precision === "stretch") {
-    return { ...next, stretch_from: p.stretch_from, stretch_to: p.stretch_to }
-  }
-  return next
+  return { ...p, precision }
+}
+
+/** The precision the fields already imply; the annotator still chooses. */
+export function suggestPlacePrecision(p: Place): Place["precision"] {
+  if (p.km !== null || (p.lon !== null && p.lat !== null)) return "exact_km"
+  if (p.stretch_from.trim() !== "" && p.stretch_to.trim() !== "") return "stretch"
+  if (p.municipalities !== null && p.municipalities.length > 0) return "municipality"
+  return "unknown"
+}
+
+/**
+ * A short label for a new site: the km when the video gives one, so frames at
+ * different points within that km are one site, then the stretch, then the
+ * municipality. The annotator may replace it before saving.
+ */
+export function suggestSiteLabel(p: Place, municipalities: Municipality[]): string {
+  if (p.km !== null && Number.isFinite(p.km)) return `km ${Math.floor(p.km)}`
+  if (p.stretch_from.trim() !== "" && p.stretch_to.trim() !== "")
+    return `${p.stretch_from.trim()} \u2192 ${p.stretch_to.trim()}`
+  if (municipalities.length > 0) return municipalities[0].name
+  return ""
 }
 
 export interface SiteGroup {

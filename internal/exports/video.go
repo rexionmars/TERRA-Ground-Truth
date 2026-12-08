@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/climate"
 	"terra-ground-truth/internal/gpkg"
 	"terra-ground-truth/internal/videoframe"
 )
@@ -32,6 +33,7 @@ type VideoResult struct {
 const (
 	FramesCSV       = "frames.csv"
 	FrameHistoryCSV = "frame_history.csv"
+	FrameClimateCSV = "frame_climate.csv"
 	SitesCSV        = "sites.csv"
 	// FrameVehiclesCSV has one row per frame, vehicle group, kind and grade:
 	// the long form of the vehicle answers, which a count per grade needs.
@@ -429,6 +431,22 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 	if err := writeCSV(filepath.Join(dir, FrameHistoryCSV), hHeader, rows); err != nil {
 		return nil, err
 	}
+	climateRows, err := frameClimateRows(p)
+	if err != nil {
+		return nil, err
+	}
+	climateHead := []string{
+		"observation_id", "frame_id", "frame_revision", "retrieved_at",
+		"recorded_date", "recorded_time", "date_source", "latitude", "longitude",
+		"point_source", "km_stated", "km_reference", "km_zero", "point_uncertainty_km",
+		"timezone", "status", "observation_reason", "dataset", "dataset_version",
+		"provider", "spatial_temporal_resolution", "attribution", "license",
+		"source_status", "source_reason", "metric_key", "metric", "value", "unit",
+		"period", "metric_source", "metric_reason",
+	}
+	if err := writeCSV(filepath.Join(dir, FrameClimateCSV), climateHead, climateRows); err != nil {
+		return nil, err
+	}
 	rows = nil
 	for _, s := range siteRows {
 		rows = append(rows, s.cells())
@@ -446,12 +464,87 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 	if err := writeCSV(filepath.Join(dir, FrameVehiclesCSV), vehicleHead, rows); err != nil {
 		return nil, err
 	}
-	files := []string{FramesCSV, FrameVehiclesCSV, FrameHistoryCSV, SitesCSV, FramesGPKG}
+	files := []string{FramesCSV, FrameVehiclesCSV, FrameHistoryCSV, FrameClimateCSV, SitesCSV, FramesGPKG}
 	if err := writeSidecar(dir, files, info); err != nil {
 		return nil, err
 	}
 	res.Files = append(files, ExportSidecar)
 	return res, nil
+}
+
+func frameClimateRows(p *annotation.Project) ([][]string, error) {
+	observations, err := p.FrameClimateObservations()
+	if err != nil {
+		return nil, err
+	}
+	rows := [][]string{}
+	for _, observation := range observations {
+		snapshot := observation.Snapshot
+		if len(snapshot.Measurements) == 0 {
+			rows = append(rows, climateRow(observation, climate.Measurement{}, nil))
+			continue
+		}
+		for _, measurement := range snapshot.Measurements {
+			var source *climate.Source
+			for i := range snapshot.Sources {
+				if snapshot.Sources[i].Dataset == measurement.Source {
+					source = &snapshot.Sources[i]
+					break
+				}
+			}
+			rows = append(rows, climateRow(observation, measurement, source))
+		}
+	}
+	return rows, nil
+}
+
+func climateRow(observation annotation.FrameClimateObservation, measurement climate.Measurement, source *climate.Source) []string {
+	snapshot := observation.Snapshot
+	sourceCells := []string{"", "", "", "", "", "", ""}
+	if source != nil {
+		sourceCells = []string{
+			source.Dataset, source.Version, source.Provider, source.Resolution,
+			source.Attribution, source.License, source.Status,
+		}
+	}
+	sourceReason := ""
+	if source != nil {
+		sourceReason = source.Reason
+	}
+	return []string{
+		strconv.FormatInt(observation.ID, 10),
+		strconv.FormatInt(observation.FrameID, 10),
+		strconv.Itoa(observation.Revision),
+		snapshot.RetrievedAt,
+		snapshot.RecordedDate,
+		snapshot.RecordedTime,
+		snapshot.DateSource,
+		fixed(snapshot.Latitude, 6),
+		fixed(snapshot.Longitude, 6),
+		snapshot.PointSource,
+		fixed(snapshot.KmStated, 1),
+		snapshot.KmReference,
+		fixed(snapshot.KmZero, 1),
+		fixed(snapshot.PointUncertaintyKm, 1),
+		snapshot.Timezone,
+		snapshot.Status,
+		snapshot.Reason,
+		sourceCells[0],
+		sourceCells[1],
+		sourceCells[2],
+		sourceCells[3],
+		sourceCells[4],
+		sourceCells[5],
+		sourceCells[6],
+		sourceReason,
+		measurement.Key,
+		measurement.Label,
+		fixed(measurement.Value, 3),
+		measurement.Unit,
+		measurement.Period,
+		measurement.Source,
+		measurement.Reason,
+	}
 }
 
 /*
@@ -561,6 +654,7 @@ func writeSidecar(dir string, files []string, info annotation.Info) error {
 		Notes: []string{
 			"A video frame records a moment someone chose to film. It is not a measurement of the road, and a day without a video is unknown, not a clear day.",
 			"lon and lat are given only for a place of precision exact_km; road_km is the km along TERRA-unicef's path_vertices.csv, computed from lon and lat.",
+			"climate latitude and longitude are the point the frame's place resolved to; point_source says whether they are the place's own coordinates or a km counted from Altamira, and km_zero is the road km of local km 0 used for that conversion.",
 			"km_stated is the km the video gives, in the reference km_reference names, not a road km.",
 			"Images are not copied: image_path is relative to project_dir, and image_sha256 identifies the file.",
 			"annotations_json is the versioned segmentation of each current frame or saved revision, in image pixels.",

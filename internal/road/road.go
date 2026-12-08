@@ -18,6 +18,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -39,6 +40,11 @@ var cosStandard = math.Cos(standardParallel * math.Pi / 180)
 func project(lon, lat float64) (x, y float64) {
 	return semiMajorAxis * (lon - centralMeridian) * math.Pi / 180 * cosStandard,
 		semiMajorAxis * lat * math.Pi / 180
+}
+
+func unproject(x, y float64) (lon, lat float64) {
+	return x/(semiMajorAxis*math.Pi/180*cosStandard) + centralMeridian,
+		y / (semiMajorAxis * math.Pi / 180)
 }
 
 // Line is a road as a list of vertices with their km.
@@ -98,6 +104,33 @@ func ReadLine(path string) (*Line, error) {
 
 // Length is the km of the last vertex.
 func (l *Line) Length() float64 { return l.km[len(l.km)-1] }
+
+/*
+PointAt returns the position at a road km, interpolated between the two
+vertices of the segment that contains it. ok is false outside the line. It is
+the inverse of Locate for a km on the line: the km is the file's, not one
+measured again.
+*/
+func (l *Line) PointAt(km float64) (lon, lat float64, ok bool) {
+	if math.IsNaN(km) || km < l.km[0] || km > l.km[len(l.km)-1] {
+		return 0, 0, false
+	}
+	i := sort.Search(len(l.km), func(i int) bool { return l.km[i] >= km })
+	if i < len(l.km) && l.km[i] == km {
+		lon, lat = unproject(l.x[i], l.y[i])
+		return lon, lat, true
+	}
+	// km lies between vertices i-1 and i, and i is not 0 or len.
+	span := l.km[i] - l.km[i-1]
+	share := 0.0
+	if span > 0 {
+		share = (km - l.km[i-1]) / span
+	}
+	x := l.x[i-1] + share*(l.x[i]-l.x[i-1])
+	y := l.y[i-1] + share*(l.y[i]-l.y[i-1])
+	lon, lat = unproject(x, y)
+	return lon, lat, true
+}
 
 /*
 Locate returns the road km of the point of the line nearest to a position,

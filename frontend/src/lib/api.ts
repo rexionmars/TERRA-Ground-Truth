@@ -26,6 +26,7 @@ import type {
   Entry,
   FileHash,
   Frame,
+  FrameClimateObservation,
   FrameCheck,
   FrameDraft,
   FrameRevision,
@@ -65,6 +66,9 @@ export const api = {
   clearAccountPicture: (which: AccountPicture) =>
     as<AccountUser>(App.ClearAccountPicture(which)),
   accountProfile: () => as<AccountProfile>(App.AccountProfile()),
+  earthdataTokenConfigured: () => as<boolean>(App.EarthdataTokenConfigured()),
+  setEarthdataToken: (token: string) => App.SetEarthdataToken(token),
+  clearEarthdataToken: () => App.ClearEarthdataToken(),
 
   recentProjects: () => as<RecentProject[]>(App.RecentProjects()),
   pickGeoPackage: () => App.PickGeoPackage(),
@@ -137,6 +141,7 @@ export const api = {
   relinkReference: (which: ReferenceName, path: string, acceptChanged: boolean) =>
     as<ProjectState>(App.RelinkReference(which, path, acceptChanged)),
   setVideoExportDir: (dir: string) => as<ProjectState>(App.SetVideoExportDir(dir)),
+  setVideoKmZero: (kmZero: number) => as<ProjectState>(App.SetVideoKmZero(kmZero)),
   videoLists: () => as<VideoLists>(App.VideoLists()),
   videoPlatform: (url: string) => App.VideoPlatform(url),
   searchMunicipalities: (query: string) =>
@@ -147,6 +152,10 @@ export const api = {
     as<Frame>(App.SaveFrame(d as unknown as annotation.FrameDraft)),
   videoRecords: () => as<VideoRecords>(App.VideoRecords()),
   frameHistory: (id: number) => as<FrameRevision[]>(App.FrameHistory(id)),
+  frameClimate: (id: number) =>
+    as<FrameClimateObservation | null>(App.FrameClimate(id)),
+  enrichFrameClimate: (id: number) =>
+    as<FrameClimateObservation>(App.EnrichFrameClimate(id)),
   pickFrameImage: () => App.PickFrameImage(),
   previewImage: (path: string) => App.PreviewImage(path),
   saveBlurredImage: (pngDataURL: string) => App.SaveBlurredImage(pngDataURL),

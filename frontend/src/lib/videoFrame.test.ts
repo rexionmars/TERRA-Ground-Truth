@@ -6,15 +6,30 @@ import {
   framesBySite,
   normalizeDate,
   normalizeTime,
+  parseLocalKm,
   parseOffset,
   placeForPrecision,
   missingForSave,
   setGradeCount,
   setVehicleCount,
+  suggestPlacePrecision,
+  suggestSiteLabel,
   toggleGrade,
   toggleIntervention,
   toggleVehicle,
 } from "./videoFrame"
+
+describe("a road km typed in the calibration", () => {
+  it("reads a point or a comma as the decimal mark and the other as thousands", () => {
+    expect(parseLocalKm("2484.4")).toBe(2484.4)
+    expect(parseLocalKm("2.484,4")).toBe(2484.4)
+    expect(parseLocalKm("2,484.4")).toBe(2484.4)
+    expect(parseLocalKm("2484,4")).toBe(2484.4)
+    expect(parseLocalKm("2484")).toBe(2484)
+    expect(parseLocalKm("")).toBeNull()
+    expect(parseLocalKm("abc")).toBeNull()
+  })
+})
 
 describe("the time in the video", () => {
   it("reads seconds, minutes and hours as the player writes them", () => {
@@ -251,7 +266,7 @@ describe("the interventions", () => {
 })
 
 describe("the place", () => {
-  it("drops the fields a precision class does not take", () => {
+  it("keeps every field when the precision class changes", () => {
     const exact = {
       ...emptyAnswer().place,
       precision: "exact_km" as const,
@@ -262,10 +277,41 @@ describe("the place", () => {
       municipalities: ["1508159"],
     }
     const m = placeForPrecision(exact, "municipality")
-    expect(m.km).toBeNull()
-    expect(m.lon).toBeNull()
+    expect(m.precision).toBe("municipality")
+    expect(m.km).toBe(147)
+    expect(m.lon).toBe(-53.2)
     expect(m.municipalities).toEqual(["1508159"])
     expect(placeForPrecision(exact, "exact_km").lon).toBe(-53.2)
+  })
+
+  it("suggests the precision the filled fields imply", () => {
+    const p = emptyAnswer().place
+    expect(suggestPlacePrecision({ ...p, km: 124 })).toBe("exact_km")
+    expect(suggestPlacePrecision({ ...p, lon: -53.1, lat: -3.5 })).toBe("exact_km")
+    expect(
+      suggestPlacePrecision({
+        ...p,
+        stretch_from: "Medicilândia",
+        stretch_to: "Uruará",
+      })
+    ).toBe("stretch")
+    expect(suggestPlacePrecision({ ...p, municipalities: ["1508159"] })).toBe(
+      "municipality"
+    )
+    expect(suggestPlacePrecision(p)).toBe("unknown")
+  })
+
+  it("suggests a short site label from the km, then the stretch, then the municipality", () => {
+    const p = emptyAnswer().place
+    const uruara = { code: "1508159", name: "Uruará", state: "PA" }
+    expect(suggestSiteLabel({ ...p, km: 124.7 }, [uruara])).toBe("km 124")
+    expect(
+      suggestSiteLabel({ ...p, stretch_from: "Medicilândia", stretch_to: "Uruará" }, [
+        uruara,
+      ])
+    ).toBe("Medicilândia → Uruará")
+    expect(suggestSiteLabel(p, [uruara])).toBe("Uruará")
+    expect(suggestSiteLabel(p, [])).toBe("")
   })
 })
 

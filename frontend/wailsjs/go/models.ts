@@ -315,6 +315,42 @@ export namespace annotation {
 		    return a;
 		}
 	}
+	export class FrameClimateObservation {
+	    id: number;
+	    frame_id: number;
+	    revision: number;
+	    snapshot: climate.Snapshot;
+	
+	    static createFrom(source: any = {}) {
+	        return new FrameClimateObservation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.frame_id = source["frame_id"];
+	        this.revision = source["revision"];
+	        this.snapshot = this.convertValues(source["snapshot"], climate.Snapshot);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class FrameDraft {
 	    frame_id?: number;
 	    video_id?: number;
@@ -496,6 +532,8 @@ export namespace annotation {
 	    reserve: Reference;
 	    boundaries: Reference;
 	    export_dir: string;
+	    km_zero: number;
+	    km_zero_default: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new VideoState(source);
@@ -507,6 +545,8 @@ export namespace annotation {
 	        this.reserve = this.convertValues(source["reserve"], Reference);
 	        this.boundaries = this.convertValues(source["boundaries"], Reference);
 	        this.export_dir = source["export_dir"];
+	        this.km_zero = source["km_zero"];
+	        this.km_zero_default = source["km_zero_default"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -877,6 +917,125 @@ export namespace annotation {
 	        this.created_at = source["created_at"];
 	        this.frames = source["frames"];
 	    }
+	}
+
+}
+
+export namespace climate {
+	
+	export class Measurement {
+	    key: string;
+	    label: string;
+	    value?: number;
+	    unit: string;
+	    period: string;
+	    source: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Measurement(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.label = source["label"];
+	        this.value = source["value"];
+	        this.unit = source["unit"];
+	        this.period = source["period"];
+	        this.source = source["source"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class Source {
+	    dataset: string;
+	    version: string;
+	    provider: string;
+	    resolution: string;
+	    attribution: string;
+	    license: string;
+	    status: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Source(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dataset = source["dataset"];
+	        this.version = source["version"];
+	        this.provider = source["provider"];
+	        this.resolution = source["resolution"];
+	        this.attribution = source["attribution"];
+	        this.license = source["license"];
+	        this.status = source["status"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class Snapshot {
+	    frame_id: number;
+	    revision: number;
+	    recorded_date: string;
+	    recorded_time: string;
+	    date_source: string;
+	    latitude?: number;
+	    longitude?: number;
+	    point_source: string;
+	    km_stated?: number;
+	    km_reference: string;
+	    km_zero?: number;
+	    point_uncertainty_km?: number;
+	    retrieved_at: string;
+	    timezone: string;
+	    status: string;
+	    reason: string;
+	    sources: Source[];
+	    measurements: Measurement[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Snapshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.frame_id = source["frame_id"];
+	        this.revision = source["revision"];
+	        this.recorded_date = source["recorded_date"];
+	        this.recorded_time = source["recorded_time"];
+	        this.date_source = source["date_source"];
+	        this.latitude = source["latitude"];
+	        this.longitude = source["longitude"];
+	        this.point_source = source["point_source"];
+	        this.km_stated = source["km_stated"];
+	        this.km_reference = source["km_reference"];
+	        this.km_zero = source["km_zero"];
+	        this.point_uncertainty_km = source["point_uncertainty_km"];
+	        this.retrieved_at = source["retrieved_at"];
+	        this.timezone = source["timezone"];
+	        this.status = source["status"];
+	        this.reason = source["reason"];
+	        this.sources = this.convertValues(source["sources"], Source);
+	        this.measurements = this.convertValues(source["measurements"], Measurement);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

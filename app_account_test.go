@@ -7,6 +7,7 @@ import (
 	"time"
 
 	account "github.com/rexionmars/TERRA-account"
+	"github.com/zalando/go-keyring"
 )
 
 func TestAProjectIsListedUnderTheAccountItWasOpenedUnder(t *testing.T) {
@@ -148,6 +149,68 @@ func TestSaveIdentityReportsAnUnreadAccountFolder(t *testing.T) {
 	a := &App{accountsErr: "the account folder could not be read"}
 	if _, _, err := a.saveIdentity(); err == nil {
 		t.Fatal("saveIdentity hid the account-folder error")
+	}
+}
+
+func TestEarthdataTokensAreStoredPerSignedInProfileWithoutReturningTheSecret(t *testing.T) {
+	keyring.MockInit()
+	st, err := account.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	a := &App{accounts: st}
+	first, err := a.Register("ana@example.org", "secret1", "Ana Lima")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || configured {
+		t.Fatalf("new profile token state = %t, %v; want not configured", configured, err)
+	}
+	const token = "earthdata-user-token"
+	if err := a.SetEarthdataToken(token); err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || !configured {
+		t.Fatalf("saved profile token state = %t, %v; want configured", configured, err)
+	}
+	stored, err := keyring.Get(earthdataKeyringService, earthdataKeyringAccount(first.ID))
+	if err != nil || stored != token {
+		t.Fatal("the credential store did not keep the profile's token")
+	}
+
+	if _, err := a.Register("bruno@example.org", "secret2", "Bruno Reis"); err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || configured {
+		t.Fatalf("another profile token state = %t, %v; want not configured", configured, err)
+	}
+	if err := a.SetEarthdataToken("another-token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.ClearEarthdataToken(); err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || configured {
+		t.Fatalf("removed profile token state = %t, %v; want not configured", configured, err)
+	}
+}
+
+func TestEarthdataTokensRejectEmptyAndMultilineValues(t *testing.T) {
+	keyring.MockInit()
+	st, err := account.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	a := &App{accounts: st}
+	if _, err := a.Register("ana@example.org", "secret1", "Ana Lima"); err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range []string{"", " \t ", "first\nsecond"} {
+		if err := a.SetEarthdataToken(token); err == nil {
+			t.Fatal("accepted an empty or multiline token")
+		}
 	}
 }
 

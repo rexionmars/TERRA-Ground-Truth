@@ -9,7 +9,7 @@ import type {
   VideoLists,
   VideoRecords,
 } from "@/lib/types"
-import { formatOffset, framesBySite } from "@/lib/videoFrame"
+import { formatOffset, framesBySite, parseLocalKm } from "@/lib/videoFrame"
 import {
   FrameForm,
   frameState,
@@ -31,6 +31,8 @@ import {
   Button,
   cn,
   Dialog,
+  Field,
+  inputClass,
   Panel,
   PanelHeader,
   Toast,
@@ -71,6 +73,9 @@ function ReferencesDialog({
   const [pending, setPending] = useState<{ name: ReferenceName; path: string } | null>(
     null
   )
+  const [kmZeroText, setKmZeroText] = useState(() =>
+    project.info.video ? String(project.info.video.km_zero) : ""
+  )
   if (!video) return null
   const relink = async (name: ReferenceName, path: string, accept: boolean) => {
     try {
@@ -96,6 +101,18 @@ function ReferencesDialog({
         "Choose the folder exports of video frames go under"
       )
       if (dir) onChange(await api.setVideoExportDir(dir))
+    } catch (e) {
+      onError(errorText(e))
+    }
+  }
+  const saveKmZero = async () => {
+    const n = parseLocalKm(kmZeroText)
+    if (n === null || n < 0) {
+      onError("The local km 0 must be a road km from 0.")
+      return
+    }
+    try {
+      onChange(await api.setVideoKmZero(n))
     } catch (e) {
       onError(errorText(e))
     }
@@ -163,6 +180,33 @@ function ReferencesDialog({
           <Button size="dense" onClick={() => void chooseExportDir()}>
             Choose…
           </Button>
+        </div>
+        <div className="rounded-sm border border-border px-3 py-2">
+          <Field
+            label="Local km 0 = road km"
+            hint="The road km where the videos' km count starts. Altamira is local km 0; the measured road km there is 2484.4. A km counted from Altamira becomes a point on the road line through this calibration."
+          >
+            <div className="flex items-center gap-2">
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                placeholder={String(video.km_zero)}
+                value={kmZeroText}
+                onChange={(e) => setKmZeroText(e.target.value)}
+              />
+              <Button
+                size="dense"
+                disabled={kmZeroText.trim() === ""}
+                onClick={() => void saveKmZero()}
+              >
+                Save
+              </Button>
+            </div>
+          </Field>
+          <p className="text-meta text-muted-foreground">
+            Now road km {video.km_zero}; the measured default is {video.km_zero_default}
+            .
+          </p>
         </div>
         {pending && (
           <div className="flex items-center gap-3 rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-label text-warning">
@@ -490,6 +534,7 @@ export function VideoPage({
           lists={lists}
           videos={records.videos}
           sites={records.sites}
+          kmZero={info.video?.km_zero ?? null}
           initialTool={workspace.tool}
           initial={workspace.initial}
           onBack={closeWorkspace}
@@ -594,6 +639,7 @@ export function VideoPage({
                 lists={lists}
                 videos={records.videos}
                 sites={records.sites}
+                kmZero={info.video?.km_zero ?? null}
                 frame={frame}
                 form={form}
                 onChange={(next) => {

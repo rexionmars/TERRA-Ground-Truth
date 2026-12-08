@@ -18,6 +18,8 @@ export function CheckFrame(arg1:annotation.FrameDraft):Promise<annotation.FrameC
 
 export function ClearAccountPicture(arg1:string):Promise<account.User>;
 
+export function ClearEarthdataToken():Promise<void>;
+
 export function CloseProject():Promise<void>;
 
 export function CompareSecondReading():Promise<exports.AgreementResult>;
@@ -36,6 +38,10 @@ export function CurrentSample(arg1:string):Promise<main.SampleState>;
 
 export function DrawSample(arg1:annotation.SampleDesign,arg2:boolean):Promise<main.SampleState>;
 
+export function EarthdataTokenConfigured():Promise<boolean>;
+
+export function EnrichFrameClimate(arg1:number):Promise<annotation.FrameClimateObservation>;
+
 export function EsriImagery(arg1:number,arg2:number):Promise<Array<imagery.Source>>;
 
 export function Export():Promise<exports.Result>;
@@ -45,6 +51,8 @@ export function ExportVideoFrames():Promise<exports.VideoResult>;
 export function FilterLayer(arg1:string,arg2:string):Promise<Array<number>>;
 
 export function FindUnicefFiles(arg1:string):Promise<main.UnicefFiles>;
+
+export function FrameClimate(arg1:number):Promise<annotation.FrameClimateObservation>;
 
 export function FrameDraft():Promise<string>;
 
@@ -114,7 +122,11 @@ export function SetAccountName(arg1:string):Promise<account.User>;
 
 export function SetAccountPicture(arg1:string,arg2:string):Promise<account.User>;
 
+export function SetEarthdataToken(arg1:string):Promise<void>;
+
 export function SetVideoExportDir(arg1:string):Promise<main.ProjectState>;
+
+export function SetVideoKmZero(arg1:number):Promise<main.ProjectState>;
 
 export function SignIn(arg1:string,arg2:string):Promise<account.User>;
 

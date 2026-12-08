@@ -43,6 +43,33 @@ func TestLocateInterpolatesTheFilesKmAlongTheNearestSegment(t *testing.T) {
 	}
 }
 
+func TestPointAtIsTheInverseOfLocateBetweenTheVertexes(t *testing.T) {
+	l, err := ReadLine(writeLine(t, "lon,lat,km\n-54,-3,2500\n-53,-3,2600\n-52,-3,2800\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		km       float64
+		lon, lat float64
+	}{
+		{2500, -54, -3},
+		{2550, -53.5, -3},
+		{2600, -53, -3},
+		{2700, -52.5, -3},
+		{2800, -52, -3},
+	} {
+		lon, lat, ok := l.PointAt(c.km)
+		if !ok || math.Abs(lon-c.lon) > 1e-9 || math.Abs(lat-c.lat) > 1e-9 {
+			t.Errorf("PointAt(%v) = %v, %v, %t; want %v, %v", c.km, lon, lat, ok, c.lon, c.lat)
+		}
+	}
+	for _, km := range []float64{2499.9, 2800.1} {
+		if _, _, ok := l.PointAt(km); ok {
+			t.Errorf("PointAt(%v) is outside the line and was answered", km)
+		}
+	}
+}
+
 func TestALineWhoseKmGoesBackIsRefused(t *testing.T) {
 	for name, body := range map[string]string{
 		"back":   "lon,lat,km\n-54,-3,10\n-53,-3,5\n",

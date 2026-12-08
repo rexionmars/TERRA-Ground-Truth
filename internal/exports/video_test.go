@@ -8,10 +8,12 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/climate"
 	"terra-ground-truth/internal/gpkg"
 	"terra-ground-truth/internal/municipality"
 	"terra-ground-truth/internal/road"
@@ -161,6 +163,30 @@ func annotationsFromJSON(t *testing.T, text string) *videoframe.AnnotationSet {
 
 func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	p := videoProject(t)
+	frames, err := p.Frames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := 18.5
+	exact := 0.0
+	_, err = p.AddFrameClimate(climate.Snapshot{
+		FrameID: frames[0].ID, Revision: frames[0].Revision, RetrievedAt: "2026-12-06T00:00:00Z",
+		RecordedDate: frames[0].Answer.RecordedDate, Latitude: frames[0].Answer.Place.Lat,
+		Longitude: frames[0].Answer.Place.Lon, PointSource: "coordinates",
+		PointUncertaintyKm: &exact, Status: "partial",
+		Sources: []climate.Source{{
+			Dataset: "GPM IMERG Final", Version: "V07", Provider: "NASA GES DISC",
+			Resolution: "0.1°, 30-minute", Attribution: "NASA GPM IMERG", License: "NASA data",
+			Status: "available",
+		}},
+		Measurements: []climate.Measurement{{
+			Key: "precip_24h", Label: "Precipitation, previous full day", Value: &value, Unit: "mm",
+			Period: "complete local calendar day before recording date", Source: "GPM IMERG Final",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	res, err := WriteVideoFrames(p, filepath.Join(t.TempDir(), "video_frames"))
 	if err != nil {
 		t.Fatal(err)
@@ -170,6 +196,13 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 		t.Fatalf("%d rows", len(rows))
 	}
 	first, second, other := rows[0], rows[1], rows[2]
+	climateRows := readCSV(t, filepath.Join(res.Dir, FrameClimateCSV))
+	if len(climateRows) != 1 || climateRows[0]["frame_id"] != strconv.FormatInt(frames[0].ID, 10) ||
+		climateRows[0]["metric_key"] != "precip_24h" || climateRows[0]["value"] != "18.500" ||
+		climateRows[0]["dataset"] != "GPM IMERG Final" || climateRows[0]["observation_id"] == "" ||
+		climateRows[0]["point_source"] != "coordinates" || climateRows[0]["point_uncertainty_km"] != "0.0" {
+		t.Fatalf("frame climate export: %v", climateRows)
+	}
 	if first["site_id"] != second["site_id"] || first["site_position"] != "1" || second["site_position"] != "2" ||
 		first["recorded_date"] != "2019-03-17" || second["days_since_previous_in_site"] != "3" {
 		t.Fatalf("the site's sequence: %v / %v", first, second)
@@ -278,7 +311,7 @@ func TestFramesOfOneSiteOnDifferentDaysComeOutAsOneSequence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(b, &side); err != nil || side.SchemaVersion != annotation.SchemaVersion() || len(side.Files) != 5 {
+	if err := json.Unmarshal(b, &side); err != nil || side.SchemaVersion != annotation.SchemaVersion() || len(side.Files) != 6 {
 		t.Fatalf("sidecar = %s, %v", b, err)
 	}
 	if h, err := hashFile(filepath.Join(res.Dir, FramesCSV)); err != nil || h.SHA256 != side.Files[0].SHA256 {

@@ -274,6 +274,55 @@ export interface AccountProfile {
   unread: UnreadProject[]
 }
 
+export interface ClimateSource {
+  dataset: string
+  version: string
+  provider: string
+  resolution: string
+  attribution: string
+  license: string
+  status: string
+  reason: string
+}
+
+export interface ClimateMeasurement {
+  key: string
+  label: string
+  value: number | null
+  unit: string
+  period: string
+  source: string
+  reason: string
+}
+
+export interface ClimateSnapshot {
+  frame_id: number
+  revision: number
+  recorded_date: string
+  recorded_time: string
+  date_source: string
+  latitude: number | null
+  longitude: number | null
+  point_source: string
+  km_stated: number | null
+  km_reference: string
+  km_zero: number | null
+  point_uncertainty_km: number | null
+  retrieved_at: string
+  timezone: string
+  status: string
+  reason: string
+  sources: ClimateSource[]
+  measurements: ClimateMeasurement[]
+}
+
+export interface FrameClimateObservation {
+  id: number
+  frame_id: number
+  revision: number
+  snapshot: ClimateSnapshot
+}
+
 export interface NewProject {
   dir: string
   name: string
@@ -394,6 +443,9 @@ export interface VideoState {
   reserve: Reference
   boundaries: Reference
   export_dir: string
+  /** the road km of local km 0, used to turn a video's km into a point */
+  km_zero: number
+  km_zero_default: number
 }
 
 export interface NewVideoProject {

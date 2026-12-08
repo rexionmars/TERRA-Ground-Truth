@@ -153,6 +153,20 @@ ALTER TABLE frame_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
 	// 9: a stuck vehicle can link the vehicle that pulled it. Older builds
 	// must refuse to rewrite those annotations.
 	`SELECT 1;`,
+	// 10: climate retrievals are append-only snapshots linked to the saved
+	// frame and its answer revision; refreshing never rewrites an observation.
+	`CREATE TABLE frame_climate (
+  id INTEGER PRIMARY KEY,
+  frame_id INTEGER NOT NULL REFERENCES frame (id),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  retrieved_at TEXT NOT NULL,
+  snapshot TEXT NOT NULL
+);
+CREATE INDEX frame_climate_frame ON frame_climate (frame_id, id);
+CREATE TRIGGER frame_climate_no_update BEFORE UPDATE ON frame_climate
+BEGIN SELECT RAISE(ABORT, 'frame climate observations only receive additions'); END;
+CREATE TRIGGER frame_climate_no_delete BEFORE DELETE ON frame_climate
+BEGIN SELECT RAISE(ABORT, 'frame climate observations only receive additions'); END;`,
 }
 
 // schemaVersion is the version this build of the application writes.

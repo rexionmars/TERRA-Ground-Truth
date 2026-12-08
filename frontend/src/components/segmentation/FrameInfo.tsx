@@ -2,6 +2,8 @@ import type { ReactNode } from "react"
 import type { FrameFormState } from "@/components/FrameForm"
 import { CaretDown } from "@/components/icons"
 import { formatCount, formatNumber, formatTime } from "@/lib/format"
+import { parseLocalKm, suggestSiteLabel } from "@/lib/videoFrame"
+import { FrameClimatePanel } from "@/components/FrameClimatePanel"
 import type {
   AccountUser,
   Frame,
@@ -26,6 +28,7 @@ export function FrameInfo({
   videos,
   sites,
   imageSize,
+  kmZero,
 }: {
   frame: Frame | null
   accountUser: AccountUser | null
@@ -34,6 +37,7 @@ export function FrameInfo({
   videos: VideoRow[]
   sites: Site[]
   imageSize: Size | null
+  kmZero: number | null
 }) {
   const video = form.videoId !== null ? videos.find((v) => v.id === form.videoId) : null
   const url = video?.url ?? form.newVideo.url
@@ -45,18 +49,15 @@ export function FrameInfo({
   const size = imageSize ?? frameSize
 
   const precision = optionLabel(lists.precisions, place.precision)
-  const km =
-    place.precision === "exact_km"
-      ? place.km !== null
-        ? `km ${formatNumber(place.km, 1)}`
-        : "Not set"
-      : ""
+  const kmTyped = parseLocalKm(form.kmText)
+  const kmValue = place.km ?? kmTyped
+  const km = kmValue !== null ? `km ${formatNumber(kmValue, 1)}` : ""
   const kmReference =
-    place.precision === "exact_km" && place.km_reference !== ""
+    kmValue !== null && place.km_reference !== ""
       ? optionLabel(lists.km_references, place.km_reference)
       : ""
-  const stretch =
-    place.precision === "stretch"
+  const direction =
+    place.stretch_from !== "" || place.stretch_to !== ""
       ? `${place.stretch_from || "?"} to ${place.stretch_to || "?"}`
       : ""
   const municipalities =
@@ -65,7 +66,14 @@ export function FrameInfo({
     frame?.site_label ||
     (form.siteId !== null
       ? (sites.find((s) => s.id === form.siteId)?.label ?? `site ${form.siteId}`)
-      : form.newSiteLabel.trim())
+      : form.newSiteLabel.trim() ||
+        suggestSiteLabel(
+          {
+            ...place,
+            km: kmTyped,
+          },
+          form.municipalities
+        ))
   const published = video
     ? [video.platform, video.published_as_shown || video.published_date]
         .filter(Boolean)
@@ -96,7 +104,12 @@ export function FrameInfo({
           <Row label="Precision" value={precision} />
           {km && <Row label="Km" value={km} mono />}
           {kmReference && <Row label="Km counted" value={kmReference} />}
-          {stretch && <Row label="Stretch" value={stretch} />}
+          {direction && (
+            <Row
+              label={place.precision === "stretch" ? "Stretch" : "Direction"}
+              value={direction}
+            />
+          )}
           {place.lon !== null && place.lat !== null && (
             <Row
               label="Coordinates"
@@ -177,6 +190,11 @@ export function FrameInfo({
               />
             )}
           </dl>
+        </Fold>
+      )}
+      {frame && (
+        <Fold title="Climate and environment">
+          <FrameClimatePanel frame={frame} kmZero={kmZero} />
         </Fold>
       )}
       <Fold title="Screen answers">
