@@ -8,13 +8,10 @@
   frontend/src/index.css and docs/DESIGN.md in TERRA's repository. A change to
   one of them is made in TERRA first and copied here, or the two drift apart.
 
-  The greys are the exception, tried here before TERRA: a warm neutral built
-  from the panel's ground, 31 31 30 (OKLCH hue 106.5, chroma 0.002). Every
-  step keeps its OKLCH distance from the panel in TERRA's ramp, so the grounds
-  sit 0.008 darker than TERRA's, and the lines and the text keep TERRA's
-  lightness. So little chroma that the accent and the data stay the only
-  colour on screen. The ratios quoted beside the ramp are measured on these
-  values (WCAG 2.x). The
+  The greys are the exception, tried here before TERRA: a warm neutral ramp
+  with the panel ground at RGB 23 23 23. The slight warmth keeps the accent
+  and the data as the only colours on screen. The ratios quoted beside the
+  ramp are measured on these values (WCAG 2.x). The
   categorical colours on the map and on the answers are Okabe and Ito's
   (lib/palette.ts, CATEGORY_COLORS), as TERRA's are, and every use of one also
   carries a label or a shape.
@@ -29,7 +26,7 @@
   --p-sunk: 12 12 11;
   --p-ink: 18 18 17;
   --p-control: 25 25 24;
-  --p-surface: 31 31 30;
+  --p-surface: 23 23 23;
   --p-head: 37 37 36;
   --p-surface-raised: 48 48 47;
   /* The strong line clears 3:1 on every surface (3.58 on the raised one); never text. */
@@ -39,30 +36,26 @@
   /* Clears 4.5:1 on the raised surface (4.75): a text colour, never a ground. */
   --p-muted: 155 155 154;
   /*
-    The accent is a fill, a focus ring and an active state. A filled accent
-    takes the ink as its label (6.64; white measures 2.82). Text that has to
-    read as the accent uses the quiet tone, which clears 4.5 on every surface
-    (4.90 on the raised one).
+    The blue accent is a fill, a focus ring and an active state. A filled accent
+    takes the ink as its label (6.00). Text that has to read as the accent uses
+    the quiet tone, which clears 4.5 on every surface (5.97 on the raised one).
   */
-  --p-accent: 252 111 32;
-  --p-accent-quiet: 255 116 40;
+  --p-accent: 33 150 243;
+  --p-accent-quiet: 100 181 246;
   /*
-    The plate of a chosen answer, under an edge of the accent at 80 %. Tried
-    here before TERRA, whose plate is 74 33 13: the accent's hue at an OKLCH
-    chroma of 0.045, so it reads less brown, at a lightness that keeps the
-    muted tone on it legible (4.51; the label 8.54). The edge measures 4.47
-    against the panel and 3.58 against the raised surface; at 55 % it fell
-    under 3:1, and the choice was told by hue alone.
+    The plate of a chosen answer, with an 80 % blue edge. The text on the
+    plate clears 4.5 (7.85); the edge clears 3:1 on the panel (3.84) and the
+    raised surface (3.23).
   */
-  --p-accent-dim: 72 45 33;
+  --p-accent-dim: 18 60 90;
 
-  /* The window's ground: the frame around the card, and the rail on it. */
+  /* The window's ground: the frame around the card and the rail. */
   --s-app: rgb(var(--p-sunk));
   /*
     The card the frame holds, a step above the frame so the pieces the frame
     reaches into its corners are seen; the panels are laid on it.
   */
-  --s-field: rgb(var(--p-ink));
+  --s-field: rgb(23 23 23);
   /* Sunken into a surface: an input well, the frame a picture is drawn in. */
   --s-sunk: rgb(var(--p-ink));
   /* A control at rest on a surface. */
@@ -494,70 +487,80 @@
   }
 }
 
-/*
-  A message in the corner, tried here before TERRA, whose toast is a plate lit
-  from its left with the status mark in a halo. It is drawn from this
-  window's own shapes: a tab in the colour of its kind rises from the plate's
-  top left, its side falling as the frame's pieces fall (lib/toastTab.ts),
-  and names the kind in the mono capitals of a section's label; the colour
-  runs on along the plate's top edge and is gone by the middle. The plate is
-  the window's darkest ground, so the words keep their full contrast (12.75
-  on the ink), and the label is the ink on the colour (8.90 on the error's
-  pink, the least of the three). One property per kind, --toast-status,
-  feeds them all.
-*/
+/* A compact status card; each kind is named by its icon, label and accent. */
 .toast {
   --toast-status: var(--muted-foreground);
-  width: 24rem;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 1.5rem;
+  align-items: start;
+  gap: 0.75rem;
+  width: 22rem;
   max-width: calc(100vw - 2rem);
+  padding: 0.75rem;
+  border: 1px solid rgb(var(--p-line) / 0.42);
+  border-left: 2px solid var(--toast-status);
+  border-radius: var(--radius-md);
+  background: var(--s-panel);
   color: var(--foreground);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.42);
+  animation: toast-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.toast-tab {
+.toast-icon {
   display: flex;
-  width: max-content;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--p-surface-raised) / 0.35);
+  color: var(--toast-status);
+}
+
+.toast-copy {
+  min-width: 0;
+  padding-top: 0.0625rem;
 }
 
 .toast-kind {
-  display: flex;
-  align-items: center;
-  padding: 0 0.15rem 0 0.75rem;
-  border-top-left-radius: var(--radius-sm);
-  background: var(--toast-status);
-  color: rgb(var(--p-ink));
+  margin: 0 0 0.25rem;
+  color: var(--toast-status);
   font-family: var(--font-mono);
-  font-size: var(--text-meta);
+  font-size: var(--text-micro);
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 
-/* Half a pixel under the label, or a seam of what is behind shows between them. */
-.toast-tab svg {
-  margin-left: -0.5px;
-  fill: var(--toast-status);
+.toast-message {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-.toast-plate {
-  position: relative;
-  padding: 0.75rem 2.25rem 0.75rem 0.75rem;
-  border: 1px solid rgb(var(--p-line) / 0.55);
-  border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
-  background: linear-gradient(180deg, rgb(var(--p-ink)), rgb(var(--p-sunk)));
-  box-shadow:
-    0 18px 44px rgb(0 0 0 / 0.5),
-    inset 0 1px 0 rgb(255 255 255 / 0.04);
+.toast-dismiss {
+  margin-top: -0.125rem;
 }
 
-/* The tab's colour along the plate's top edge, over the line, gone by the middle. */
-.toast-plate::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  width: 55%;
-  height: 1px;
-  background: linear-gradient(90deg, var(--toast-status), transparent);
+.toast-no-dismiss {
+  grid-template-columns: 2rem minmax(0, 1fr);
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
 }
 
 .toast-success {

@@ -256,6 +256,14 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   picture it was made from never enters the project. The tool is not offered for a saved
   frame, whose image cannot change. The blurred box is still the annotator's to tick,
   once every face and plate is covered.
+- **The frame inspection form** (`components/FrameForm.tsx`) gives the video image its own
+  main pane and keeps place, recording and climate, and road observations in a single
+  scrolling inspector beside it. Recording date and time are grouped separately from
+  climate retrievals, so reanalysis values are not mistaken for what the video shows. A
+  test-period confirmation stays with recording details rather than spanning the form
+  footer. A compact summary below the image shows recording time, road labels and the
+  segmentation count. The image preview scales to 560 CSS pixels high, and saved images
+  use a solid frame rather than a drop-zone border.
 - **The workspace** (`pages/FrameWorkspace.tsx`) opens from the frame's image. It draws the
   classes of the field sheet grouped, with a hue per group and a tone per class; vehicles
   include ATVs and people have their own group. Every mark carries a label with its id and
@@ -271,10 +279,11 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   version 1 holds each instance's class and image-pixel polygon, box or brush strokes;
   version 2 can also hold a vehicle's stuck/passing outcome, passing difficulty, and one or
   more recovery interventions for a stuck vehicle; version 3 can link a stuck vehicle to the
-  segmented vehicle that pulled it. Right-clicking a segmented vehicle opens these choices
-  in the workspace. An ATV cannot be linked as pulling a loaded truck; other vehicle pairs
-  are not restricted. Each `frame_history` answer retains that revision's set, and opening a
-  saved frame restores its instances and assessments.
+  segmented vehicle that pulled it. Right-clicking any segmented instance opens its delete
+  and deselect actions; right-clicking a vehicle also opens its outcome and recovery choices.
+  An ATV cannot be linked as pulling a loaded truck; other vehicle pairs are not restricted.
+  Each `frame_history` answer retains that revision's set, and opening a saved frame
+  restores its instances and assessments.
 - **The form in progress** (including unsaved segmentations) is written to `frame-draft.json` 0.4 s after each change, through
   a rename, and read when the page opens; the page writes nothing until it has read it, so
   a draft that could not be read is never replaced by a blank form. Before writing,
@@ -483,21 +492,19 @@ The dark theme's ramp, roles, type scale and radii (`src/index.css`), its button
 dialog (`components/ui.tsx`), its icons (`components/icons.tsx`: KDE's Breeze glyphs,
 LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headings, Inter,
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
-`docs/DESIGN.md`. A change to a token is made in TERRA first and copied here, except the
-greys, which are tried here first: a warm neutral built from the panel's ground, 31 31 30,
-each step as far from the panel as TERRA's (`src/index.css` says how they were made). The
-messages in the corner (`Toast` in `components/ui.tsx`) are tried here first too, drawn from
-this window's own shapes: a tab in the colour of the kind rises from the plate's top left
-with the side the frame's pieces fall at (`lib/toastTab.ts`), names the kind in a section
-label's mono capitals, and runs its colour along the plate's top edge; `info` takes a blue
-TERRA does not have. The fonts are bundled from `@fontsource-variable`; climate requests
-are made only when an annotator explicitly asks for them.
+`docs/DESIGN.md`. The primary accent is blue here; the amber warning remains reserved for
+warnings. Other token changes are made in TERRA first and copied here, except the greys,
+which are tried here first: a warm neutral ramp with a panel ground of RGB 23 23 23
+(`src/index.css`). The corner messages (`Toast` in `components/ui.tsx`) are compact status
+cards with a labelled icon, a narrow tone-coloured edge and a dismiss control; reduced
+motion disables their entrance animation. The fonts are bundled from `@fontsource-variable`;
+climate requests are made only when an annotator explicitly asks for them.
 
 - **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is. The window
   opens maximised, the green button's zoom, which keeps the menu bar and the Dock in reach
   and gives the image and the answers the width the layout was drawn for; fullscreen would
   hide both. The page draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of
-  the window's ground (`app`, #0C0E12) around one card a step lighter (`field`, #111418),
+  the window's ground (`app`, #0C0E12) around one card a step lighter (`field`, #171717),
   8 px at the top, the right and the foot, with the rail as its left side. The frame
   reaches 32 pt down into the card's top corners, in TERRA's construction
   (`lib/frameCorners.ts`, copied with its tests): sides falling at 60 degrees, a convex
