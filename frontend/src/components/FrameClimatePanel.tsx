@@ -71,25 +71,29 @@ export function FrameClimatePanel({
     )
 
   return (
-    <div className="space-y-3 text-label">
+    <div className="space-y-2.5 text-label">
       {frame ? (
         <>
-          <p className="text-muted-foreground">
-            Open-Meteo estimates; NASA precipitation requires the Earthdata token.
-          </p>
+          <details className="text-meta text-muted-foreground">
+            <summary className="cursor-pointer">About climate data</summary>
+            <p className="mt-1">
+              Open-Meteo provides estimates. NASA precipitation requires an Earthdata
+              token saved in Settings.
+            </p>
+          </details>
           <Button
             size="dense"
             disabled={busy || loading}
             onClick={() => void refresh()}
           >
             {busy
-              ? "Retrieving…"
+              ? "Fetching…"
               : observation && inputsMatch
-                ? "Refresh climate data"
-                : "Fetch climate data"}
+                ? "Refresh data"
+                : "Fetch data"}
           </Button>
           {loading ? (
-            <p className="text-muted-foreground">Loading saved result…</p>
+            <p className="text-meta text-muted-foreground">Loading…</p>
           ) : observation ? (
             inputsMatch ? (
               <ClimateReadout
@@ -113,7 +117,7 @@ export function FrameClimatePanel({
               </div>
             )
           ) : (
-            <p className="text-muted-foreground">No climate data yet.</p>
+            <p className="text-meta text-muted-foreground">Not fetched.</p>
           )}
           {error && (
             <p role="alert" className="text-destructive-quiet">
@@ -155,7 +159,7 @@ function ClimateReadout({
       : ""
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <div className="space-y-1 rounded-sm border border-border bg-sunk p-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span
@@ -167,31 +171,23 @@ function ClimateReadout({
             {statusLabel(snapshot.status)}
           </span>
           <span className="text-meta text-muted-foreground">
-            Obs. {observation.id} · rev. {observation.revision}
-            {reused ? " · inputs unchanged" : ""}
+            Rev. {observation.revision}
+            {reused ? " · reused" : ""}
           </span>
         </div>
         <p className="text-meta text-foreground">
           Retrieved {formatTime(snapshot.retrieved_at)}
           {snapshot.timezone ? ` · ${snapshot.timezone}` : ""}
         </p>
-        {coordinates && (
-          <p className="text-meta text-muted-foreground">
-            {pointSource} · {coordinates}
-          </p>
-        )}
-        {time === "Unknown" && (
-          <p className="text-meta text-muted-foreground">Recording time unknown</p>
-        )}
         <details className="pt-1 text-meta">
-          <summary className="cursor-pointer text-muted-foreground">
-            Observation details
-          </summary>
+          <summary className="cursor-pointer text-muted-foreground">Provenance</summary>
           <div className="mt-1 space-y-0.5 text-muted-foreground">
+            <p>Observation {observation.id}</p>
             <p>
               Recorded {date} at {time}
             </p>
             <p>Point source: {pointSource}</p>
+            {coordinates && <p>{coordinates}</p>}
             {snapshot.km_zero !== null && (
               <p>Local KM 0: road km {formatNumber(snapshot.km_zero, 1)}</p>
             )}
@@ -212,7 +208,7 @@ function ClimateReadout({
           Climate data could not be retrieved: {snapshot.reason}
         </p>
       )}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {snapshot.sources.map((source) => {
           const measurements = snapshot.measurements.filter(
             (measurement) => measurement.source === source.dataset
@@ -220,7 +216,7 @@ function ClimateReadout({
           return (
             <section
               key={`${source.provider}:${source.dataset}`}
-              className="space-y-2 rounded-sm border border-border p-2.5"
+              className="space-y-1.5 rounded-sm border border-border p-2"
             >
               <header className="flex flex-wrap items-center justify-between gap-1">
                 <h3 className="text-label font-medium text-foreground">
@@ -252,21 +248,13 @@ function ClimateReadout({
                       {time === "Unknown" ? "Daily summary" : "Hourly estimate"}
                     </p>
                   )}
-                  {source.status === "available" &&
-                    measurements.some((measurement) => measurement.value === null) && (
-                      <p className="text-meta text-muted-foreground">
-                        {measurements.every((measurement) => measurement.value === null)
-                          ? "No values returned for this period."
-                          : "Some variables have no value for this period."}
-                      </p>
-                    )}
                   {source.status === "available" ||
                   measurements.some((measurement) => measurement.value !== null) ? (
-                    <dl className="grid grid-cols-2 gap-2">
+                    <dl className="grid grid-cols-2 gap-1.5">
                       {measurements.map((measurement) => (
                         <div
                           key={measurement.key}
-                          className="min-w-0 rounded-sm bg-sunk px-2 py-1.5"
+                          className="min-w-0 rounded-sm bg-sunk px-2 py-1"
                         >
                           <dt className="text-meta text-muted-foreground">
                             {measurementLabel(measurement.key, measurement.label)}
@@ -325,7 +313,7 @@ function statusLabel(status: string): string {
     case "available":
       return "Available"
     case "partial":
-      return "Partial results"
+      return "Partial"
     case "unavailable":
       return "Unavailable"
     case "not queried":

@@ -4,7 +4,7 @@ import { ImageSquare } from "@/components/icons"
 import type { Instance } from "@/lib/annotations"
 import { fitViewport, type Size } from "@/lib/viewport"
 
-const PREVIEW_MAX_HEIGHT = 360
+const PREVIEW_MAX_HEIGHT = 560
 const NO_SELECTION = null
 
 export function FrameAnnotationPreview({
@@ -109,7 +109,7 @@ export function FrameAnnotationPreview({
         <img
           src={src}
           alt="The frame"
-          className="max-h-[360px] w-full object-contain"
+          className="max-h-[560px] w-full object-contain"
           onLoad={onImageLoad}
         />
       )}

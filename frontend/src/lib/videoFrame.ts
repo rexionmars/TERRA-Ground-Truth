@@ -248,7 +248,7 @@ export function missingForSave(
     }
   }
   if (s.needsAcceptance && !d.accept_test_period)
-    out.push("keeping it as a frame of the test years (tick the box above)")
+    out.push("confirmation of the test-period frame (Recording & environment section)")
   return out
 }
 

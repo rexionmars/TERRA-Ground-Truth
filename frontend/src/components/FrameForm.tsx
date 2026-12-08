@@ -237,10 +237,23 @@ const DROP_TARGET = { "--wails-drop-target": "drop" } as CSSProperties
 const RESERVED_NOTICE =
   "This place is in a reserved municipality: the frame is not kept and nothing about it is stored. The place has been cleared."
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  children,
+  className,
+}: {
+  title: string
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <section className="flex flex-col gap-3 border-b border-border px-4 py-4 last:border-b-0">
-      <h3 className="eyebrow">{title}</h3>
+    <section
+      className={cn(
+        "flex flex-col gap-2.5 border-b border-border px-3 py-3 last:border-b-0",
+        className
+      )}
+    >
+      <h3 className="text-label font-semibold text-foreground">{title}</h3>
       {children}
     </section>
   )
@@ -287,6 +300,7 @@ export function FrameForm({
   const [preview, setPreview] = useState("")
   const [busy, setBusy] = useState(false)
   const formRef = useRef(form)
+  const contentRef = useRef<HTMLDivElement>(null)
   formRef.current = form
   const set = (patch: Partial<FrameFormState>) => onChange({ ...form, ...patch })
   const setAnswer = (patch: Partial<FrameAnswer>) =>
@@ -416,7 +430,6 @@ export function FrameForm({
     }, true)
     return () => OnFileDropOff()
   }, [])
-
   const chooseImage = async () => {
     try {
       const path = await api.pickFrameImage()
@@ -526,576 +539,699 @@ export function FrameForm({
   const kmBad = form.kmText.trim() !== "" && parseLocalKm(form.kmText) === null
   const missing = missingForSave(draft(form), { isNew, placeOK, needsAcceptance })
   const canSave = !busy && missing.length === 0
+  const mechanismLabel =
+    lists.mechanisms.find((option) => option.id === form.answer.mechanism)?.label ??
+    "Not set"
+  const surfaceLabel =
+    lists.surfaces.find((option) => option.id === form.answer.surface)?.label ??
+    "Not set"
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-2">
-      {/* where the frame is from */}
-      <div className="panel-scroll min-h-0 overflow-y-auto border-r border-border">
-        <Section title="Video">
-          {isNew ? (
-            <>
-              <Field label="Video">
-                <select
-                  className={inputClass}
-                  value={form.videoId ?? ""}
-                  onChange={(e) =>
-                    set({
-                      videoId: e.target.value === "" ? null : Number(e.target.value),
-                    })
-                  }
-                >
-                  <option value="">A video not in the project yet</option>
-                  {videos.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.url}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {form.videoId === null && (
-                <>
-                  <Field label="Address of the video">
-                    <input
-                      className={inputClass}
-                      placeholder="https://youtu.be/…"
-                      value={form.newVideo.url}
-                      onChange={(e) =>
-                        set({ newVideo: { ...form.newVideo, url: e.target.value } })
-                      }
-                      onBlur={() =>
-                        void api.videoPlatform(form.newVideo.url).then((p) => {
-                          if (p && !formRef.current.newVideo.platform)
-                            onChange({
-                              ...formRef.current,
-                              newVideo: { ...formRef.current.newVideo, platform: p },
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(21rem,0.8fr)]">
+        <div className="panel-scroll min-h-0 overflow-y-auto">
+          <Section title="Visual evidence" className="min-h-full">
+            <div className="flex min-h-full min-w-0 flex-col gap-3">
+              <div className="flex min-w-0 items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-3">
+                  {isNew ? (
+                    <>
+                      <Field label="Video">
+                        <select
+                          className={inputClass}
+                          value={form.videoId ?? ""}
+                          onChange={(e) =>
+                            set({
+                              videoId:
+                                e.target.value === "" ? null : Number(e.target.value),
                             })
-                        })
-                      }
-                    />
-                  </Field>
-                  <Choices
-                    label="Platform"
-                    options={lists.platforms}
-                    value={form.newVideo.platform}
-                    onChange={(p) =>
-                      set({ newVideo: { ...form.newVideo, platform: p } })
-                    }
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field
-                      label="Publication date as shown"
-                      hint="As the page writes it."
-                    >
-                      <input
-                        className={inputClass}
-                        placeholder="Apr 25, 2026"
-                        value={form.newVideo.published_as_shown}
-                        onChange={(e) =>
-                          set({
-                            newVideo: {
-                              ...form.newVideo,
-                              published_as_shown: e.target.value,
-                            },
-                          })
-                        }
-                      />
-                    </Field>
-                    <Field
-                      label="Publication date"
-                      hint="2026-04-25, 25/04/2026 or unknown."
-                    >
+                          }
+                        >
+                          <option value="">A video not in the project yet</option>
+                          {videos.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.url}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {form.videoId === null && (
+                        <>
+                          <Field label="Address of the video">
+                            <input
+                              className={inputClass}
+                              placeholder="https://youtu.be/…"
+                              value={form.newVideo.url}
+                              onChange={(e) =>
+                                set({
+                                  newVideo: { ...form.newVideo, url: e.target.value },
+                                })
+                              }
+                              onBlur={() =>
+                                void api.videoPlatform(form.newVideo.url).then((p) => {
+                                  if (p && !formRef.current.newVideo.platform)
+                                    onChange({
+                                      ...formRef.current,
+                                      newVideo: {
+                                        ...formRef.current.newVideo,
+                                        platform: p,
+                                      },
+                                    })
+                                })
+                              }
+                            />
+                          </Field>
+                          <Choices
+                            label="Platform"
+                            options={lists.platforms}
+                            value={form.newVideo.platform}
+                            onChange={(p) =>
+                              set({ newVideo: { ...form.newVideo, platform: p } })
+                            }
+                          />
+                          <div className="grid grid-cols-2 gap-3">
+                            <Field
+                              label="Publication date as shown"
+                              hint="As the page writes it."
+                            >
+                              <input
+                                className={inputClass}
+                                placeholder="Apr 25, 2026"
+                                value={form.newVideo.published_as_shown}
+                                onChange={(e) =>
+                                  set({
+                                    newVideo: {
+                                      ...form.newVideo,
+                                      published_as_shown: e.target.value,
+                                    },
+                                  })
+                                }
+                              />
+                            </Field>
+                            <Field
+                              label="Publication date"
+                              hint="2026-04-25, 25/04/2026 or unknown."
+                            >
+                              <input
+                                className={cn(
+                                  inputClass,
+                                  form.publishedText.trim() !== "" &&
+                                    normalizeDate(form.publishedText) === null &&
+                                    "border-warning"
+                                )}
+                                value={form.publishedText}
+                                onChange={(e) => set({ publishedText: e.target.value })}
+                              />
+                            </Field>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button size="dense" onClick={() => void hashCopy()}>
+                              Saved copy…
+                            </Button>
+                            <span className="telemetry min-w-0 truncate text-meta text-muted-foreground">
+                              {form.newVideo.file_sha256
+                                ? `SHA-256 ${form.newVideo.file_sha256.slice(0, 16)}…`
+                                : "no saved copy; only its hash is kept"}
+                            </span>
+                          </div>
+                          <details className="text-meta text-muted-foreground">
+                            <summary className="cursor-pointer">
+                              Recording privacy
+                            </summary>
+                            <p className="mt-1">
+                              Do not include uploader or people&apos;s names, or
+                              transcribe speech.
+                            </p>
+                          </details>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    video && (
+                      <div className="flex min-w-0 items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-meta text-foreground">
+                            {video.platform} · published{" "}
+                            {video.published_as_shown || video.published_date}
+                          </p>
+                          <p className="telemetry truncate text-meta text-muted-foreground">
+                            {video.url}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="eyebrow text-muted-foreground">VIDEO TIME</p>
+                          <p className="telemetry text-label text-foreground">
+                            {form.offsetText}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  )}
+                  {isNew && (
+                    <Field label="Time in the video">
                       <input
                         className={cn(
                           inputClass,
-                          form.publishedText.trim() !== "" &&
-                            normalizeDate(form.publishedText) === null &&
-                            "border-warning"
+                          "w-32",
+                          offsetBad && "border-warning"
                         )}
-                        value={form.publishedText}
-                        onChange={(e) => set({ publishedText: e.target.value })}
+                        placeholder="1:23:45"
+                        value={form.offsetText}
+                        onChange={(e) => set({ offsetText: e.target.value })}
                       />
                     </Field>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button size="dense" onClick={() => void hashCopy()}>
-                      Saved copy…
-                    </Button>
-                    <span className="telemetry min-w-0 truncate text-meta text-muted-foreground">
-                      {form.newVideo.file_sha256
-                        ? `SHA-256 ${form.newVideo.file_sha256.slice(0, 16)}…`
-                        : "no saved copy; only its hash is kept"}
-                    </span>
-                  </div>
-                  <p className="text-meta text-muted-foreground">
-                    No uploader name, no names of people and no transcribed speech are
-                    recorded, here or in any note.
-                  </p>
-                </>
-              )}
-            </>
-          ) : (
-            video && (
-              <p className="text-label text-foreground">
-                <span className="select-text">{video.url}</span>
-                <span className="block text-meta text-muted-foreground">
-                  {video.platform}, published{" "}
-                  {video.published_as_shown || video.published_date}
-                </span>
-              </p>
-            )
-          )}
-          <Field label="Time in the video" hint="1:23 or 1:02:03.">
-            <input
-              className={cn(inputClass, "w-32", offsetBad && "border-warning")}
-              value={form.offsetText}
-              disabled={!isNew}
-              onChange={(e) => set({ offsetText: e.target.value })}
-            />
-          </Field>
-        </Section>
-
-        <Section title="Place">
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              label="From"
-              hint="The place the video names first, e.g. Medicilândia."
-            >
-              <input
-                className={inputClass}
-                placeholder="Medicilândia"
-                value={place.stretch_from}
-                onChange={(e) => setPlace({ stretch_from: e.target.value })}
-                onBlur={(e) => void addStretchEnd(e.target.value)}
-              />
-            </Field>
-            <Field label="To" hint="The direction it goes, e.g. Uruará.">
-              <input
-                className={inputClass}
-                placeholder="Uruará"
-                value={place.stretch_to}
-                onChange={(e) => setPlace({ stretch_to: e.target.value })}
-                onBlur={(e) => void addStretchEnd(e.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="grid grid-cols-[11rem_1fr] gap-3">
-            <Field
-              label="Km as the video gives it"
-              hint="The km the video reports, e.g. 124; not the road line's cumulative km."
-            >
-              <input
-                className={cn(inputClass, kmBad && "border-warning")}
-                inputMode="decimal"
-                value={form.kmText}
-                onChange={(e) => {
-                  const t = e.target.value
-                  onChange({
-                    ...form,
-                    kmText: t,
-                    answer: {
-                      ...form.answer,
-                      place: {
-                        ...place,
-                        km_reference: t.trim() === "" ? "" : place.km_reference,
-                      },
-                    },
-                  })
-                }}
-              />
-            </Field>
-            {form.kmText.trim() !== "" && (
-              <Choices
-                label="Counted"
-                options={lists.km_references}
-                value={place.km_reference}
-                onChange={(r) => setPlace({ km_reference: r })}
-              />
-            )}
-          </div>
-          {kmBad && (
-            <p className="text-label text-warning">The km is a number, e.g. 124.</p>
-          )}
-          {form.kmText.trim() !== "" && place.km_reference === "from_altamira" && (
-            <p className="text-meta text-muted-foreground">
-              The point is found through the project&apos;s local km calibration, in
-              Files of the project; the default puts local km 0, Altamira, at road km
-              2484.4.
-            </p>
-          )}
-          <Field
-            label="Coordinates (optional)"
-            hint="Paste lat, lon from Google Maps when you have them; they locate the point instead of the km."
-          >
-            <input
-              className={cn(inputClass, coordBad && "border-warning")}
-              value={form.coordText}
-              onChange={(e) => readCoordinates(e.target.value)}
-            />
-          </Field>
-          <ChoiceGroup
-            label={
-              place.precision === "stretch"
-                ? "Municipalities the stretch crosses"
-                : "Municipality"
-            }
-            hint={
-              place.lon !== null
-                ? "Found from the coordinates; choose one only to check them."
-                : undefined
-            }
-          >
-            <MunicipalityPicker
-              chosen={form.municipalities}
-              onChange={(m) => set({ municipalities: m })}
-              onReserved={clearReservedPlace}
-            />
-          </ChoiceGroup>
-          <Choices
-            label="Precision of the place"
-            options={lists.precisions}
-            value={place.precision}
-            onChange={(p) =>
-              onChange({
-                ...form,
-                answer: {
-                  ...form.answer,
-                  place: placeForPrecision(place, p as Precision | ""),
-                },
-              })
-            }
-          />
-          {suggestedPrecision !== "unknown" &&
-            suggestedPrecision !== place.precision && (
-              <p className="text-label text-muted-foreground">
-                The fields suggest{" "}
-                {lists.precisions.find((o) => o.id === suggestedPrecision)?.label ??
-                  suggestedPrecision}
-                .{" "}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() =>
-                    onChange({
-                      ...form,
-                      answer: {
-                        ...form.answer,
-                        place: placeForPrecision(place, suggestedPrecision),
-                      },
-                    })
-                  }
-                >
-                  Use it
-                </button>
-              </p>
-            )}
-          {place.precision === "unknown" && (
-            <p className="flex items-start gap-2 text-label text-warning">
-              <Warning className="mt-px size-3.5 shrink-0" />A frame needs the
-              municipality it was filmed in: without it the reserve cannot be checked,
-              so the frame is not kept.
-            </p>
-          )}
-          {checkError && (
-            <p className="text-label text-destructive-quiet">{checkError}</p>
-          )}
-          {check &&
-            !check.reserved &&
-            check.place_error &&
-            place.precision !== "unknown" && (
-              <p className="text-label text-warning">{blocked}</p>
-            )}
-          {placeOK && check?.place && (
-            <p className="flex items-start gap-2 text-label text-foreground">
-              <Check className="mt-px size-3.5 shrink-0 text-success" />
-              <span>
-                {check.place.outside_boundaries
-                  ? "Outside the municipalities of the boundary file, so outside the reserve"
-                  : (check.place.found ?? [])
-                      .map((m) => `${m.name} (${m.state})`)
-                      .join(", ")}
-                {check.place.road_km !== null &&
-                  check.place.road_distance_km !== null && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · road km{" "}
-                      <span className="telemetry">
-                        {formatNumber(check.place.road_km, 1)}
-                      </span>
-                      ,{" "}
-                      <span className="telemetry">
-                        {formatNumber(check.place.road_distance_km, 1)} km
-                      </span>{" "}
-                      from the road line
-                    </span>
                   )}
-              </span>
-            </p>
-          )}
-        </Section>
-
-        <Section title="Image">
-          <div
-            data-frame-drop
-            style={DROP_TARGET}
-            className={cn(
-              "flex min-h-48 items-center justify-center overflow-hidden rounded-md border border-dashed border-line/50 bg-sunk",
-              isNew && !placeOK && "opacity-60"
-            )}
-          >
-            {preview ? (
-              <FrameAnnotationPreview
-                src={preview}
-                instances={annotationInstances}
-                hidden={hiddenAnnotationClasses}
-                onOpen={() => onOpenWorkspace(preview)}
-              />
-            ) : (
-              <p className="max-w-[300px] px-4 text-center text-label text-muted-foreground">
-                {isNew && !placeOK
-                  ? `The image is taken in once the place passes the reserve check. ${blocked}`
-                  : "Drop the frame here or choose it. Blur faces and plates in the workspace before saving: only the blurred image is kept."}
-              </p>
-            )}
-          </div>
-          {isNew && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button disabled={!placeOK} onClick={() => void chooseImage()}>
-                Choose image…
-              </Button>
-              <Button
-                disabled={!placeOK || !form.imagePath || !preview}
-                onClick={() => onOpenWorkspace(preview, "blur")}
-                title="Open the image workspace to blur faces and plates"
-              >
-                Blur faces and plates…
-              </Button>
-              <label className="flex items-center gap-2 text-label text-foreground">
-                <input
-                  type="checkbox"
-                  checked={form.blurred}
-                  disabled={!form.imagePath}
-                  onChange={(e) => set({ blurred: e.target.checked })}
-                />
-                Faces and plates in this image are blurred
-              </label>
+                </div>
+              </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+                <div
+                  data-frame-drop
+                  style={{ ...DROP_TARGET, minHeight: "min(65vh, 560px)" }}
+                  className={cn(
+                    "flex min-h-80 flex-1 items-center justify-center overflow-hidden rounded-md",
+                    isNew
+                      ? "border border-dashed border-line/50 bg-sunk"
+                      : "border border-line/40 bg-black/20",
+                    isNew && !placeOK && "opacity-60"
+                  )}
+                >
+                  {preview ? (
+                    <FrameAnnotationPreview
+                      src={preview}
+                      instances={annotationInstances}
+                      hidden={hiddenAnnotationClasses}
+                      onOpen={() => onOpenWorkspace(preview)}
+                    />
+                  ) : (
+                    <p className="max-w-[300px] px-4 text-center text-label text-muted-foreground">
+                      {isNew && !placeOK
+                        ? blocked
+                        : "Drop or choose an image. Blur faces and plates before saving."}
+                    </p>
+                  )}
+                </div>
+                {isNew && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button disabled={!placeOK} onClick={() => void chooseImage()}>
+                      Choose image
+                    </Button>
+                    <Button
+                      disabled={!placeOK || !form.imagePath || !preview}
+                      onClick={() => onOpenWorkspace(preview, "blur")}
+                      title="Open the image workspace to blur faces and plates"
+                    >
+                      Blur faces & plates
+                    </Button>
+                    <label className="flex items-center gap-2 text-label text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={form.blurred}
+                        disabled={!form.imagePath}
+                        onChange={(e) => set({ blurred: e.target.checked })}
+                      />
+                      Faces and plates blurred
+                    </label>
+                  </div>
+                )}
+                {frame && preview && (
+                  <div className="flex items-center gap-3">
+                    <p
+                      className="telemetry min-w-0 truncate text-meta text-muted-foreground"
+                      title={frame.image.path}
+                    >
+                      {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
+                    </p>
+                  </div>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="min-w-0 rounded-sm border border-line/30 bg-sunk px-2.5 py-2">
+                    <p className="eyebrow text-muted-foreground">Recording</p>
+                    <p className="mt-1 truncate text-label text-foreground">
+                      {form.dateText.trim() || "Not set"} ·{" "}
+                      {form.timeText.trim() || "Not set"}
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-sm border border-line/30 bg-sunk px-2.5 py-2">
+                    <p className="eyebrow text-muted-foreground">Road</p>
+                    <p className="mt-1 truncate text-label text-foreground">
+                      {mechanismLabel} · {surfaceLabel}
+                    </p>
+                  </div>
+                  <div className="min-w-0 rounded-sm border border-line/30 bg-sunk px-2.5 py-2">
+                    <p className="eyebrow text-muted-foreground">Segments</p>
+                    <p className="telemetry mt-1 text-label text-foreground">
+                      {annotationInstances.length}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
-          )}
-          {frame && (
-            <p
-              className="telemetry text-meta text-muted-foreground"
-              title={frame.image.path}
-            >
-              {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
-            </p>
-          )}
-        </Section>
-      </div>
-
-      {/* what the frame shows */}
-      <div className="flex min-h-0 flex-col">
-        <div className="panel-scroll min-h-0 flex-1 overflow-y-auto">
-          <Section title="Site">
-            <Field
-              label="Same site as"
-              hint="The same physical place on the road, so its frames form one sequence. Frames at different points within the same km are one site."
-            >
-              <select
-                className={inputClass}
-                value={form.siteId ?? ""}
-                onChange={(e) =>
-                  set({ siteId: e.target.value === "" ? null : Number(e.target.value) })
-                }
-              >
-                <option value="">A new site</option>
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label} ({s.frames} {s.frames === 1 ? "frame" : "frames"})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {form.siteId === null && (
-              <Field
-                label="Label of the new site"
-                hint={`A short group name, never a person. ${
-                  suggestedSite
-                    ? `Left empty, it is “${suggestedSite}”.`
-                    : "For example “stream crossing at Vila Alvorada”."
-                }`}
-              >
-                <input
-                  className={inputClass}
-                  placeholder={suggestedSite}
-                  value={form.newSiteLabel}
-                  onChange={(e) => set({ newSiteLabel: e.target.value })}
-                />
-              </Field>
-            )}
-            {form.siteId === null && sites.some((s) => s.label === suggestedSite) && (
-              <p className="text-meta text-muted-foreground">
-                “{suggestedSite}” already exists; choose it above to keep the frames in
-                one site.
-              </p>
-            )}
-          </Section>
-
-          <Section title="Recording">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Date" hint="2026-04-16, 16/04/2026 or unknown.">
-                <input
-                  className={cn(inputClass, dateBad && "border-warning")}
-                  value={form.dateText}
-                  onChange={(e) => set({ dateText: e.target.value })}
-                />
-              </Field>
-              <Field label="Time" hint="19:00, 7:00 PM, 19h or unknown.">
-                <input
-                  className={cn(inputClass, timeBad && "border-warning")}
-                  value={form.timeText}
-                  onChange={(e) => set({ timeText: e.target.value })}
-                />
-              </Field>
-            </div>
-            <div className="flex gap-2">
-              <Button size="dense" onClick={() => set({ dateText: UNKNOWN })}>
-                Date unknown
-              </Button>
-              <Button size="dense" onClick={() => set({ timeText: UNKNOWN })}>
-                Time unknown
-              </Button>
-            </div>
-            <Choices
-              label="How the date is known"
-              options={lists.date_sources}
-              value={form.answer.date_source}
-              onChange={(v) => setAnswer({ date_source: v })}
-            />
-          </Section>
-
-          <Section title="Climate and environment">
-            <FrameClimatePanel frame={frame} kmZero={kmZero} />
-          </Section>
-
-          <Section title="Road">
-            <Choices
-              label="Mechanism"
-              options={lists.mechanisms}
-              value={form.answer.mechanism}
-              onChange={(v) => setAnswer({ mechanism: v })}
-            />
-            <Choices
-              label="Surface"
-              options={lists.surfaces}
-              value={form.answer.surface}
-              onChange={(v) => setAnswer({ surface: v })}
-            />
-            <Choices
-              label="Water standing in ruts"
-              options={lists.standing_water}
-              value={form.answer.standing_water}
-              onChange={(v) => setAnswer({ standing_water: v })}
-            />
-            <Choices
-              label="Rut depth, compared with the wheel"
-              options={lists.rut_depths}
-              value={form.answer.rut_depth}
-              onChange={(v) => setAnswer({ rut_depth: v })}
-            />
-          </Section>
-
-          <Section title="Visibility">
-            <Field
-              label="Not visible"
-              hint="What the frame does not show, such as the whole width of the road. No names of people."
-            >
-              <textarea
-                className={cn(inputClass, "h-16 resize-none py-1.5")}
-                value={form.answer.not_visible}
-                onChange={(e) => setAnswer({ not_visible: e.target.value })}
-              />
-            </Field>
-          </Section>
-
-          <Section title="Observations">
-            <Field
-              label="What the video reports around this frame"
-              hint="In your own words: a fall, a vehicle overturning, how the stretch looks or is described, how long it has been like this. No names of people; what someone says is told, not transcribed."
-            >
-              <textarea
-                className={cn(inputClass, "h-28 resize-y py-1.5")}
-                maxLength={4000}
-                value={form.answer.observations ?? ""}
-                onChange={(e) => setAnswer({ observations: e.target.value })}
-              />
-            </Field>
-            <span className="telemetry self-end text-meta text-muted-foreground">
-              {(form.answer.observations ?? "").length} / 4000
-            </span>
           </Section>
         </div>
 
-        <footer className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
-          {testPeriod?.in_test && (
-            <div className="flex flex-col gap-1.5 rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-label text-warning">
-              <span className="flex items-start gap-2">
-                <Warning className="mt-px size-3.5 shrink-0" />
-                This frame falls in the years held out for the test: {testPeriod.reason}
-                .
-              </span>
-              {alreadyAccepted ? (
-                <span className="text-muted-foreground">
-                  Kept with the flag on{" "}
-                  {formatTime(frame?.test_period_accepted_at ?? "")}.
-                </span>
-              ) : (
-                <label className="flex items-center gap-2 text-foreground">
+        <aside className="flex min-h-0 min-w-0 flex-col border-l border-border">
+          <div ref={contentRef} className="panel-scroll min-h-0 flex-1 overflow-y-auto">
+            <Section title="Geographic context">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="From">
                   <input
-                    type="checkbox"
-                    checked={form.acceptTestPeriod}
-                    onChange={(e) => set({ acceptTestPeriod: e.target.checked })}
+                    className={inputClass}
+                    placeholder="Medicilândia"
+                    value={place.stretch_from}
+                    onChange={(e) => setPlace({ stretch_from: e.target.value })}
+                    onBlur={(e) => void addStretchEnd(e.target.value)}
                   />
-                  Keep it, flagged as a frame of the test years
-                </label>
+                </Field>
+                <Field label="To">
+                  <input
+                    className={inputClass}
+                    placeholder="Uruará"
+                    value={place.stretch_to}
+                    onChange={(e) => setPlace({ stretch_to: e.target.value })}
+                    onBlur={(e) => void addStretchEnd(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <div className="grid grid-cols-[11rem_1fr] gap-3">
+                <Field label="Video km">
+                  <input
+                    className={cn(inputClass, kmBad && "border-warning")}
+                    placeholder="e.g. 124"
+                    inputMode="decimal"
+                    value={form.kmText}
+                    onChange={(e) => {
+                      const t = e.target.value
+                      onChange({
+                        ...form,
+                        kmText: t,
+                        answer: {
+                          ...form.answer,
+                          place: {
+                            ...place,
+                            km_reference: t.trim() === "" ? "" : place.km_reference,
+                          },
+                        },
+                      })
+                    }}
+                  />
+                </Field>
+                {form.kmText.trim() !== "" && (
+                  <Choices
+                    label="KM counted from"
+                    options={lists.km_references}
+                    value={place.km_reference}
+                    onChange={(r) => setPlace({ km_reference: r })}
+                  />
+                )}
+              </div>
+              {kmBad && (
+                <p className="text-label text-warning">The km is a number, e.g. 124.</p>
               )}
-            </div>
-          )}
-          {testPeriod && !testPeriod.in_test && (
-            <p className="text-meta text-muted-foreground">
-              Out of the test: {testPeriod.reason}.
-            </p>
-          )}
-          {missing.length > 0 && (
-            <p className="text-label text-warning">
-              To save, still needed: {missing.join("; ")}.
-            </p>
-          )}
-          <div className="flex items-center justify-end gap-2">
-            {frame && (
-              <span className="mr-auto text-meta text-muted-foreground">
-                Revision <span className="telemetry">{frame.revision}</span>, saved{" "}
-                <span className="telemetry">{formatTime(frame.updated_at)}</span>
-              </span>
-            )}
-            {isNew && (
-              <Button disabled={!canSave} onClick={() => void save(true)}>
-                Save and next frame
-              </Button>
-            )}
-            {frame && (
-              <Button
-                disabled={busy}
-                onClick={() => onNextFrom(frame)}
-                title="A new frame with this frame's video, site, date and place"
+              {form.kmText.trim() !== "" && place.km_reference === "from_altamira" && (
+                <details className="text-meta text-muted-foreground">
+                  <summary className="cursor-pointer">
+                    How this KM becomes a map point
+                  </summary>
+                  <p className="mt-1">
+                    The project calibration in Files maps local km 0 to a road km. Its
+                    default is 2484.4.
+                  </p>
+                </details>
+              )}
+              <Field label="Coordinates (optional)">
+                <input
+                  className={cn(inputClass, coordBad && "border-warning")}
+                  placeholder="latitude, longitude"
+                  value={form.coordText}
+                  onChange={(e) => readCoordinates(e.target.value)}
+                />
+              </Field>
+              <ChoiceGroup
+                label={
+                  place.precision === "stretch"
+                    ? "Municipalities the stretch crosses"
+                    : "Municipality"
+                }
+                hint={
+                  place.lon !== null
+                    ? "Found from the coordinates; choose one only to check them."
+                    : undefined
+                }
               >
-                New frame from this video
-              </Button>
-            )}
-            <Button tone="primary" disabled={!canSave} onClick={() => void save(false)}>
-              {isNew ? "Save frame" : "Save changes"}
-            </Button>
+                <MunicipalityPicker
+                  chosen={form.municipalities}
+                  onChange={(m) => set({ municipalities: m })}
+                  onReserved={clearReservedPlace}
+                />
+              </ChoiceGroup>
+              <Choices
+                label="Place precision"
+                options={lists.precisions}
+                value={place.precision}
+                onChange={(p) =>
+                  onChange({
+                    ...form,
+                    answer: {
+                      ...form.answer,
+                      place: placeForPrecision(place, p as Precision | ""),
+                    },
+                  })
+                }
+              />
+              {suggestedPrecision !== "unknown" &&
+                suggestedPrecision !== place.precision && (
+                  <p className="text-meta text-muted-foreground">
+                    <span className="eyebrow mr-1">INFERRED</span>
+                    Suggested:{" "}
+                    {lists.precisions.find((o) => o.id === suggestedPrecision)?.label ??
+                      suggestedPrecision}{" "}
+                    <button
+                      type="button"
+                      className="underline decoration-muted-foreground/50 underline-offset-2 hover:text-foreground"
+                      onClick={() =>
+                        onChange({
+                          ...form,
+                          answer: {
+                            ...form.answer,
+                            place: placeForPrecision(place, suggestedPrecision),
+                          },
+                        })
+                      }
+                    >
+                      Use
+                    </button>
+                  </p>
+                )}
+              {place.precision === "unknown" && (
+                <p className="flex items-start gap-2 text-label text-warning">
+                  <Warning className="mt-px size-3.5 shrink-0" />
+                  Choose a municipality before saving so the reserve can be checked.
+                </p>
+              )}
+              {checkError && (
+                <p className="text-label text-destructive-quiet">{checkError}</p>
+              )}
+              {check &&
+                !check.reserved &&
+                check.place_error &&
+                place.precision !== "unknown" && (
+                  <p className="text-label text-warning">{blocked}</p>
+                )}
+              {placeOK && check?.place && (
+                <p className="flex items-start gap-2 text-label text-foreground">
+                  <Check className="mt-px size-3.5 shrink-0 text-success" />
+                  <span>
+                    {check.place.outside_boundaries
+                      ? "Outside mapped municipalities · outside reserve"
+                      : (check.place.found ?? [])
+                          .map((m) => `${m.name} (${m.state})`)
+                          .join(", ")}
+                    {check.place.road_km !== null &&
+                      check.place.road_distance_km !== null && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · road km{" "}
+                          <span className="telemetry">
+                            {formatNumber(check.place.road_km, 1)}
+                          </span>
+                          ·{" "}
+                          <span className="telemetry">
+                            {formatNumber(check.place.road_distance_km, 1)} km
+                          </span>{" "}
+                          from road line
+                        </span>
+                      )}
+                  </span>
+                </p>
+              )}
+              <div className="border-t border-border pt-3">
+                <Field
+                  label="Same site as"
+                  hint="Frames at the same physical place share a site."
+                >
+                  <select
+                    className={inputClass}
+                    value={form.siteId ?? ""}
+                    onChange={(e) =>
+                      set({
+                        siteId: e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  >
+                    <option value="">A new site</option>
+                    {sites.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} ({s.frames} {s.frames === 1 ? "frame" : "frames"})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {form.siteId === null && (
+                  <Field
+                    label="Label of the new site"
+                    hint={`Never use a person's name. ${
+                      suggestedSite
+                        ? `Leave blank to use “${suggestedSite}”.`
+                        : "For example “stream crossing at Vila Alvorada”."
+                    }`}
+                  >
+                    <input
+                      className={inputClass}
+                      placeholder={suggestedSite}
+                      value={form.newSiteLabel}
+                      onChange={(e) => set({ newSiteLabel: e.target.value })}
+                    />
+                  </Field>
+                )}
+                {form.siteId === null &&
+                  sites.some((s) => s.label === suggestedSite) && (
+                    <p className="text-meta text-muted-foreground">
+                      “{suggestedSite}” already exists; select it above to reuse it.
+                    </p>
+                  )}
+              </div>
+            </Section>
+
+            <Section title="Recording & environment">
+              {testPeriod?.in_test && (
+                <div className="rounded-sm border border-warning/30 bg-warning/5 px-3 py-2">
+                  <p className="text-meta text-foreground">
+                    <span className="mr-1.5 font-semibold text-warning">
+                      Test period
+                    </span>
+                    {testPeriod.reason}.
+                  </p>
+                  {alreadyAccepted ? (
+                    <p className="mt-1 text-meta text-muted-foreground">
+                      Kept with test flag ·{" "}
+                      {formatTime(frame?.test_period_accepted_at ?? "")}
+                    </p>
+                  ) : (
+                    <label className="mt-2 flex items-center gap-2 text-meta text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={form.acceptTestPeriod}
+                        onChange={(e) => set({ acceptTestPeriod: e.target.checked })}
+                      />
+                      Keep in test set
+                    </label>
+                  )}
+                </div>
+              )}
+              {testPeriod && !testPeriod.in_test && (
+                <p className="text-meta text-muted-foreground">
+                  Outside test years · {testPeriod.reason}.
+                </p>
+              )}
+              <div>
+                <p className="eyebrow mb-2 text-muted-foreground">OBSERVED</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Date">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <input
+                        className={cn(
+                          inputClass,
+                          "min-w-0 flex-1",
+                          dateBad && "border-warning"
+                        )}
+                        placeholder="e.g. 2026-04-16"
+                        value={form.dateText}
+                        onChange={(e) => set({ dateText: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        aria-pressed={form.dateText === UNKNOWN}
+                        className={cn(
+                          "shrink-0 text-meta underline-offset-2 hover:underline",
+                          form.dateText === UNKNOWN
+                            ? "text-accent-quiet"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                        onClick={() =>
+                          set({ dateText: form.dateText === UNKNOWN ? "" : UNKNOWN })
+                        }
+                      >
+                        Unknown
+                      </button>
+                    </div>
+                  </Field>
+                  <Field label="Time">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <input
+                        className={cn(
+                          inputClass,
+                          "min-w-0 flex-1",
+                          timeBad && "border-warning"
+                        )}
+                        placeholder="e.g. 19:00"
+                        value={form.timeText}
+                        onChange={(e) => set({ timeText: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        aria-pressed={form.timeText === UNKNOWN}
+                        className={cn(
+                          "shrink-0 text-meta underline-offset-2 hover:underline",
+                          form.timeText === UNKNOWN
+                            ? "text-accent-quiet"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                        onClick={() =>
+                          set({ timeText: form.timeText === UNKNOWN ? "" : UNKNOWN })
+                        }
+                      >
+                        Unknown
+                      </button>
+                    </div>
+                  </Field>
+                </div>
+                <Choices
+                  label="How the date is known"
+                  options={lists.date_sources}
+                  value={form.answer.date_source}
+                  onChange={(v) => setAnswer({ date_source: v })}
+                />
+              </div>
+              <div className="border-t border-border pt-3">
+                <p className="eyebrow mb-2 text-muted-foreground">EXTERNAL DATA</p>
+                <FrameClimatePanel frame={frame} kmZero={kmZero} />
+              </div>
+            </Section>
+
+            <Section title="Road conditions">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                <Choices
+                  label="Mechanism"
+                  options={lists.mechanisms}
+                  value={form.answer.mechanism}
+                  onChange={(v) => setAnswer({ mechanism: v })}
+                />
+                <Choices
+                  label="Surface"
+                  options={lists.surfaces}
+                  value={form.answer.surface}
+                  onChange={(v) => setAnswer({ surface: v })}
+                />
+                <Choices
+                  label="Standing water in ruts"
+                  options={lists.standing_water}
+                  value={form.answer.standing_water}
+                  onChange={(v) => setAnswer({ standing_water: v })}
+                />
+                <Choices
+                  label="Rut depth vs. wheel"
+                  options={lists.rut_depths}
+                  value={form.answer.rut_depth}
+                  onChange={(v) => setAnswer({ rut_depth: v })}
+                />
+              </div>
+              <Field label="Not visible">
+                <textarea
+                  className={cn(inputClass, "h-16 resize-none py-1.5")}
+                  placeholder="e.g. the far edge of the road"
+                  value={form.answer.not_visible}
+                  onChange={(e) => setAnswer({ not_visible: e.target.value })}
+                />
+              </Field>
+              <Field
+                label="Observations"
+                hint="Describe reported events or conditions; no names or verbatim speech."
+              >
+                <textarea
+                  className={cn(inputClass, "h-28 resize-y py-1.5")}
+                  placeholder="Describe what the video reports around this frame."
+                  maxLength={4000}
+                  value={form.answer.observations ?? ""}
+                  onChange={(e) => setAnswer({ observations: e.target.value })}
+                />
+              </Field>
+              <span className="telemetry self-end text-meta text-muted-foreground">
+                {(form.answer.observations ?? "").length} / 4000
+              </span>
+            </Section>
           </div>
-        </footer>
+        </aside>
       </div>
+
+      <footer className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
+        {missing.length > 0 && (
+          <p className="max-w-[40rem] self-end text-right text-label text-warning">
+            To save, still needed: {missing.join("; ")}.
+          </p>
+        )}
+        <div className="flex items-center justify-end gap-2">
+          {frame && (
+            <span className="mr-auto text-meta text-muted-foreground">
+              Rev. <span className="telemetry">{frame.revision}</span> · saved{" "}
+              <span className="telemetry">{formatTime(frame.updated_at)}</span>
+            </span>
+          )}
+          {(isNew || frame) && (
+            <details
+              className="relative"
+              onClick={(event) => {
+                if (event.target instanceof HTMLButtonElement)
+                  event.currentTarget.open = false
+              }}
+            >
+              <summary
+                aria-label="More frame actions"
+                title="More frame actions"
+                className="flex h-8 cursor-pointer list-none items-center rounded-sm border border-line/40 bg-control px-3 text-meta text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+              >
+                More
+              </summary>
+              <div className="absolute right-0 bottom-full z-10 mb-1 flex min-w-44 flex-col rounded-sm border border-border bg-panel p-1 shadow-lg">
+                {isNew && (
+                  <button
+                    type="button"
+                    disabled={!canSave}
+                    title="Save this frame and open a blank form for the next one"
+                    className="rounded-sm px-2 py-1.5 text-left text-label text-foreground hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                    onClick={() => void save(true)}
+                  >
+                    Save and next
+                  </button>
+                )}
+                {frame && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    title="Start a new frame with this video, site, date and place"
+                    className="rounded-sm px-2 py-1.5 text-left text-label text-foreground hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                    onClick={() => onNextFrom(frame)}
+                  >
+                    New frame from video
+                  </button>
+                )}
+              </div>
+            </details>
+          )}
+          <Button tone="primary" disabled={!canSave} onClick={() => void save(false)}>
+            {isNew ? "Save frame" : "Save changes"}
+          </Button>
+        </div>
+      </footer>
     </div>
   )
 }

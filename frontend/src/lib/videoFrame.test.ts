@@ -131,7 +131,7 @@ describe("what a frame still needs", () => {
       "the surface",
       "water standing in ruts",
       "the rut depth",
-      "keeping it as a frame of the test years (tick the box above)",
+      "confirmation of the test-period frame (Recording & environment section)",
     ])
     const done = {
       ...d,
