@@ -1191,10 +1191,6 @@ function SceneOverview({
     }
   }, [instances, lists.interventions])
 
-  const largestClassCount = Math.max(
-    1,
-    ...summary.classCounts.map((vehicleClass) => vehicleClass.count)
-  )
   const largestMethodCount = Math.max(
     1,
     ...summary.methodRows.map((method) => method.count)
@@ -1209,55 +1205,62 @@ function SceneOverview({
         </span>
       </header>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 divide-x divide-border rounded-sm border border-border bg-sunk/40">
         {[
           { label: "Vehicles", count: summary.vehicles.length },
           { label: "Stuck", count: summary.stuck.length },
           { label: "Passing", count: summary.passing.length },
-          { label: "Classes", count: summary.classCounts.length },
         ].map((metric) => (
-          <div
-            key={metric.label}
-            className="rounded-sm border border-border bg-sunk/40 px-2.5 py-2"
-          >
-            <p className="text-meta text-muted-foreground">{metric.label}</p>
-            <p className="telemetry text-label text-foreground">{metric.count}</p>
+          <div key={metric.label} className="min-w-0 px-2.5 py-1.5">
+            <p className="truncate text-meta text-muted-foreground">{metric.label}</p>
+            <p className="telemetry text-read text-foreground">{metric.count}</p>
           </div>
         ))}
       </div>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-label text-foreground">Instances by class</h3>
+        <h3 className="text-label text-foreground">Class breakdown</h3>
         {summary.classCounts.length === 0 ? (
           <p className="text-meta text-muted-foreground">No instances yet.</p>
         ) : (
           <div
-            role="img"
-            aria-label="Bar chart showing the number of instances in each class"
-            className="flex flex-col gap-1.5"
+            role="list"
+            aria-label="Instances by class"
+            className="grid grid-cols-2 gap-1.5"
           >
-            {summary.classCounts.map((vehicleClass) => (
-              <div
-                key={vehicleClass.key}
-                className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-2 gap-y-1"
-              >
-                <span className="truncate text-meta text-muted-foreground">
-                  {vehicleClass.label}
-                </span>
-                <span className="telemetry text-right text-meta text-foreground">
-                  {vehicleClass.count}
-                </span>
-                <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-sunk">
+            {summary.classCounts.map((vehicleClass) => {
+              const share = (vehicleClass.count / instances.length) * 100
+              const shareLabel = share < 1 ? "<1%" : `${Math.round(share)}%`
+              return (
+                <div
+                  key={vehicleClass.key}
+                  role="listitem"
+                  className="min-w-0 rounded-sm border border-border bg-sunk/40 px-2 py-1.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">
+                      {vehicleClass.label}
+                    </span>
+                    <span className="telemetry shrink-0 text-meta text-foreground">
+                      {vehicleClass.count}
+                      <span className="text-muted-foreground"> · {shareLabel}</span>
+                    </span>
+                  </div>
                   <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${(vehicleClass.count / largestClassCount) * 100}%`,
-                      backgroundColor: vehicleClass.color,
-                    }}
-                  />
+                    aria-hidden="true"
+                    className="mt-1.5 h-1 overflow-hidden rounded-full bg-sunk"
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${share}%`,
+                        backgroundColor: vehicleClass.color,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
