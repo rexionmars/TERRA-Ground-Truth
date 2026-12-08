@@ -11,7 +11,6 @@ import {
 import type { Tool } from "@/components/segmentation/ToolRail"
 import { drawAnnotations } from "@/components/segmentation/drawAnnotations"
 import { cn } from "@/components/ui"
-import { isVehicleClassKey } from "@/lib/taxonomy"
 import {
   boxFromPoints,
   cleanPolygon,
@@ -51,6 +50,8 @@ const ZOOM_STEP = 1.5
 
 /** The brush's radius on screen, turned into image pixels at the current zoom. */
 const BRUSH_RADIUS = 12
+const EMPTY_INSTANCES: Instance[] = []
+const EMPTY_HIDDEN = new Set<string>()
 
 type Gesture =
   | { pointerId: number; kind: "box" }
@@ -79,7 +80,7 @@ export function ImageCanvas({
   activeColor,
   blurRegions,
   onSelect,
-  onVehicleContextMenu,
+  onInstanceContextMenu,
   onPolygon,
   onBox,
   onStroke,
@@ -99,7 +100,7 @@ export function ImageCanvas({
   /** Pending blur rectangles, in image pixels. */
   blurRegions: Rect[]
   onSelect: (id: number | null) => void
-  onVehicleContextMenu: (id: number, x: number, y: number) => void
+  onInstanceContextMenu: (id: number, x: number, y: number) => void
   onPolygon: (points: Point[]) => void
   onBox: (box: BoxShape) => void
   onStroke: (points: Point[], radius: number, erase: boolean) => void
@@ -113,6 +114,7 @@ export function ImageCanvas({
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
+  const draftCanvasRef = useRef<HTMLCanvasElement>(null)
   const scratchRef = useRef<HTMLCanvasElement | null>(null)
   const imageRef = useRef<HTMLImageElement | null>(null)
   const viewportRef = useRef<Viewport | null>(null)
@@ -261,8 +263,7 @@ export function ImageCanvas({
     }
   }, [image, viewport, size, blurRegions])
 
-  // The marks live over the image in their own canvas, so moving the pointer
-  // over a polygon or a mask does not redraw the frame beneath it.
+  // Saved marks have their own canvas; pointer movement must not replay old mask strokes.
   useEffect(() => {
     const canvas = overlayRef.current
     if (!canvas) return
@@ -286,11 +287,41 @@ export function ImageCanvas({
       instances,
       selectedId,
       hidden,
+      draft: null,
+      hover: null,
+      activeColor,
+    })
+  }, [viewport, size, instances, selectedId, hidden, activeColor])
+
+  // Drafts are transient, so redraw them without touching saved annotations.
+  useEffect(() => {
+    const canvas = draftCanvasRef.current
+    if (!canvas) return
+    const dpr = window.devicePixelRatio || 1
+    const width = Math.max(1, Math.round(size.width * dpr))
+    const height = Math.max(1, Math.round(size.height * dpr))
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (!viewport || size.width <= 0 || size.height <= 0) {
+      ctx.clearRect(0, 0, size.width, size.height)
+      return
+    }
+    const scratch =
+      scratchRef.current ?? (scratchRef.current = document.createElement("canvas"))
+    drawAnnotations(ctx, scratch, {
+      view: viewport,
+      size,
+      instances: EMPTY_INSTANCES,
+      selectedId: null,
+      hidden: EMPTY_HIDDEN,
       draft,
       hover,
       activeColor,
     })
-  }, [viewport, size, instances, selectedId, hidden, draft, hover, activeColor])
+  }, [viewport, size, draft, hover, activeColor])
 
   // The wheel is taken before the page can scroll, so a zoom over a detail
   // never moves the panel behind it.
@@ -594,9 +625,9 @@ export function ImageCanvas({
     const p = screenToImage(v, x, y)
     if (!insideImage(p)) return
     const hit = instanceAt(instances, p, hidden, 4 / v.scale)
-    if (!hit || !isVehicleClassKey(hit.classKey)) return
+    if (!hit) return
     e.preventDefault()
-    onVehicleContextMenu(hit.id, e.clientX, e.clientY)
+    onInstanceContextMenu(hit.id, e.clientX, e.clientY)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -657,6 +688,10 @@ export function ImageCanvas({
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
       <canvas
         ref={overlayRef}
+        className="pointer-events-none absolute inset-0 block h-full w-full"
+      />
+      <canvas
+        ref={draftCanvasRef}
         className="pointer-events-none absolute inset-0 block h-full w-full"
       />
       {/*

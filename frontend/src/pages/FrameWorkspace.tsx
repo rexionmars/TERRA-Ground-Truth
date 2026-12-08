@@ -42,7 +42,7 @@ import {
   type History,
 } from "@/lib/history"
 import { CaretLeft, Minus, Plus } from "@/components/icons"
-import { Button, IconButton, PanelHeader, inputClass } from "@/components/ui"
+import { Button, cn, IconButton, PanelHeader, inputClass } from "@/components/ui"
 import {
   ImageCanvas,
   type ImageCanvasHandle,
@@ -142,12 +142,12 @@ export function FrameWorkspace({
   const [selectedId, setSelectedId] = useState<number | null>(
     () => initial?.selectedId ?? null
   )
-  const [vehicleMenu, setVehicleMenu] = useState<{
+  const [instanceMenu, setInstanceMenu] = useState<{
     id: number
     x: number
     y: number
   } | null>(null)
-  const vehicleMenuDrag = useRef<{
+  const instanceMenuDrag = useRef<{
     pointerId: number
     pointerX: number
     pointerY: number
@@ -162,8 +162,8 @@ export function FrameWorkspace({
 
   const instances = history.present
   const selected = instances.find((instance) => instance.id === selectedId) ?? null
-  const menuInstance = vehicleMenu
-    ? (instances.find((instance) => instance.id === vehicleMenu.id) ?? null)
+  const menuInstance = instanceMenu
+    ? (instances.find((instance) => instance.id === instanceMenu.id) ?? null)
     : null
   const selectedRecoverySource =
     selected?.recoveryVehicleId === undefined
@@ -299,19 +299,19 @@ export function FrameWorkspace({
     if (!selected) return
     mutate((list) => removeInstance(list, selected.id))
     setSelectedId(null)
-    setVehicleMenu(null)
+    setInstanceMenu(null)
   }, [selected, mutate])
 
-  const openVehicleMenu = useCallback(
+  const openInstanceMenu = useCallback(
     (id: number, x: number, y: number) => {
       select(id)
-      setVehicleMenu({ id, x, y })
+      setInstanceMenu({ id, x, y })
     },
     [select]
   )
 
   const setVehicleStatus = (status: "stuck" | "passing") => {
-    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    if (!selected || !instanceMenu || selected.id !== instanceMenu.id) return
     if (selected.vehicleStatus === status) return
     mutate((list) =>
       setInstanceVehicleAssessment(
@@ -336,7 +336,7 @@ export function FrameWorkspace({
   }
 
   const setVehicleDifficulty = (difficulty: string) => {
-    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    if (!selected || !instanceMenu || selected.id !== instanceMenu.id) return
     mutate((list) =>
       setInstanceVehicleAssessment(list, selected.id, {
         vehicleStatus: "passing",
@@ -348,7 +348,7 @@ export function FrameWorkspace({
   }
 
   const toggleVehicleIntervention = (id: string) => {
-    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    if (!selected || !instanceMenu || selected.id !== instanceMenu.id) return
     const interventions = toggleIntervention(selected.interventions ?? [], id)
     mutate((list) =>
       setInstanceVehicleAssessment(list, selected.id, {
@@ -365,7 +365,7 @@ export function FrameWorkspace({
   }
 
   const setRecoveryVehicle = (value: string) => {
-    if (!selected || !vehicleMenu || selected.id !== vehicleMenu.id) return
+    if (!selected || !instanceMenu || selected.id !== instanceMenu.id) return
     const recoveryVehicleId = value === "" ? undefined : Number(value)
     const source = instances.find((instance) => instance.id === recoveryVehicleId)
     if (
@@ -392,30 +392,30 @@ export function FrameWorkspace({
     setAnnotationVersion(3)
   }
 
-  const startVehicleMenuDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const startInstanceMenuDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (
       event.button !== 0 ||
       (event.target instanceof Element && event.target.closest("button"))
     )
       return
-    if (!vehicleMenu) return
+    if (!instanceMenu) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    vehicleMenuDrag.current = {
+    instanceMenuDrag.current = {
       pointerId: event.pointerId,
       pointerX: event.clientX,
       pointerY: event.clientY,
-      menuX: vehicleMenu.x,
-      menuY: vehicleMenu.y,
+      menuX: instanceMenu.x,
+      menuY: instanceMenu.y,
     }
   }
 
-  const moveVehicleMenu = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = vehicleMenuDrag.current
+  const moveInstanceMenu = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = instanceMenuDrag.current
     if (!drag || drag.pointerId !== event.pointerId) return
     const x = drag.menuX + event.clientX - drag.pointerX
     const y = drag.menuY + event.clientY - drag.pointerY
-    setVehicleMenu((menu) =>
+    setInstanceMenu((menu) =>
       menu
         ? {
             ...menu,
@@ -426,16 +426,16 @@ export function FrameWorkspace({
     )
   }
 
-  const endVehicleMenuDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (vehicleMenuDrag.current?.pointerId !== event.pointerId) return
-    vehicleMenuDrag.current = null
+  const endInstanceMenuDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (instanceMenuDrag.current?.pointerId !== event.pointerId) return
+    instanceMenuDrag.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
-  const closeVehicleMenu = () => {
-    vehicleMenuDrag.current = null
-    setVehicleMenu(null)
+  const closeInstanceMenu = () => {
+    instanceMenuDrag.current = null
+    setInstanceMenu(null)
   }
 
   const undo = useCallback(() => setHistory((h) => undoHistory(h)), [])
@@ -543,10 +543,10 @@ export function FrameWorkspace({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && vehicleMenu) {
+      if (e.key === "Escape" && instanceMenu) {
         e.preventDefault()
-        vehicleMenuDrag.current = null
-        setVehicleMenu(null)
+        instanceMenuDrag.current = null
+        setInstanceMenu(null)
         return
       }
       const inField =
@@ -626,7 +626,7 @@ export function FrameWorkspace({
     chooseTool,
     canBlur,
     tool,
-    vehicleMenu,
+    instanceMenu,
     cancelBlur,
     undoLastBlur,
   ])
@@ -692,7 +692,7 @@ export function FrameWorkspace({
             activeColor={active?.color ?? "#d4d4d8"}
             blurRegions={blurRegions}
             onSelect={select}
-            onVehicleContextMenu={openVehicleMenu}
+            onInstanceContextMenu={openInstanceMenu}
             onPolygon={onPolygon}
             onBox={onBox}
             onStroke={paint}
@@ -703,24 +703,50 @@ export function FrameWorkspace({
             onImageLoad={onImageLoad}
           />
 
-          {vehicleMenu && menuInstance && (
-            <div className="fixed inset-0 z-40" onPointerDown={closeVehicleMenu}>
+          {instanceMenu && menuInstance && (
+            <div className="fixed inset-0 z-40" onPointerDown={closeInstanceMenu}>
               <section
                 role="dialog"
-                aria-label={`${taxonomyClass(menuInstance.classKey)?.label ?? "Vehicle"} ${menuInstance.id}`}
+                aria-label={`${taxonomyClass(menuInstance.classKey)?.label ?? "Instance"} ${menuInstance.id} actions`}
                 className="fixed z-50 flex max-h-[min(76vh,560px)] w-[min(21rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-md border border-border bg-panel shadow-xl"
                 style={{
-                  left: Math.max(8, Math.min(vehicleMenu.x, window.innerWidth - 352)),
-                  top: Math.max(8, Math.min(vehicleMenu.y, window.innerHeight - 560)),
+                  left: Math.max(8, Math.min(instanceMenu.x, window.innerWidth - 352)),
+                  top: Math.max(
+                    8,
+                    Math.min(
+                      instanceMenu.y,
+                      window.innerHeight -
+                        (isVehicleClassKey(menuInstance.classKey) ? 560 : 160)
+                    )
+                  ),
                 }}
                 onPointerDown={(event) => event.stopPropagation()}
               >
                 <div
-                  className="flex cursor-move items-start gap-2 border-b border-border bg-sunk/70 px-3 py-2.5 select-none"
-                  onPointerDown={startVehicleMenuDrag}
-                  onPointerMove={moveVehicleMenu}
-                  onPointerUp={endVehicleMenuDrag}
-                  onPointerCancel={endVehicleMenuDrag}
+                  className={cn(
+                    "flex items-start gap-2 border-b border-border bg-sunk/70 px-3 py-2.5 select-none",
+                    isVehicleClassKey(menuInstance.classKey) && "cursor-move"
+                  )}
+                  onPointerDown={
+                    isVehicleClassKey(menuInstance.classKey)
+                      ? startInstanceMenuDrag
+                      : undefined
+                  }
+                  onPointerMove={
+                    isVehicleClassKey(menuInstance.classKey)
+                      ? moveInstanceMenu
+                      : undefined
+                  }
+                  onPointerUp={
+                    isVehicleClassKey(menuInstance.classKey)
+                      ? endInstanceMenuDrag
+                      : undefined
+                  }
+                  onPointerCancel={
+                    isVehicleClassKey(menuInstance.classKey)
+                      ? endInstanceMenuDrag
+                      : undefined
+                  }
                 >
                   <span
                     className="mt-1 size-2.5 shrink-0 rounded-full"
@@ -736,143 +762,160 @@ export function FrameWorkspace({
                       {" · "}#{menuInstance.id}
                     </p>
                     <p className="text-meta text-muted-foreground">
-                      Drag to move · click outside to dismiss
+                      {isVehicleClassKey(menuInstance.classKey)
+                        ? "Drag to move · click outside to dismiss"
+                        : "Click outside to dismiss"}
                     </p>
                   </div>
-                  <Button size="dense" onClick={closeVehicleMenu}>
+                  <Button size="dense" onClick={closeInstanceMenu}>
                     Done
                   </Button>
                 </div>
 
-                <div className="panel-scroll flex flex-col gap-3 overflow-y-auto p-3">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-label text-muted-foreground">Outcome</span>
-                    <select
-                      className={inputClass}
-                      value={menuInstance.vehicleStatus ?? ""}
-                      onChange={(event) => {
-                        if (
-                          event.target.value === "stuck" ||
-                          event.target.value === "passing"
-                        )
-                          setVehicleStatus(event.target.value)
-                      }}
-                    >
-                      <option value="">Choose an outcome</option>
-                      <option value="stuck">Stuck</option>
-                      <option value="passing">Passing</option>
-                    </select>
-                  </label>
-
-                  {menuInstance.vehicleStatus === "passing" && (
+                {isVehicleClassKey(menuInstance.classKey) && (
+                  <div className="panel-scroll flex min-h-0 flex-col gap-3 overflow-y-auto p-3">
                     <label className="flex flex-col gap-1">
-                      <span className="text-label text-muted-foreground">
-                        Difficulty getting through
-                      </span>
+                      <span className="text-label text-muted-foreground">Outcome</span>
                       <select
                         className={inputClass}
-                        value={menuInstance.difficulty ?? ""}
+                        value={menuInstance.vehicleStatus ?? ""}
                         onChange={(event) => {
-                          if (event.target.value)
-                            setVehicleDifficulty(event.target.value)
+                          if (
+                            event.target.value === "stuck" ||
+                            event.target.value === "passing"
+                          )
+                            setVehicleStatus(event.target.value)
                         }}
                       >
-                        <option value="">Choose a difficulty</option>
-                        {lists.difficulty.map((grade) => (
-                          <option key={grade.id} value={grade.id}>
-                            {grade.label}
-                          </option>
-                        ))}
+                        <option value="">Choose an outcome</option>
+                        <option value="stuck">Stuck</option>
+                        <option value="passing">Passing</option>
                       </select>
                     </label>
-                  )}
 
-                  {menuInstance.vehicleStatus === "stuck" && (
-                    <>
-                      <div className="flex flex-col gap-1.5">
+                    {menuInstance.vehicleStatus === "passing" && (
+                      <label className="flex flex-col gap-1">
                         <span className="text-label text-muted-foreground">
-                          Who pulled it?
+                          Difficulty getting through
                         </span>
                         <select
                           className={inputClass}
-                          value={menuInstance.recoveryVehicleId ?? ""}
-                          onChange={(event) => setRecoveryVehicle(event.target.value)}
+                          value={menuInstance.difficulty ?? ""}
+                          onChange={(event) => {
+                            if (event.target.value)
+                              setVehicleDifficulty(event.target.value)
+                          }}
                         >
-                          <option value="">No linked vehicle</option>
-                          {instances
-                            .filter(
-                              (candidate) =>
-                                candidate.id !== menuInstance.id &&
-                                isVehicleClassKey(candidate.classKey)
-                            )
-                            .map((candidate) => {
-                              const vehicleClass = taxonomyClass(candidate.classKey)
-                              const allowed = isTowAllowed(
-                                candidate.classKey,
-                                menuInstance.classKey
-                              )
-                              return (
-                                <option
-                                  key={candidate.id}
-                                  value={candidate.id}
-                                  disabled={!allowed}
-                                >
-                                  {vehicleClass?.label ?? candidate.classKey} #
-                                  {candidate.id}
-                                  {!allowed ? " · incompatible" : ""}
-                                </option>
-                              )
-                            })}
+                          <option value="">Choose a difficulty</option>
+                          {lists.difficulty.map((grade) => (
+                            <option key={grade.id} value={grade.id}>
+                              {grade.label}
+                            </option>
+                          ))}
                         </select>
-                        {menuInstance.classKey === "loaded_truck" && (
-                          <span className="text-meta text-muted-foreground">
-                            An ATV cannot pull a loaded truck.
+                      </label>
+                    )}
+
+                    {menuInstance.vehicleStatus === "stuck" && (
+                      <>
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-label text-muted-foreground">
+                            Who pulled it?
                           </span>
-                        )}
-                        {(menuInstance.interventions ?? []).some((id) =>
-                          ["towed_by_vehicle", "towed_by_tractor"].includes(id)
-                        ) &&
-                          menuInstance.recoveryVehicleId === undefined && (
-                            <span className="text-meta text-warning">
-                              This older answer says “towed” without identifying the
-                              vehicle.
+                          <select
+                            className={inputClass}
+                            value={menuInstance.recoveryVehicleId ?? ""}
+                            onChange={(event) => setRecoveryVehicle(event.target.value)}
+                          >
+                            <option value="">No linked vehicle</option>
+                            {instances
+                              .filter(
+                                (candidate) =>
+                                  candidate.id !== menuInstance.id &&
+                                  isVehicleClassKey(candidate.classKey)
+                              )
+                              .map((candidate) => {
+                                const vehicleClass = taxonomyClass(candidate.classKey)
+                                const allowed = isTowAllowed(
+                                  candidate.classKey,
+                                  menuInstance.classKey
+                                )
+                                return (
+                                  <option
+                                    key={candidate.id}
+                                    value={candidate.id}
+                                    disabled={!allowed}
+                                  >
+                                    {vehicleClass?.label ?? candidate.classKey} #
+                                    {candidate.id}
+                                    {!allowed ? " · incompatible" : ""}
+                                  </option>
+                                )
+                              })}
+                          </select>
+                          {menuInstance.classKey === "loaded_truck" && (
+                            <span className="text-meta text-muted-foreground">
+                              An ATV cannot pull a loaded truck.
                             </span>
                           )}
-                      </div>
+                          {(menuInstance.interventions ?? []).some((id) =>
+                            ["towed_by_vehicle", "towed_by_tractor"].includes(id)
+                          ) &&
+                            menuInstance.recoveryVehicleId === undefined && (
+                              <span className="text-meta text-warning">
+                                This older answer says “towed” without identifying the
+                                vehicle.
+                              </span>
+                            )}
+                        </div>
 
-                      <fieldset className="flex flex-col gap-1.5">
-                        <legend className="mb-1 text-label text-muted-foreground">
-                          Other recovery methods · select all that apply
-                        </legend>
-                        {lists.interventions
-                          .filter(
-                            (intervention) =>
-                              intervention.id !== "towed_by_vehicle" &&
-                              intervention.id !== "towed_by_tractor"
-                          )
-                          .map((intervention) => {
-                            const checked = (menuInstance.interventions ?? []).includes(
-                              intervention.id
+                        <fieldset className="flex flex-col gap-1.5">
+                          <legend className="mb-1 text-label text-muted-foreground">
+                            Other recovery methods · select all that apply
+                          </legend>
+                          {lists.interventions
+                            .filter(
+                              (intervention) =>
+                                intervention.id !== "towed_by_vehicle" &&
+                                intervention.id !== "towed_by_tractor"
                             )
-                            return (
-                              <label
-                                key={intervention.id}
-                                className="flex cursor-pointer items-center gap-2 rounded-sm border border-border px-2.5 py-2 text-label text-foreground hover:bg-hover"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() =>
-                                    toggleVehicleIntervention(intervention.id)
-                                  }
-                                />
-                                <span>{intervention.label}</span>
-                              </label>
-                            )
-                          })}
-                      </fieldset>
-                    </>
-                  )}
+                            .map((intervention) => {
+                              const checked = (
+                                menuInstance.interventions ?? []
+                              ).includes(intervention.id)
+                              return (
+                                <label
+                                  key={intervention.id}
+                                  className="flex cursor-pointer items-center gap-2 rounded-sm border border-border px-2.5 py-2 text-label text-foreground hover:bg-hover"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() =>
+                                      toggleVehicleIntervention(intervention.id)
+                                    }
+                                  />
+                                  <span>{intervention.label}</span>
+                                </label>
+                              )
+                            })}
+                        </fieldset>
+                      </>
+                    )}
+                  </div>
+                )}
+                <div className="flex shrink-0 justify-end gap-2 border-t border-border p-3">
+                  <Button tone="danger" onClick={deleteSelected}>
+                    Delete
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      select(null)
+                      closeInstanceMenu()
+                    }}
+                  >
+                    Deselect
+                  </Button>
                 </div>
               </section>
             </div>
@@ -930,7 +973,8 @@ export function FrameWorkspace({
                 </span>
               </div>
               <p className="mb-2 text-meta text-muted-foreground">
-                Right-click a segmented vehicle to set its outcome and recovery details.
+                Right-click an instance for actions. Vehicles also have outcome and
+                recovery details.
               </p>
               {selected ? (
                 <div className="flex flex-col gap-2">
@@ -996,23 +1040,11 @@ export function FrameWorkspace({
                           }`}
                     </p>
                   )}
-                  <div className="flex gap-1">
-                    <Button
-                      size="dense"
-                      onClick={deleteSelected}
-                      title="Delete the selected instance (Delete)"
-                    >
-                      Delete
-                    </Button>
-                    <Button size="dense" onClick={() => setSelectedId(null)}>
-                      Deselect
-                    </Button>
-                  </div>
                 </div>
               ) : (
-                <p className="text-label text-muted-foreground">
-                  No instance selected. Draw a polygon or a box, or paint a mask with
-                  the brush; the class chosen below names it.
+                <p className="text-meta text-muted-foreground">
+                  Right-click a mark for actions. Draw a polygon, box, or brush mask
+                  with the class chosen below.
                 </p>
               )}
             </section>
