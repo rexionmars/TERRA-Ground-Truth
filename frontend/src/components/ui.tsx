@@ -94,18 +94,47 @@ export function Kbd({ children }: { children: ReactNode }) {
   )
 }
 
+export function FieldLabel({
+  label,
+  missing = false,
+}: {
+  label: string
+  missing?: boolean
+}) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-label text-muted-foreground">
+      <span className="min-w-0">{label}</span>
+      {missing && <RequiredIndicator />}
+    </span>
+  )
+}
+
+export function RequiredIndicator() {
+  return (
+    <span
+      title="Required"
+      className="inline-flex size-3 shrink-0 items-center justify-center"
+    >
+      <span aria-hidden="true" className="size-1 rounded-full bg-warning/70" />
+      <span className="sr-only">Required</span>
+    </span>
+  )
+}
+
 export function Field({
   label,
   hint,
+  missing,
   children,
 }: {
   label: string
   hint?: string
+  missing?: boolean
   children: ReactNode
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-label text-muted-foreground">{label}</span>
+      <FieldLabel label={label} missing={missing} />
       {children}
       {hint && <span className="text-meta text-muted-foreground">{hint}</span>}
     </label>

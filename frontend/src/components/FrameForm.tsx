@@ -43,7 +43,7 @@ import type { Tool } from "@/components/segmentation/ToolRail"
 import { FrameAnnotationPreview } from "@/components/segmentation/FrameAnnotationPreview"
 import { Check, Warning } from "@/components/icons"
 import { MunicipalityPicker } from "@/components/MunicipalityPicker"
-import { Button, cn, Field, inputClass } from "@/components/ui"
+import { Button, cn, Field, inputClass, RequiredIndicator } from "@/components/ui"
 import type { Instance } from "@/lib/annotations"
 
 /** What the form holds as typed; draft() turns it into what Go checks. */
@@ -538,6 +538,20 @@ export function FrameForm({
   const coordBad = form.coordText.trim() !== "" && !parseLocation(form.coordText).ok
   const kmBad = form.kmText.trim() !== "" && parseLocalKm(form.kmText) === null
   const missing = missingForSave(draft(form), { isNew, placeOK, needsAcceptance })
+  const missingItem = (item: string) => missing.includes(item)
+  const missingPlace = missingItem("a place that passes the reserve check")
+  const missingPrecision = missingPlace && place.precision === ""
+  const missingMunicipality =
+    missingPlace && (noMunicipality || place.precision === "unknown")
+  const missingImage = missingItem("the image")
+  const missingBlur = missingItem("the mark that faces and plates are blurred")
+  const missingAcceptance = missingItem(
+    "confirmation of the test-period frame (Recording & environment section)"
+  )
+  const missingVehicleAssessment = missing.some(
+    (item) =>
+      item.includes("vehicle") || item.includes("stuck") || item.includes("passing")
+  )
   const canSave = !busy && missing.length === 0
   const mechanismLabel =
     lists.mechanisms.find((option) => option.id === form.answer.mechanism)?.label ??
@@ -577,7 +591,10 @@ export function FrameForm({
                       </Field>
                       {form.videoId === null && (
                         <>
-                          <Field label="Address of the video">
+                          <Field
+                            label="Address of the video"
+                            missing={missingItem("the address of the video")}
+                          >
                             <input
                               className={inputClass}
                               placeholder="https://youtu.be/…"
@@ -605,6 +622,7 @@ export function FrameForm({
                             label="Platform"
                             options={lists.platforms}
                             value={form.newVideo.platform}
+                            missing={missingItem("the platform")}
                             onChange={(p) =>
                               set({ newVideo: { ...form.newVideo, platform: p } })
                             }
@@ -631,6 +649,7 @@ export function FrameForm({
                             <Field
                               label="Publication date"
                               hint="2026-04-25, 25/04/2026 or unknown."
+                              missing={missingItem("the publication date")}
                             >
                               <input
                                 className={cn(
@@ -688,7 +707,10 @@ export function FrameForm({
                     )
                   )}
                   {isNew && (
-                    <Field label="Time in the video">
+                    <Field
+                      label="Time in the video"
+                      missing={missingItem("the time in the video")}
+                    >
                       <input
                         className={cn(
                           inputClass,
@@ -712,6 +734,7 @@ export function FrameForm({
                     isNew
                       ? "border border-dashed border-line/50 bg-sunk"
                       : "border border-line/40 bg-black/20",
+                    isNew && missingImage && "border-warning/70",
                     isNew && !placeOK && "opacity-60"
                   )}
                 >
@@ -735,6 +758,7 @@ export function FrameForm({
                     <Button disabled={!placeOK} onClick={() => void chooseImage()}>
                       Choose image
                     </Button>
+                    {missingImage && <RequiredIndicator />}
                     <Button
                       disabled={!placeOK || !form.imagePath || !preview}
                       onClick={() => onOpenWorkspace(preview, "blur")}
@@ -750,6 +774,7 @@ export function FrameForm({
                         onChange={(e) => set({ blurred: e.target.checked })}
                       />
                       Faces and plates blurred
+                      {missingBlur && <RequiredIndicator />}
                     </label>
                   </div>
                 )}
@@ -867,6 +892,7 @@ export function FrameForm({
                 />
               </Field>
               <ChoiceGroup
+                missing={missingMunicipality}
                 label={
                   place.precision === "stretch"
                     ? "Municipalities the stretch crosses"
@@ -888,6 +914,7 @@ export function FrameForm({
                 label="Place precision"
                 options={lists.precisions}
                 value={place.precision}
+                missing={missingPrecision}
                 onChange={(p) =>
                   onChange({
                     ...form,
@@ -989,6 +1016,7 @@ export function FrameForm({
                 {form.siteId === null && (
                   <Field
                     label="Label of the new site"
+                    missing={missingItem("the site")}
                     hint={`Never use a person's name. ${
                       suggestedSite
                         ? `Leave blank to use “${suggestedSite}”.`
@@ -1027,13 +1055,16 @@ export function FrameForm({
                       {formatTime(frame?.test_period_accepted_at ?? "")}
                     </p>
                   ) : (
-                    <label className="mt-2 flex items-center gap-2 text-meta text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={form.acceptTestPeriod}
-                        onChange={(e) => set({ acceptTestPeriod: e.target.checked })}
-                      />
-                      Keep in test set
+                    <label className="mt-2 flex items-center justify-between gap-2 text-meta text-foreground">
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={form.acceptTestPeriod}
+                          onChange={(e) => set({ acceptTestPeriod: e.target.checked })}
+                        />
+                        Keep in test set
+                      </span>
+                      {missingAcceptance && <RequiredIndicator />}
                     </label>
                   )}
                 </div>
@@ -1046,7 +1077,7 @@ export function FrameForm({
               <div>
                 <p className="eyebrow mb-2 text-muted-foreground">OBSERVED</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Date">
+                  <Field label="Date" missing={missingItem("the recording date")}>
                     <div className="flex min-w-0 items-center gap-2">
                       <input
                         className={cn(
@@ -1075,7 +1106,7 @@ export function FrameForm({
                       </button>
                     </div>
                   </Field>
-                  <Field label="Time">
+                  <Field label="Time" missing={missingItem("the recording time")}>
                     <div className="flex min-w-0 items-center gap-2">
                       <input
                         className={cn(
@@ -1109,6 +1140,7 @@ export function FrameForm({
                   label="How the date is known"
                   options={lists.date_sources}
                   value={form.answer.date_source}
+                  missing={missingItem("how the date is known")}
                   onChange={(v) => setAnswer({ date_source: v })}
                 />
               </div>
@@ -1124,24 +1156,28 @@ export function FrameForm({
                   label="Mechanism"
                   options={lists.mechanisms}
                   value={form.answer.mechanism}
+                  missing={missingItem("the mechanism")}
                   onChange={(v) => setAnswer({ mechanism: v })}
                 />
                 <Choices
                   label="Surface"
                   options={lists.surfaces}
                   value={form.answer.surface}
+                  missing={missingItem("the surface")}
                   onChange={(v) => setAnswer({ surface: v })}
                 />
                 <Choices
                   label="Standing water in ruts"
                   options={lists.standing_water}
                   value={form.answer.standing_water}
+                  missing={missingItem("water standing in ruts")}
                   onChange={(v) => setAnswer({ standing_water: v })}
                 />
                 <Choices
                   label="Rut depth vs. wheel"
                   options={lists.rut_depths}
                   value={form.answer.rut_depth}
+                  missing={missingItem("the rut depth")}
                   onChange={(v) => setAnswer({ rut_depth: v })}
                 />
               </div>
@@ -1174,9 +1210,9 @@ export function FrameForm({
       </div>
 
       <footer className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
-        {missing.length > 0 && (
-          <p className="max-w-[40rem] self-end text-right text-label text-warning">
-            To save, still needed: {missing.join("; ")}.
+        {missingVehicleAssessment && (
+          <p className="self-end text-right text-meta text-warning">
+            Complete the marked vehicle fields in the image workspace to save.
           </p>
         )}
         <div className="flex items-center justify-end gap-2">

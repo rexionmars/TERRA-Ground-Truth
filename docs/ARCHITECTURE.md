@@ -267,8 +267,9 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   climate retrievals, so reanalysis values are not mistaken for what the video shows. A
   test-period confirmation stays with recording details rather than spanning the form
   footer. A compact summary below the image shows recording time, road labels and the
-  segmentation count. The image preview scales to 560 CSS pixels high, and saved images
-  use a solid frame rather than a drop-zone border.
+  segmentation count. Missing required inputs are marked at their fields; vehicle
+  assessment requirements are marked in the image workspace. The image preview scales to
+  560 CSS pixels high, and saved images use a solid frame rather than a drop-zone border.
 - **The workspace** (`pages/FrameWorkspace.tsx`) opens from the frame's image. It draws the
   classes of the field sheet grouped, with a hue per group and a tone per class; vehicles
   include ATVs and people have their own group. Every mark carries a label with its id and

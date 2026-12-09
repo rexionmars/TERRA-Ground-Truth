@@ -42,7 +42,14 @@ import {
   type History,
 } from "@/lib/history"
 import { CaretLeft, Minus, Plus } from "@/components/icons"
-import { Button, cn, IconButton, PanelHeader, inputClass } from "@/components/ui"
+import {
+  Button,
+  cn,
+  FieldLabel,
+  IconButton,
+  PanelHeader,
+  inputClass,
+} from "@/components/ui"
 import {
   ImageCanvas,
   type ImageCanvasHandle,
@@ -165,6 +172,24 @@ export function FrameWorkspace({
   const menuInstance = instanceMenu
     ? (instances.find((instance) => instance.id === instanceMenu.id) ?? null)
     : null
+  const menuRecoverySource =
+    menuInstance?.recoveryVehicleId === undefined
+      ? null
+      : (instances.find((instance) => instance.id === menuInstance.recoveryVehicleId) ??
+        null)
+  const menuRecoverySourceInvalid =
+    !!menuInstance &&
+    menuInstance.recoveryVehicleId !== undefined &&
+    (!menuRecoverySource ||
+      menuRecoverySource.id === menuInstance.id ||
+      !isVehicleClassKey(menuRecoverySource.classKey) ||
+      !isTowAllowed(menuRecoverySource.classKey, menuInstance.classKey))
+  const menuRecoveryMissing =
+    !!menuInstance &&
+    isVehicleClassKey(menuInstance.classKey) &&
+    menuInstance.vehicleStatus === "stuck" &&
+    (menuInstance.interventions ?? []).length === 0 &&
+    menuInstance.recoveryVehicleId === undefined
   const selectedRecoverySource =
     selected?.recoveryVehicleId === undefined
       ? null
@@ -775,7 +800,14 @@ export function FrameWorkspace({
                 {isVehicleClassKey(menuInstance.classKey) && (
                   <div className="panel-scroll flex min-h-0 flex-col gap-3 overflow-y-auto p-3">
                     <label className="flex flex-col gap-1">
-                      <span className="text-label text-muted-foreground">Outcome</span>
+                      <FieldLabel
+                        label="Outcome"
+                        missing={
+                          !menuInstance.vehicleStatus ||
+                          (menuInstance.recoveryVehicleId !== undefined &&
+                            menuInstance.vehicleStatus !== "stuck")
+                        }
+                      />
                       <select
                         className={inputClass}
                         value={menuInstance.vehicleStatus ?? ""}
@@ -795,9 +827,10 @@ export function FrameWorkspace({
 
                     {menuInstance.vehicleStatus === "passing" && (
                       <label className="flex flex-col gap-1">
-                        <span className="text-label text-muted-foreground">
-                          Difficulty getting through
-                        </span>
+                        <FieldLabel
+                          label="Difficulty getting through"
+                          missing={!menuInstance.difficulty}
+                        />
                         <select
                           className={inputClass}
                           value={menuInstance.difficulty ?? ""}
@@ -818,10 +851,15 @@ export function FrameWorkspace({
 
                     {menuInstance.vehicleStatus === "stuck" && (
                       <>
+                        <FieldLabel
+                          label="How was it freed?"
+                          missing={menuRecoveryMissing}
+                        />
                         <div className="flex flex-col gap-1.5">
-                          <span className="text-label text-muted-foreground">
-                            Who pulled it?
-                          </span>
+                          <FieldLabel
+                            label="Who pulled it?"
+                            missing={menuRecoverySourceInvalid}
+                          />
                           <select
                             className={inputClass}
                             value={menuInstance.recoveryVehicleId ?? ""}
