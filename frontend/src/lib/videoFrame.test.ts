@@ -105,6 +105,29 @@ describe("the difficulty of vehicles passing", () => {
 })
 
 describe("what a frame still needs", () => {
+  it("requires blur confirmation when replacing a saved frame's image", () => {
+    const frame: FrameDraft = {
+      frame_id: 1,
+      video_id: 1,
+      video: null,
+      offset_s: 90,
+      image_path: "/corrected.png",
+      blurred: false,
+      site_id: 1,
+      new_site_label: "",
+      answer: emptyAnswer(),
+      accept_test_period: false,
+      opened_at: "",
+    }
+    const flags = { isNew: false, placeOK: true, needsAcceptance: false }
+    expect(missingForSave(frame, flags)).toContain(
+      "the mark that faces and plates are blurred"
+    )
+    expect(missingForSave({ ...frame, blurred: true }, flags)).not.toContain(
+      "the mark that faces and plates are blurred"
+    )
+  })
+
   it("names every missing answer, and nothing once all are given", () => {
     const d = {
       frame_id: null,

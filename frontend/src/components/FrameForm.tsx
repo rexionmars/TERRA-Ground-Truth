@@ -419,7 +419,7 @@ export function FrameForm({
 
   // The saved image, or a preview of the chosen file read through Go.
   useEffect(() => {
-    if (frame) {
+    if (frame && !form.imagePath) {
       setPreview(imageURL(frame.image))
       return
     }
@@ -844,39 +844,51 @@ export function FrameForm({
                     </p>
                   )}
                 </div>
-                {isNew && (
+                {(isNew || frame) && (
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button disabled={!placeOK} onClick={() => void chooseImage()}>
-                      Choose image
-                    </Button>
-                    {missingImage && <RequiredIndicator />}
+                    {isNew && (
+                      <>
+                        <Button disabled={!placeOK} onClick={() => void chooseImage()}>
+                          Choose image
+                        </Button>
+                        {missingImage && <RequiredIndicator />}
+                      </>
+                    )}
                     <Button
-                      disabled={!placeOK || !form.imagePath || !preview}
+                      disabled={!preview || (isNew && (!placeOK || !form.imagePath))}
                       onClick={() => onOpenWorkspace(preview, "blur")}
                       title="Open the image workspace to blur faces and plates"
                     >
                       Blur faces & plates
                     </Button>
-                    <label className="flex items-center gap-2 text-label text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={form.blurred}
-                        disabled={!form.imagePath}
-                        onChange={(e) => set({ blurred: e.target.checked })}
-                      />
-                      Faces and plates blurred
-                      {missingBlur && <RequiredIndicator />}
-                    </label>
+                    {(isNew || form.imagePath !== "") && (
+                      <label className="flex items-center gap-2 text-label text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={form.blurred}
+                          disabled={!form.imagePath}
+                          onChange={(e) => set({ blurred: e.target.checked })}
+                        />
+                        Faces and plates blurred
+                        {missingBlur && <RequiredIndicator />}
+                      </label>
+                    )}
                   </div>
                 )}
                 {frame && preview && (
                   <div className="flex items-center gap-3">
-                    <p
-                      className="telemetry min-w-0 truncate text-meta text-muted-foreground"
-                      title={frame.image.path}
-                    >
-                      {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
-                    </p>
+                    {form.imagePath ? (
+                      <p className="text-meta text-muted-foreground">
+                        A blurred image replacement is pending save.
+                      </p>
+                    ) : (
+                      <p
+                        className="telemetry min-w-0 truncate text-meta text-muted-foreground"
+                        title={frame.image.path}
+                      >
+                        {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
+                      </p>
+                    )}
                   </div>
                 )}
                 <div className="grid grid-cols-3 gap-2">

@@ -167,6 +167,43 @@ CREATE TRIGGER frame_climate_no_update BEFORE UPDATE ON frame_climate
 BEGIN SELECT RAISE(ABORT, 'frame climate observations only receive additions'); END;
 CREATE TRIGGER frame_climate_no_delete BEFORE DELETE ON frame_climate
 BEGIN SELECT RAISE(ABORT, 'frame climate observations only receive additions'); END;`,
+	// 12: saved frames can receive a new, blurred image. The former image
+	// stays in the project and is marked removed when its replacement is saved.
+	`CREATE TABLE frame_image_history (
+  id INTEGER PRIMARY KEY,
+  frame_id INTEGER NOT NULL REFERENCES frame (id),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  image_path TEXT NOT NULL UNIQUE,
+  image_sha256 TEXT NOT NULL,
+  image_bytes INTEGER NOT NULL,
+  image_width INTEGER,
+  image_height INTEGER,
+  removed_at TEXT NOT NULL,
+  UNIQUE (frame_id, revision)
+);
+CREATE INDEX frame_image_history_frame ON frame_image_history (frame_id, revision);
+CREATE TRIGGER frame_image_history_no_update BEFORE UPDATE ON frame_image_history
+BEGIN SELECT RAISE(ABORT, 'frame image history only receives additions'); END;
+CREATE TRIGGER frame_image_history_no_delete BEFORE DELETE ON frame_image_history
+BEGIN SELECT RAISE(ABORT, 'frame image history only receives additions'); END;
+DROP TRIGGER frame_image_fixed;
+CREATE TRIGGER frame_image_fixed BEFORE UPDATE OF video_id, offset_s, image_path, image_sha256, image_bytes,
+  image_width, image_height, blurred, created_at ON frame
+WHEN NEW.video_id IS NOT OLD.video_id OR NEW.offset_s IS NOT OLD.offset_s
+  OR NEW.blurred IS NOT OLD.blurred OR NEW.created_at IS NOT OLD.created_at
+  OR (
+    (NEW.image_path IS NOT OLD.image_path OR NEW.image_sha256 IS NOT OLD.image_sha256
+      OR NEW.image_bytes IS NOT OLD.image_bytes OR NEW.image_width IS NOT OLD.image_width
+      OR NEW.image_height IS NOT OLD.image_height)
+    AND NOT EXISTS (
+      SELECT 1 FROM frame_image_history h
+      WHERE h.frame_id = OLD.id AND h.revision = OLD.revision
+        AND h.image_path = OLD.image_path AND h.image_sha256 = OLD.image_sha256
+        AND h.image_bytes = OLD.image_bytes AND h.image_width IS OLD.image_width
+        AND h.image_height IS OLD.image_height
+    )
+  )
+BEGIN SELECT RAISE(ABORT, 'a frame keeps its video and its image history'); END;`,
 }
 
 // schemaVersion is the version this build of the application writes.

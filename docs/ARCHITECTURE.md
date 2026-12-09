@@ -70,16 +70,16 @@ images/<layer>/<fid>/source-<UTC time>.png, reference-<UTC time>.png
 exports/<local date_time>/
 ```
 
-`annotations.sqlite` has six tables for points, and four for video frames (see "Video
-frames"), present in every project from schema version 5. Version 6 adds
+`annotations.sqlite` has six tables for points. Video projects have four frame tables from
+schema version 5 (see "Video frames"). Version 6 adds
 `annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
 (see "The account"). Version 7 marks the versioned segmentation field in frame-answer JSON;
 it changes no table, but keeps older builds from silently dropping annotations. Version 8
 adds per-vehicle outcome metadata to that JSON and likewise keeps older builds from
 silently dropping it. Version 9 adds recovery-vehicle links to that JSON; it also changes
 no table, and older builds must not silently discard the relationship. Version 11 adds the
-append-only `frame_climate` table; the complete schema is created for new projects and
-added by the version 10→11 migration:
+append-only `frame_climate` table, and version 12 adds `frame_image_history` for replaced
+frame images. The complete schema is created for new projects and added by migrations:
 
 | Table | Holds |
 |---|---|
@@ -196,9 +196,10 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 |---|---|
 | `video` | one row per video: `video_key` (`youtube:<id>`, or host and path), address, platform, publication date as shown and as YYYY-MM-DD, the hash and size of a saved copy; never changed or deleted |
 | `site` | one row per physical place on the road; never changed or deleted. Frames at different points within the same km share a site, so its label is the km |
-| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
+| `frame` | the current answer of a frame: its video, offset, current image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video and offset cannot change |
 | `frame_history` | one row per saved revision, with the same answer JSON and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
 | `frame_climate` | append-only climate retrieval snapshots, each linked to a frame and the exact saved-answer revision it describes |
+| `frame_image_history` | each replaced image version with `removed_at`; rows only receive additions |
 
 - **References.** Places are checked against three files recorded in `video_settings`
   with their SHA-256: the road line (TERRA-unicef's `path_vertices.csv`), the reserve list
@@ -256,15 +257,15 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   25 km (the corridor's half-width) of the line. A frame of the test years needs the
   annotator's confirmation, kept as `test_period_accepted_at`.
 - **The blur tool** (`pages/FrameWorkspace.tsx`, `lib/blurRegions.ts`) blurs faces and
-  plates in a new frame's image from the workspace's `Blur faces` tool (`F`). Each
+  plates in a frame's image from the workspace's `Blur faces` tool (`F`). Each
   rectangle dragged over the picture is drawn down to 8 px on its longest side and back up
   with smoothing, which leaves no feature to read back, as a blur filter of a few pixels
   might. Pending rectangles are pixelated on the canvas with a dashed outline; nothing is
   written until Apply. The result goes to Go as a PNG and is kept in the application's
-  cache folder (`SaveBlurredImage`), and that file becomes the frame's image, so the
-  picture it was made from never enters the project. The tool is not offered for a saved
-  frame, whose image cannot change. The blurred box is still the annotator's to tick,
-  once every face and plate is covered.
+  cache folder (`SaveBlurredImage`). On save, a new frame stores that image; correcting a
+  saved frame stores a new image version and records the replaced path and `removed_at` in
+  `frame_image_history`, without overwriting or deleting the old file. The annotator must
+  confirm the new image is blurred before saving it.
 - **The frame inspection form** (`components/FrameForm.tsx`) gives the video image its own
   main pane and keeps place, recording and climate, and road observations in a single
   scrolling inspector beside it. Recording date and time are grouped separately from

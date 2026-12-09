@@ -93,8 +93,8 @@ export function workspaceSnapshotFromAnnotations(
  * knows about the frame. The form carries the marks into the saved answer.
  *
  * The header holds undo and redo and the way back to the frame's form. A new
- * frame's image may be blurred here before it is saved; a saved frame's image
- * cannot change.
+ * frame's image may be blurred here before it is saved; a saved frame can be
+ * re-blurred into a new image version.
  */
 export function FrameWorkspace({
   src,
@@ -129,10 +129,7 @@ export function FrameWorkspace({
   const { user: accountUser } = useAccount()
   const canvasRef = useRef<ImageCanvasHandle>(null)
   const nextId = useRef(initial?.nextId ?? 1)
-  const canBlur = frame === null
-  const [tool, setTool] = useState<Tool>(() =>
-    initialTool === "blur" && !canBlur ? "select" : (initialTool ?? "select")
-  )
+  const [tool, setTool] = useState<Tool>(() => initialTool ?? "select")
   const [activeClass, setActiveClass] = useState(() => initial?.activeClass ?? "mud")
   const [hidden, setHidden] = useState<Set<string>>(
     () => new Set(initial?.hidden ?? [])
@@ -469,14 +466,13 @@ export function FrameWorkspace({
   const chooseTool = useCallback(
     (next: Tool) => {
       if (next === tool) return
-      if (next === "blur" && !canBlur) return
       // Pending regions hold the other tools until Apply or Cancel says which
       // way the image goes.
       if (tool === "blur" && blurRegions.length > 0) return
       if (tool === "blur") setBlurError("")
       setTool(next)
     },
-    [tool, canBlur, blurRegions.length]
+    [tool, blurRegions.length]
   )
 
   const addBlurRegion = useCallback((region: Rect) => {
@@ -529,7 +525,7 @@ export function FrameWorkspace({
       onImageChanged(path, png)
       setTool("select")
       onNotice(
-        "The blurred frame replaces the one chosen. Tick the box in the form once every face and plate is covered."
+        "The blurred image is ready. Confirm that every face and plate is covered before saving."
       )
     } catch (e) {
       setBlurError(errorText(e))
@@ -620,7 +616,7 @@ export function FrameWorkspace({
           chooseTool("zoom")
           break
         case "f":
-          if (canBlur) chooseTool("blur")
+          chooseTool("blur")
           break
         case "enter":
           if (canvasRef.current?.finishDraft()) e.preventDefault()
@@ -649,7 +645,6 @@ export function FrameWorkspace({
     deleteSelected,
     selected,
     chooseTool,
-    canBlur,
     tool,
     instanceMenu,
     cancelBlur,
@@ -702,7 +697,7 @@ export function FrameWorkspace({
         <ToolRail
           tool={tool}
           onSelect={chooseTool}
-          allowBlur={canBlur}
+          allowBlur
           locked={tool === "blur" && blurRegions.length > 0}
         />
 

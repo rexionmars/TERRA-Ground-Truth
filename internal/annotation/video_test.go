@@ -249,6 +249,67 @@ func TestAFrameWithoutTheBlurFlagIsNotSaved(t *testing.T) {
 	}
 }
 
+func TestASavedFrameCanBeReblurredWithoutOverwritingItsImage(t *testing.T) {
+	p, refs, img := newVideoProject(t)
+	first, err := p.SaveFrame(newDraft(img, inUruara, "2019-03-01"), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPath := filepath.Join(p.dir, filepath.FromSlash(first.Image.Path))
+	corrected := filepath.Join(t.TempDir(), "corrected.png")
+	if err := os.WriteFile(corrected, pngBytes(t, 40, 30), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := FrameDraft{
+		FrameID: &first.ID, ImagePath: corrected, SiteID: &first.SiteID, Answer: first.Answer,
+	}
+	if _, err := p.SaveFrame(d, refs); !errors.Is(err, ErrNotBlurred) {
+		t.Fatalf("unconfirmed replacement error = %v, want ErrNotBlurred", err)
+	}
+	if got, err := p.Frame(first.ID); err != nil || got.Revision != first.Revision || got.Image.Path != first.Image.Path {
+		t.Fatalf("unconfirmed image replacement changed the frame: %+v, %v", got, err)
+	}
+
+	d.Blurred = true
+	updated, err := p.SaveFrame(d, refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Revision != first.Revision+1 || updated.Image.Path == first.Image.Path || !updated.Blurred {
+		t.Fatalf("updated frame = %+v", updated)
+	}
+	for _, path := range []string{
+		oldPath,
+		filepath.Join(p.dir, filepath.FromSlash(updated.Image.Path)),
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("image version %s is unavailable: %v", path, err)
+		}
+	}
+	var oldPathInHistory, removedAt string
+	var oldRevision int
+	if err := p.db.QueryRow(`SELECT revision, image_path, removed_at FROM frame_image_history WHERE frame_id = ?`,
+		first.ID).Scan(&oldRevision, &oldPathInHistory, &removedAt); err != nil {
+		t.Fatal(err)
+	}
+	if oldRevision != first.Revision || oldPathInHistory != first.Image.Path || removedAt == "" {
+		t.Fatalf("replaced image history = revision %d, path %q, removed_at %q",
+			oldRevision, oldPathInHistory, removedAt)
+	}
+	history, err := p.FrameHistory(first.ID)
+	if err != nil || len(history) != 2 || history[1].Revision != updated.Revision {
+		t.Fatalf("frame answer history = %+v, %v", history, err)
+	}
+	for _, stmt := range []string{
+		`UPDATE frame_image_history SET removed_at = 'later'`,
+		`DELETE FROM frame_image_history`,
+	} {
+		if _, err := p.db.Exec(stmt); err == nil {
+			t.Errorf("%s was allowed", stmt)
+		}
+	}
+}
+
 func TestAnExactKmFromAltamiraFillsTheMunicipalityAtItsCalibratedPoint(t *testing.T) {
 	p, refs, img := newVideoProject(t)
 	place := videoframe.Place{

@@ -538,8 +538,7 @@ func (a *App) KeepFrameDraft(text string) error {
 SaveBlurredImage keeps a frame the page has blurred, sent as a PNG data URL,
 in the application's cache folder, and returns its path for the form to take
 as the frame's image. It is not the project's yet: SaveFrame copies it in
-when the frame is saved, so only the blurred picture ever enters the project.
-Each file gets a name never used before.
+when the frame is saved. Each file gets a name never used before.
 */
 func (a *App) SaveBlurredImage(dataURL string) (string, error) {
 	const prefix = "data:image/png;base64,"

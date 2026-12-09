@@ -194,10 +194,9 @@ export function missingForSave(
     if (d.offset_s < 0) out.push("the time in the video")
   }
   if (!s.placeOK) out.push("a place that passes the reserve check")
-  if (s.isNew) {
-    if (!d.image_path) out.push("the image")
-    else if (!d.blurred) out.push("the mark that faces and plates are blurred")
-  }
+  if (s.isNew && !d.image_path) out.push("the image")
+  else if (d.image_path && !d.blurred)
+    out.push("the mark that faces and plates are blurred")
   if (d.site_id === null && !d.new_site_label.trim()) out.push("the site")
   if (!isDate(a.recorded_date)) out.push("the recording date")
   if (!isTime(a.recorded_time)) out.push("the recording time")

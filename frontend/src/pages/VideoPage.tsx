@@ -385,8 +385,8 @@ export function VideoPage({
 
   /*
     The blur tool hands back the frame Go kept in the cache. It becomes the
-    form's image and the picture in the workspace at once; the confirmation
-    box is reset, since covering every face and plate is the annotator's call.
+    form's image and the picture in the workspace at once; the annotator must
+    confirm every face and plate is covered before saving it.
   */
   const onWorkspaceImage = useCallback((path: string, src: string) => {
     setForm((f) => ({ ...f, imagePath: path, blurred: false }))

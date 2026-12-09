@@ -292,7 +292,7 @@ type FrameClimateObservation struct {
 
 // FrameDraft is a frame as the form sends it. A new frame names its video
 // (VideoID, or Video for one not saved yet), its offset and its image; a
-// saved frame (FrameID) keeps those, and only its site and answer change.
+// saved frame may provide a new blurred image alongside its answer.
 type FrameDraft struct {
 	FrameID   *int64            `json:"frame_id"`
 	VideoID   *int64            `json:"video_id"`
@@ -333,7 +333,7 @@ func (e *TestPeriodError) Error() string {
 	return "this frame is from the years held out for the test (" + e.Reason + "); confirm to save it with the flag"
 }
 
-// ErrNotBlurred refuses a new frame whose image is not marked blurred.
+// ErrNotBlurred refuses a frame image that is not marked blurred.
 var ErrNotBlurred = errors.New("mark that faces and plates in the image are blurred; only a blurred image is kept")
 
 // ErrReservedEdit refuses to move a saved frame into a reserved municipality.
@@ -517,8 +517,9 @@ func readFrameImage(file string) ([]byte, string, error) {
 SaveFrame stores a new frame, or a new revision of a saved one, and adds a
 row to frame_history. The place is checked against the reserve before
 anything else, and a refused place leaves the project as it was: no video,
-site, image or row is written. A new frame needs its image marked blurred,
-and a frame of the test years needs AcceptTestPeriod.
+site, image or row is written. A new or replacement image needs confirmation
+that faces and plates are blurred; replaced images stay in frame_image_history.
+A frame of the test years needs AcceptTestPeriod.
 */
 func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, error) {
 	st, err := p.state(&d, refs)
@@ -531,11 +532,16 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 	t := time.Now().UTC()
 	stamp := t.Format(time.RFC3339)
 	var prev *Frame
+	replaceImage := false
 	if d.FrameID != nil {
 		if prev, err = p.Frame(*d.FrameID); err != nil {
 			return nil, err
 		}
+		replaceImage = d.ImagePath != "" && d.ImagePath != prev.Image.Path
 	} else if !d.Blurred {
+		return nil, ErrNotBlurred
+	}
+	if replaceImage && !d.Blurred {
 		return nil, ErrNotBlurred
 	}
 	if d.SiteID == nil && strings.TrimSpace(d.NewSiteLabel) == "" {
@@ -553,7 +559,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 	}
 	var data []byte
 	var ext string
-	if prev == nil {
+	if prev == nil || replaceImage {
 		if data, ext, err = readFrameImage(d.ImagePath); err != nil {
 			return nil, err
 		}
@@ -583,6 +589,11 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 	var id int64
 	revision := 1
 	var written string
+	defer func() {
+		if written != "" {
+			_ = os.Remove(written)
+		}
+	}()
 	if prev == nil {
 		if d.OffsetS < 0 {
 			return nil, errors.New("the time in the video is not before its start")
@@ -596,12 +607,6 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 			return nil, err
 		}
 		written = abs
-		defer func() {
-			// The file is referenced only once the transaction commits.
-			if written != "" {
-				_ = os.Remove(written)
-			}
-		}()
 		res, err := tx.Exec(`INSERT INTO frame (video_id, offset_s, image_path, image_sha256, image_bytes, image_width,
 			image_height, blurred, site_id, answer, found, outside_boundaries, road_km, road_distance_km, test_period,
 			test_period_reason, test_period_accepted_at, annotator, annotator_account, created_at, updated_at, revision)
@@ -615,11 +620,32 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		id, _ = res.LastInsertId()
 	} else {
 		id = prev.ID
-		if sameState(prev.FrameState, st) {
+		if sameState(prev.FrameState, st) && !replaceImage {
 			return prev, nil
 		}
 		revision = prev.Revision + 1
-		if _, err := tx.Exec(`UPDATE frame SET site_id = ?, answer = ?, found = ?, outside_boundaries = ?, road_km = ?,
+		if replaceImage {
+			img, abs, err := p.writeFrameFile(prev.VideoID, data, ext, t)
+			if err != nil {
+				return nil, err
+			}
+			written = abs
+			if _, err := tx.Exec(`INSERT INTO frame_image_history (frame_id, revision, image_path, image_sha256,
+				image_bytes, image_width, image_height, removed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				id, prev.Revision, prev.Image.Path, prev.Image.SHA256, prev.Image.Bytes, prev.Image.Width,
+				prev.Image.Height, stamp); err != nil {
+				return nil, fmt.Errorf("keep replaced frame image: %w", err)
+			}
+			if _, err := tx.Exec(`UPDATE frame SET image_path = ?, image_sha256 = ?, image_bytes = ?, image_width = ?,
+				image_height = ?, site_id = ?, answer = ?, found = ?, outside_boundaries = ?, road_km = ?,
+				road_distance_km = ?, test_period = ?, test_period_reason = ?, test_period_accepted_at = ?,
+				annotator = ?, annotator_account = ?, updated_at = ?, revision = ? WHERE id = ?`,
+				img.Path, img.SHA256, img.Bytes, img.Width, img.Height, st.SiteID, string(answer), string(found),
+				st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm, st.TestPeriod.InTest, st.TestPeriod.Reason,
+				st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp, revision, id); err != nil {
+				return nil, fmt.Errorf("save frame: %w", err)
+			}
+		} else if _, err := tx.Exec(`UPDATE frame SET site_id = ?, answer = ?, found = ?, outside_boundaries = ?, road_km = ?,
 			road_distance_km = ?, test_period = ?, test_period_reason = ?, test_period_accepted_at = ?, annotator = ?,
 			annotator_account = ?, updated_at = ?, revision = ? WHERE id = ?`,
 			st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
