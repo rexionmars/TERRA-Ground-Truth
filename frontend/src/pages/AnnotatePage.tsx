@@ -45,6 +45,7 @@ import type {
   Summary,
   Table,
 } from "@/lib/types"
+import { useAccount } from "@/components/AccountProvider"
 import { AnnotationForm, type FormState } from "@/components/AnnotationForm"
 import { CompareView } from "@/components/CompareView"
 import { LocationField } from "@/components/LocationField"
@@ -180,6 +181,7 @@ export function AnnotatePage({
   onProjectChange: (p: ProjectState) => void
   onClose: () => void
 }) {
+  const { user: accountUser } = useAccount()
   const { info } = project
   const settings = info.settings
   const key = (k: string) => `${info.dir}::${k}`
@@ -1163,7 +1165,7 @@ export function AnnotatePage({
               icon: LineSettings,
               label: "Project settings…",
               title:
-                "The project's settings: the annotator, the categories, the seed, and how each layer is shown",
+                "The project's settings: the categories, the seed, and how each layer is shown",
               onSelect: () => setSettingsOpen(true),
             },
           ]}
@@ -1614,6 +1616,7 @@ export function AnnotatePage({
               <div className="flex min-h-0 flex-1 flex-col p-3">
                 <AnnotationForm
                   categories={settings.categories}
+                  accountUser={accountUser}
                   categoryColor={categoryColor}
                   form={form}
                   onChange={(f) => {
@@ -1737,7 +1740,7 @@ export function AnnotatePage({
       {secondReadingOpen && layer && (
         <SecondReadingDialog
           projectName={info.name}
-          annotator={settings.annotator}
+          annotator={accountUser?.display_name ?? ""}
           layer={layer.name}
           origin={info.second_reading_of}
           onClose={() => setSecondReadingOpen(false)}

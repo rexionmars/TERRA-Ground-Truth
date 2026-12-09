@@ -45,6 +45,11 @@ func (a *App) CreateSecondReading(r annotation.SecondReading) (*SecondReadingMad
 	if err != nil {
 		return nil, err
 	}
+	id, name, err := a.saveIdentity()
+	if err != nil {
+		return nil, err
+	}
+	r.Annotator = name
 	q, err := p.CreateSecondReading(r)
 	if err != nil {
 		return nil, err
@@ -58,7 +63,6 @@ func (a *App) CreateSecondReading(r annotation.SecondReading) (*SecondReadingMad
 	if err != nil {
 		return nil, err
 	}
-	id, _ := a.accountID()
 	rememberProject(q.Dir(), info.Name, id)
 	return &SecondReadingMade{Dir: q.Dir(), Name: info.Name, Records: s.Strata[0].Drawn}, nil
 }

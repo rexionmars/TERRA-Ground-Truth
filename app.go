@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -264,22 +263,6 @@ type NewProject struct {
 	Dir        string `json:"dir"`
 	Name       string `json:"name"`
 	SourcePath string `json:"source_path"`
-	Annotator  string `json:"annotator"`
-}
-
-// DefaultAnnotator is the name offered as the annotator's: the TERRA account
-// signed in, or else the system account the application runs under.
-func (a *App) DefaultAnnotator() string {
-	if u, err := a.signedIn(); err == nil && u != nil {
-		return u.DisplayName
-	}
-	if u, err := user.Current(); err == nil {
-		if u.Name != "" {
-			return u.Name
-		}
-		return u.Username
-	}
-	return ""
 }
 
 // CreateProject makes a project in a folder and opens it.
@@ -301,8 +284,7 @@ func (a *App) CreateProject(req NewProject) (*ProjectState, error) {
 		return nil, err
 	}
 	settings := annotation.Settings{
-		Annotator: strings.TrimSpace(req.Annotator),
-		Layers:    map[string]annotation.LayerSettings{},
+		Layers: map[string]annotation.LayerSettings{},
 	}
 	for _, l := range layers {
 		if l.IsPoints() {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/climate"
 	"terra-ground-truth/internal/exports"
 	"terra-ground-truth/internal/municipality"
 	"terra-ground-truth/internal/road"
@@ -25,7 +27,6 @@ import (
 type NewVideoProject struct {
 	Dir            string `json:"dir"`
 	Name           string `json:"name"`
-	Annotator      string `json:"annotator"`
 	RoadPath       string `json:"road_path"`
 	ReservePath    string `json:"reserve_path"`
 	BoundariesPath string `json:"boundaries_path"`
@@ -77,7 +78,7 @@ func (a *App) CreateVideoProject(req NewVideoProject) (*ProjectState, error) {
 		}
 	}
 	vs.ExportDir = strings.TrimSpace(req.ExportDir)
-	p, err := annotation.CreateVideo(req.Dir, strings.TrimSpace(req.Name), strings.TrimSpace(req.Annotator), vs)
+	p, err := annotation.CreateVideo(req.Dir, strings.TrimSpace(req.Name), "", vs)
 	if err != nil {
 		return nil, err
 	}
@@ -253,6 +254,19 @@ func (a *App) SetVideoExportDir(dir string) (*ProjectState, error) {
 	return a.state()
 }
 
+// SetVideoKmZero records the road km of local km 0, the calibration that
+// turns the km a video gives into a point on the road line.
+func (a *App) SetVideoKmZero(kmZero float64) (*ProjectState, error) {
+	p, err := a.videoProject()
+	if err != nil {
+		return nil, err
+	}
+	if err := p.SetVideoKmZero(kmZero); err != nil {
+		return nil, err
+	}
+	return a.state()
+}
+
 // VideoLists returns the closed lists of the frame form.
 func (a *App) VideoLists() videoframe.Lists { return videoframe.AllLists() }
 
@@ -311,7 +325,7 @@ func (a *App) SaveFrame(d annotation.FrameDraft) (*annotation.Frame, error) {
 	if err != nil {
 		return nil, err
 	}
-	if d.Account, err = a.accountID(); err != nil {
+	if d.Account, d.Annotator, err = a.saveIdentity(); err != nil {
 		return nil, err
 	}
 	return p.SaveFrame(d, refs)
@@ -350,6 +364,71 @@ func (a *App) FrameHistory(id int64) ([]annotation.FrameRevision, error) {
 		return nil, err
 	}
 	return p.FrameHistory(id)
+}
+
+// FrameClimate returns the latest climate observation, including its source revision.
+func (a *App) FrameClimate(id int64) (*annotation.FrameClimateObservation, error) {
+	p, err := a.videoProject()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := p.Frame(id); err != nil {
+		return nil, err
+	}
+	return p.LatestFrameClimate(id)
+}
+
+// EnrichFrameClimate retrieves external climate data for the current saved
+// revision and appends the result without changing the frame's annotation.
+func (a *App) EnrichFrameClimate(id int64) (*annotation.FrameClimateObservation, error) {
+	p, err := a.videoProject()
+	if err != nil {
+		return nil, err
+	}
+	frame, err := p.Frame(id)
+	if err != nil {
+		return nil, err
+	}
+	token, err := a.earthdataToken()
+	if err != nil {
+		return nil, err
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, 150*time.Second)
+	defer cancel()
+	_, refs, err := a.references()
+	if err != nil {
+		return nil, err
+	}
+	vs, err := p.VideoSettings()
+	if err != nil {
+		return nil, err
+	}
+	request := climate.Request{
+		FrameID: frame.ID, Revision: frame.Revision,
+		RecordedDate: frame.Answer.RecordedDate, RecordedTime: frame.Answer.RecordedTime,
+		DateSource: frame.Answer.DateSource,
+	}
+	// The point is the frame's, resolved from its place: coordinates when the
+	// place has them, or the km the video gives through the local calibration.
+	lat, lon, source, ok := refs.Point(frame.Answer.Place, vs.CalibrationKmZero())
+	if ok {
+		request.Latitude, request.Longitude, request.PointSource = &lat, &lon, source
+	}
+	if source == "km_from_altamira" {
+		zero, uncertainty := vs.CalibrationKmZero(), 1.0
+		request.KmStated = frame.Answer.Place.Km
+		request.KmReference = frame.Answer.Place.KmReference
+		request.KmZero, request.PointUncertaintyKm = &zero, &uncertainty
+	} else if ok {
+		exact := 0.0
+		request.PointUncertaintyKm = &exact
+	}
+	snapshot := climate.NewProvider().Enrich(ctx, request, token)
+	return p.AddFrameClimate(snapshot)
 }
 
 // PickFrameImage asks for the blurred image of a frame. It returns "" when

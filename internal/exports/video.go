@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"terra-ground-truth/internal/annotation"
+	"terra-ground-truth/internal/climate"
 	"terra-ground-truth/internal/gpkg"
 	"terra-ground-truth/internal/videoframe"
 )
@@ -32,6 +33,7 @@ type VideoResult struct {
 const (
 	FramesCSV       = "frames.csv"
 	FrameHistoryCSV = "frame_history.csv"
+	FrameClimateCSV = "frame_climate.csv"
 	SitesCSV        = "sites.csv"
 	// FrameVehiclesCSV has one row per frame, vehicle group, kind and grade:
 	// the long form of the vehicle answers, which a count per grade needs.
@@ -222,16 +224,32 @@ func answerColumns() []string {
 	for _, o := range videoframe.Interventions {
 		cols = append(cols, "intervention_"+o.ID)
 	}
-	return append(cols, "not_visible", "observations", "test_period", "test_period_reason", "test_period_accepted_at")
+	return append(cols, "not_visible", "observations", "test_period", "test_period_reason",
+		"test_period_accepted_at", "annotations_json")
 }
 
-func answerCells(st annotation.FrameState) []string {
+func annotationJSON(set *videoframe.AnnotationSet) (string, error) {
+	if set == nil {
+		return "", nil
+	}
+	data, err := json.Marshal(set)
+	if err != nil {
+		return "", fmt.Errorf("encode frame annotations: %w", err)
+	}
+	return string(data), nil
+}
+
+func answerCells(st annotation.FrameState) ([]string, error) {
 	a := st.Answer
 	lon, lat := position(a.Place)
 	codes, names, states := municipalityCells(st)
 	accepted := ""
 	if st.TestPeriodAcceptedAt != nil {
 		accepted = *st.TestPeriodAcceptedAt
+	}
+	annotations, err := annotationJSON(a.Annotations)
+	if err != nil {
+		return nil, err
 	}
 	cells := []string{knownOrEmpty(a.RecordedDate), yesNo(a.RecordedDate != videoframe.Unknown),
 		knownOrEmpty(a.RecordedTime), a.DateSource,
@@ -244,7 +262,8 @@ func answerCells(st annotation.FrameState) []string {
 	for _, o := range videoframe.Interventions {
 		cells = append(cells, yesNo(slices.Contains(a.Interventions, o.ID)))
 	}
-	return append(cells, a.NotVisible, a.Observations, yesNo(st.TestPeriod.InTest), st.TestPeriod.Reason, accepted)
+	return append(cells, a.NotVisible, a.Observations, yesNo(st.TestPeriod.InTest), st.TestPeriod.Reason,
+		accepted, annotations), nil
 }
 
 var frameHead = []string{"frame_id", "site_id", "site_label", "site_position", "days_since_previous_in_site",
@@ -253,7 +272,7 @@ var frameHead = []string{"frame_id", "site_id", "site_label", "site_position", "
 var frameTail = []string{"blurred", "image_path", "image_sha256", "image_bytes", "annotator", "created_at",
 	"updated_at", "revision"}
 
-func frameRow(f orderedFrame) []string {
+func frameRow(f orderedFrame) ([]string, error) {
 	gap := ""
 	if f.gap != nil {
 		gap = strconv.Itoa(*f.gap)
@@ -261,9 +280,13 @@ func frameRow(f orderedFrame) []string {
 	row := []string{strconv.FormatInt(f.ID, 10), strconv.FormatInt(f.SiteID, 10), f.SiteLabel,
 		strconv.Itoa(f.position), gap, strconv.FormatInt(f.VideoID, 10), f.video.URL, f.video.Key,
 		f.video.Platform, f.video.PublishedAsShown, knownOrEmpty(f.video.PublishedDate), strconv.FormatInt(f.OffsetS, 10)}
-	row = append(row, answerCells(f.FrameState)...)
+	answer, err := answerCells(f.FrameState)
+	if err != nil {
+		return nil, err
+	}
+	row = append(row, answer...)
 	return append(row, yesNo(f.Blurred), f.Image.Path, f.Image.SHA256, strconv.FormatInt(f.Image.Bytes, 10),
-		f.Annotator, f.CreatedAt, f.UpdatedAt, strconv.Itoa(f.Revision))
+		f.Annotator, f.CreatedAt, f.UpdatedAt, strconv.Itoa(f.Revision)), nil
 }
 
 // precisionRank orders the classes from the finest.
@@ -379,7 +402,11 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 	header := append(append(append([]string{}, frameHead...), answerColumns()...), frameTail...)
 	var rows [][]string
 	for _, f := range ordered {
-		rows = append(rows, frameRow(f))
+		row, err := frameRow(f)
+		if err != nil {
+			return nil, fmt.Errorf("export frame %d: %w", f.ID, err)
+		}
+		rows = append(rows, row)
 	}
 	if err := writeCSV(filepath.Join(dir, FramesCSV), header, rows); err != nil {
 		return nil, err
@@ -394,10 +421,30 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 		}
 		row := []string{strconv.FormatInt(h.ID, 10), strconv.FormatInt(h.FrameID, 10), strconv.Itoa(h.Revision),
 			strconv.FormatInt(h.SiteID, 10)}
-		row = append(row, answerCells(h.FrameState)...)
+		answer, err := answerCells(h.FrameState)
+		if err != nil {
+			return nil, fmt.Errorf("export frame history %d: %w", h.ID, err)
+		}
+		row = append(row, answer...)
 		rows = append(rows, append(row, h.Annotator, h.SavedAt, opened))
 	}
 	if err := writeCSV(filepath.Join(dir, FrameHistoryCSV), hHeader, rows); err != nil {
+		return nil, err
+	}
+	climateRows, err := frameClimateRows(p)
+	if err != nil {
+		return nil, err
+	}
+	climateHead := []string{
+		"observation_id", "frame_id", "frame_revision", "retrieved_at",
+		"recorded_date", "recorded_time", "date_source", "latitude", "longitude",
+		"point_source", "km_stated", "km_reference", "km_zero", "point_uncertainty_km",
+		"timezone", "status", "observation_reason", "dataset", "dataset_version",
+		"provider", "spatial_temporal_resolution", "attribution", "license",
+		"source_status", "source_reason", "metric_key", "metric", "value", "unit",
+		"period", "metric_source", "metric_reason",
+	}
+	if err := writeCSV(filepath.Join(dir, FrameClimateCSV), climateHead, climateRows); err != nil {
 		return nil, err
 	}
 	rows = nil
@@ -417,12 +464,87 @@ func WriteVideoFrames(p *annotation.Project, parent string) (*VideoResult, error
 	if err := writeCSV(filepath.Join(dir, FrameVehiclesCSV), vehicleHead, rows); err != nil {
 		return nil, err
 	}
-	files := []string{FramesCSV, FrameVehiclesCSV, FrameHistoryCSV, SitesCSV, FramesGPKG}
+	files := []string{FramesCSV, FrameVehiclesCSV, FrameHistoryCSV, FrameClimateCSV, SitesCSV, FramesGPKG}
 	if err := writeSidecar(dir, files, info); err != nil {
 		return nil, err
 	}
 	res.Files = append(files, ExportSidecar)
 	return res, nil
+}
+
+func frameClimateRows(p *annotation.Project) ([][]string, error) {
+	observations, err := p.FrameClimateObservations()
+	if err != nil {
+		return nil, err
+	}
+	rows := [][]string{}
+	for _, observation := range observations {
+		snapshot := observation.Snapshot
+		if len(snapshot.Measurements) == 0 {
+			rows = append(rows, climateRow(observation, climate.Measurement{}, nil))
+			continue
+		}
+		for _, measurement := range snapshot.Measurements {
+			var source *climate.Source
+			for i := range snapshot.Sources {
+				if snapshot.Sources[i].Dataset == measurement.Source {
+					source = &snapshot.Sources[i]
+					break
+				}
+			}
+			rows = append(rows, climateRow(observation, measurement, source))
+		}
+	}
+	return rows, nil
+}
+
+func climateRow(observation annotation.FrameClimateObservation, measurement climate.Measurement, source *climate.Source) []string {
+	snapshot := observation.Snapshot
+	sourceCells := []string{"", "", "", "", "", "", ""}
+	if source != nil {
+		sourceCells = []string{
+			source.Dataset, source.Version, source.Provider, source.Resolution,
+			source.Attribution, source.License, source.Status,
+		}
+	}
+	sourceReason := ""
+	if source != nil {
+		sourceReason = source.Reason
+	}
+	return []string{
+		strconv.FormatInt(observation.ID, 10),
+		strconv.FormatInt(observation.FrameID, 10),
+		strconv.Itoa(observation.Revision),
+		snapshot.RetrievedAt,
+		snapshot.RecordedDate,
+		snapshot.RecordedTime,
+		snapshot.DateSource,
+		fixed(snapshot.Latitude, 6),
+		fixed(snapshot.Longitude, 6),
+		snapshot.PointSource,
+		fixed(snapshot.KmStated, 1),
+		snapshot.KmReference,
+		fixed(snapshot.KmZero, 1),
+		fixed(snapshot.PointUncertaintyKm, 1),
+		snapshot.Timezone,
+		snapshot.Status,
+		snapshot.Reason,
+		sourceCells[0],
+		sourceCells[1],
+		sourceCells[2],
+		sourceCells[3],
+		sourceCells[4],
+		sourceCells[5],
+		sourceCells[6],
+		sourceReason,
+		measurement.Key,
+		measurement.Label,
+		fixed(measurement.Value, 3),
+		measurement.Unit,
+		measurement.Period,
+		measurement.Source,
+		measurement.Reason,
+	}
 }
 
 /*
@@ -466,8 +588,13 @@ func writeFramesGeoPackage(path string, header []string, frames []orderedFrame, 
 	}
 	var fr, sr []gpkg.PointRow
 	for _, f := range frames {
+		row, err := frameRow(f)
+		if err != nil {
+			_ = w.Close()
+			return fmt.Errorf("export frame %d: %w", f.ID, err)
+		}
 		lon, lat := position(f.Answer.Place)
-		fr = append(fr, point(lon, lat, frameRow(f)))
+		fr = append(fr, point(lon, lat, row))
 	}
 	for _, s := range siteRows {
 		sr = append(sr, point(s.lon, s.lat, s.cells()))
@@ -527,8 +654,10 @@ func writeSidecar(dir string, files []string, info annotation.Info) error {
 		Notes: []string{
 			"A video frame records a moment someone chose to film. It is not a measurement of the road, and a day without a video is unknown, not a clear day.",
 			"lon and lat are given only for a place of precision exact_km; road_km is the km along TERRA-unicef's path_vertices.csv, computed from lon and lat.",
+			"climate latitude and longitude are the point the frame's place resolved to; point_source says whether they are the place's own coordinates or a km counted from Altamira, and km_zero is the road km of local km 0 used for that conversion.",
 			"km_stated is the km the video gives, in the reference km_reference names, not a road km.",
 			"Images are not copied: image_path is relative to project_dir, and image_sha256 identifies the file.",
+			"annotations_json is the versioned segmentation of each current frame or saved revision, in image pixels.",
 		},
 	}
 	for _, name := range files {

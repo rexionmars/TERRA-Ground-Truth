@@ -1,10 +1,19 @@
 /*
-  The frame form without React: reading the time in the video, the dates and
-  times as videos write them, and the vehicle lists. The rules a save must
-  meet are Go's (internal/videoframe); this module only reads what is typed
-  into the shapes Go checks.
+  The frame form without React: reading the time and dates as videos write
+  them, and checking the fields a draft still needs. Go owns the save rules;
+  vehicle assessments live on segmented instances.
 */
-import type { Frame, FrameAnswer, FrameDraft, Place, Site, VehicleCount } from "./types"
+import type {
+  Frame,
+  FrameAnswer,
+  FrameDraft,
+  Municipality,
+  Place,
+  Site,
+  VehicleCount,
+} from "./types"
+import { isVehicleClassKey } from "@/lib/taxonomy"
+import { isTowAllowed } from "@/lib/annotations"
 
 export const UNKNOWN = "unknown"
 export const CANNOT_TELL = "cannot_tell"
@@ -74,6 +83,22 @@ export function normalizeTime(text: string): string | null {
   }
   if (h > 23 || m > 59) return null
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
+
+/**
+ * A km typed as 2484.4, 2.484,4 or 2,484.4: the last mark is the decimal one
+ * and the other groups thousands. Null when the text is not a number.
+ */
+export function parseLocalKm(text: string): number | null {
+  const t = text.trim().replace(/\s/g, "")
+  if (t === "") return null
+  const comma = t.lastIndexOf(",")
+  const dot = t.lastIndexOf(".")
+  let normalized = t
+  if (comma > dot) normalized = t.replace(/\./g, "").replace(",", ".")
+  else if (dot > comma) normalized = t.replace(/,/g, "")
+  const n = Number(normalized)
+  return Number.isFinite(n) ? n : null
 }
 
 export function emptyPlace(): Place {
@@ -181,15 +206,49 @@ export function missingForSave(
   if (!a.surface) out.push("the surface")
   if (!a.standing_water) out.push("water standing in ruts")
   if (!a.rut_depth) out.push("the rut depth")
-  if (
-    (a.vehicles_passing ?? []).some(
-      (v) => v.kind !== CANNOT_TELL && (v.difficulty ?? []).length === 0
+  if ((a.annotations?.version ?? 0) >= 2 && a.annotations) {
+    const annotations = a.annotations
+    const vehicles = annotations.instances.filter((instance) =>
+      isVehicleClassKey(instance.classKey)
     )
-  )
-    out.push("how each vehicle passing got through")
-  if ((a.interventions ?? []).length === 0) out.push("the intervention")
+    if (vehicles.some((instance) => !instance.vehicleStatus))
+      out.push("the status of each segmented vehicle (right-click it)")
+    if (
+      vehicles.some(
+        (instance) => instance.vehicleStatus === "passing" && !instance.difficulty
+      )
+    )
+      out.push("how each passing vehicle got through")
+    if (
+      vehicles.some(
+        (instance) =>
+          instance.vehicleStatus === "stuck" &&
+          (instance.interventions ?? []).length === 0 &&
+          !(annotations.version >= 3 && instance.recoveryVehicleId !== undefined)
+      )
+    )
+      out.push("how each stuck vehicle was freed")
+    if (annotations.version >= 3) {
+      for (const target of vehicles) {
+        if (target.recoveryVehicleId === undefined) continue
+        if (target.vehicleStatus !== "stuck") {
+          out.push(`a stuck outcome for linked recovery target #${target.id}`)
+          continue
+        }
+        const source = annotations.instances.find(
+          (instance) => instance.id === target.recoveryVehicleId
+        )
+        if (!source || source.id === target.id || !isVehicleClassKey(source.classKey)) {
+          out.push(`a valid pulling vehicle for instance #${target.id}`)
+          continue
+        }
+        if (!isTowAllowed(source.classKey, target.classKey))
+          out.push("a vehicle that can pull the selected loaded truck")
+      }
+    }
+  }
   if (s.needsAcceptance && !d.accept_test_period)
-    out.push("keeping it as a frame of the test years (tick the box above)")
+    out.push("confirmation of the test-period frame (Recording & environment section)")
   return out
 }
 
@@ -228,16 +287,34 @@ export function setVehicleCount(
   )
 }
 
-/** A place keeps only the fields its precision class takes. */
+/**
+ * A place keeps every field when the precision class changes, so the form
+ * never loses what the annotator typed. The check refuses a field the chosen
+ * class cannot take, rather than clearing it while the annotator looks away.
+ */
 export function placeForPrecision(p: Place, precision: Place["precision"]): Place {
-  const next: Place = { ...emptyPlace(), precision, municipalities: p.municipalities }
-  if (precision === "exact_km") {
-    return { ...next, km: p.km, km_reference: p.km_reference, lon: p.lon, lat: p.lat }
-  }
-  if (precision === "stretch") {
-    return { ...next, stretch_from: p.stretch_from, stretch_to: p.stretch_to }
-  }
-  return next
+  return { ...p, precision }
+}
+
+/** The precision the fields already imply; the annotator still chooses. */
+export function suggestPlacePrecision(p: Place): Place["precision"] {
+  if (p.km !== null || (p.lon !== null && p.lat !== null)) return "exact_km"
+  if (p.stretch_from.trim() !== "" && p.stretch_to.trim() !== "") return "stretch"
+  if (p.municipalities !== null && p.municipalities.length > 0) return "municipality"
+  return "unknown"
+}
+
+/**
+ * A short label for a new site: the km when the video gives one, so frames at
+ * different points within that km are one site, then the stretch, then the
+ * municipality. The annotator may replace it before saving.
+ */
+export function suggestSiteLabel(p: Place, municipalities: Municipality[]): string {
+  if (p.km !== null && Number.isFinite(p.km)) return `km ${Math.floor(p.km)}`
+  if (p.stretch_from.trim() !== "" && p.stretch_to.trim() !== "")
+    return `${p.stretch_from.trim()} \u2192 ${p.stretch_to.trim()}`
+  if (municipalities.length > 0) return municipalities[0].name
+  return ""
 }
 
 export interface SiteGroup {

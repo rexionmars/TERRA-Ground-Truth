@@ -59,7 +59,7 @@ const emptyLayer: LayerSettings = {
   hidden_columns: [],
 }
 
-/** The project's choices: annotator, categories, seed, and how a layer is shown. */
+/** The project's categories, seed, and how a layer is shown. */
 export function SettingsDialog({
   settings,
   seedFixed,
@@ -153,17 +153,7 @@ export function SettingsDialog({
     >
       <div className="flex flex-col gap-8">
         <SettingGroup title="Answers">
-          <div className="grid grid-cols-2 gap-4 px-4 py-3">
-            <Field
-              label="Annotator"
-              hint="Recorded with every answer saved from now on."
-            >
-              <input
-                className={inputClass}
-                value={s.annotator}
-                onChange={(e) => setS({ ...s, annotator: e.target.value })}
-              />
-            </Field>
+          <div className="grid grid-cols-1 gap-4 px-4 py-3">
             <Field
               label="Seed of the random order"
               hint={

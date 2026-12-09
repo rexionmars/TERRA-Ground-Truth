@@ -7,6 +7,7 @@ import (
 	"time"
 
 	account "github.com/rexionmars/TERRA-account"
+	"github.com/zalando/go-keyring"
 )
 
 func TestAProjectIsListedUnderTheAccountItWasOpenedUnder(t *testing.T) {
@@ -120,6 +121,9 @@ func TestASaveRecordsTheAccountOnlyWhenSomeoneIsSignedIn(t *testing.T) {
 	if id, err := a.accountID(); err != nil || id != "" {
 		t.Fatalf("accountID with nobody signed in = %q, %v", id, err)
 	}
+	if id, name, err := a.saveIdentity(); err != nil || id != "" || name != "" {
+		t.Fatalf("saveIdentity without a TERRA account = %q, %q, %v; want an empty identity", id, name, err)
+	}
 	u, err := a.Register("ana@example.org", "secret1", "Ana Lima")
 	if err != nil {
 		t.Fatal(err)
@@ -127,14 +131,86 @@ func TestASaveRecordsTheAccountOnlyWhenSomeoneIsSignedIn(t *testing.T) {
 	if id, err := a.accountID(); err != nil || id != u.ID {
 		t.Fatalf("accountID = %q, %v; want %s", id, err, u.ID)
 	}
-	if got := a.DefaultAnnotator(); got != "Ana Lima" {
-		t.Fatalf("DefaultAnnotator = %q, want the account's name", got)
+	if id, name, err := a.saveIdentity(); err != nil || id != u.ID || name != "Ana Lima" {
+		t.Fatalf("saveIdentity = %q, %q, %v; want the account's id and name", id, name, err)
 	}
 	if err := a.SignOut(); err != nil {
 		t.Fatal(err)
 	}
 	if id, err := a.accountID(); err != nil || id != "" {
 		t.Fatalf("accountID after signing out = %q, %v", id, err)
+	}
+	if id, name, err := a.saveIdentity(); err != nil || id != "" || name != "" {
+		t.Fatalf("saveIdentity after signing out = %q, %q, %v; want an empty identity", id, name, err)
+	}
+}
+
+func TestSaveIdentityReportsAnUnreadAccountFolder(t *testing.T) {
+	a := &App{accountsErr: "the account folder could not be read"}
+	if _, _, err := a.saveIdentity(); err == nil {
+		t.Fatal("saveIdentity hid the account-folder error")
+	}
+}
+
+func TestEarthdataTokensAreStoredPerSignedInProfileWithoutReturningTheSecret(t *testing.T) {
+	keyring.MockInit()
+	st, err := account.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	a := &App{accounts: st}
+	first, err := a.Register("ana@example.org", "secret1", "Ana Lima")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || configured {
+		t.Fatalf("new profile token state = %t, %v; want not configured", configured, err)
+	}
+	const token = "earthdata-user-token"
+	if err := a.SetEarthdataToken(token); err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || !configured {
+		t.Fatalf("saved profile token state = %t, %v; want configured", configured, err)
+	}
+	stored, err := keyring.Get(earthdataKeyringService, earthdataKeyringAccount(first.ID))
+	if err != nil || stored != token {
+		t.Fatal("the credential store did not keep the profile's token")
+	}
+
+	if _, err := a.Register("bruno@example.org", "secret2", "Bruno Reis"); err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || configured {
+		t.Fatalf("another profile token state = %t, %v; want not configured", configured, err)
+	}
+	if err := a.SetEarthdataToken("another-token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.ClearEarthdataToken(); err != nil {
+		t.Fatal(err)
+	}
+	if configured, err := a.EarthdataTokenConfigured(); err != nil || configured {
+		t.Fatalf("removed profile token state = %t, %v; want not configured", configured, err)
+	}
+}
+
+func TestEarthdataTokensRejectEmptyAndMultilineValues(t *testing.T) {
+	keyring.MockInit()
+	st, err := account.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	a := &App{accounts: st}
+	if _, err := a.Register("ana@example.org", "secret1", "Ana Lima"); err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range []string{"", " \t ", "first\nsecond"} {
+		if err := a.SetEarthdataToken(token); err == nil {
+			t.Fatal("accepted an empty or multiline token")
+		}
 	}
 }
 

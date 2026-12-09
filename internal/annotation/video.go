@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"image"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"terra-ground-truth/internal/climate"
 	"terra-ground-truth/internal/municipality"
 	"terra-ground-truth/internal/videoframe"
 )
@@ -39,13 +41,28 @@ func (p *Project) Kind() (string, error) {
 	return v, err
 }
 
+// DefaultKmZero is the road km of local km 0 of the BR-230, counted from
+// Altamira, measured from the anchors Brasil Novo 46, Nova Fronteira 80,
+// Medicilândia 90 and União da Floresta 120. A project may replace it.
+const DefaultKmZero = 2484.4
+
 // VideoSettings are the files a video-frame project checks places against,
-// each pinned by its hash, and the folder its exports go under.
+// each pinned by its hash, the folder its exports go under, and the road km
+// of local km 0.
 type VideoSettings struct {
-	Road       Source `json:"road"`
-	Reserve    Source `json:"reserve"`
-	Boundaries Source `json:"boundaries"`
-	ExportDir  string `json:"export_dir"`
+	Road       Source   `json:"road"`
+	Reserve    Source   `json:"reserve"`
+	Boundaries Source   `json:"boundaries"`
+	ExportDir  string   `json:"export_dir"`
+	KmZero     *float64 `json:"km_zero,omitempty"`
+}
+
+// CalibrationKmZero is the road km of local km 0, or the measured default.
+func (vs VideoSettings) CalibrationKmZero() float64 {
+	if vs.KmZero != nil {
+		return *vs.KmZero
+	}
+	return DefaultKmZero
 }
 
 // Reference is one of those files and whether it is still the one recorded.
@@ -57,10 +74,12 @@ type Reference struct {
 
 // VideoState is what a video-frame project shows about its files.
 type VideoState struct {
-	Road       Reference `json:"road"`
-	Reserve    Reference `json:"reserve"`
-	Boundaries Reference `json:"boundaries"`
-	ExportDir  string    `json:"export_dir"`
+	Road          Reference `json:"road"`
+	Reserve       Reference `json:"reserve"`
+	Boundaries    Reference `json:"boundaries"`
+	ExportDir     string    `json:"export_dir"`
+	KmZero        float64   `json:"km_zero"`
+	KmZeroDefault float64   `json:"km_zero_default"`
 }
 
 // The names of the reference files, as RelinkReference takes them.
@@ -117,7 +136,9 @@ func (p *Project) videoState() (*VideoState, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &VideoState{ExportDir: vs.ExportDir}
+	st := &VideoState{
+		ExportDir: vs.ExportDir, KmZero: vs.CalibrationKmZero(), KmZeroDefault: DefaultKmZero,
+	}
 	for _, c := range []struct {
 		src Source
 		dst *Reference
@@ -174,6 +195,20 @@ func (p *Project) SetVideoExportDir(dir string) error {
 		return err
 	}
 	vs.ExportDir = dir
+	return p.setVideoSettings(vs)
+}
+
+// SetVideoKmZero records the road km of local km 0, the calibration that
+// turns the km a video gives into a point on the road line.
+func (p *Project) SetVideoKmZero(kmZero float64) error {
+	if math.IsNaN(kmZero) || math.IsInf(kmZero, 0) || kmZero < 0 {
+		return errors.New("the local km 0 must be a road km from 0")
+	}
+	vs, err := p.VideoSettings()
+	if err != nil {
+		return err
+	}
+	vs.KmZero = &kmZero
 	return p.setVideoSettings(vs)
 }
 
@@ -248,6 +283,13 @@ type FrameRevision struct {
 	OpenedAt         *string `json:"opened_at"`
 }
 
+type FrameClimateObservation struct {
+	ID       int64            `json:"id"`
+	FrameID  int64            `json:"frame_id"`
+	Revision int              `json:"revision"`
+	Snapshot climate.Snapshot `json:"snapshot"`
+}
+
 // FrameDraft is a frame as the form sends it. A new frame names its video
 // (VideoID, or Video for one not saved yet), its offset and its image; a
 // saved frame (FrameID) keeps those, and only its site and answer change.
@@ -268,7 +310,8 @@ type FrameDraft struct {
 	OpenedAt         string `json:"opened_at"`
 	// Account is the id of the TERRA account signed in at the save, set in
 	// Go as Draft.Account is; the page cannot send one.
-	Account string `json:"-"`
+	Account   string `json:"-"`
+	Annotator string `json:"-"`
 }
 
 // FrameCheck is what the form shows before a save: the place as Resolve
@@ -434,10 +477,6 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		}
 		return nil, err
 	}
-	set, err := p.Settings()
-	if err != nil {
-		return nil, err
-	}
 	t := time.Now().UTC()
 	stamp := t.Format(time.RFC3339)
 	var prev *Frame
@@ -518,7 +557,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
 			videoID, d.OffsetS, img.Path, img.SHA256, img.Bytes, img.Width, img.Height, st.SiteID, string(answer),
 			string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm, st.TestPeriod.InTest,
-			st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp, stamp)
+			st.TestPeriod.Reason, st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp, stamp)
 		if err != nil {
 			return nil, fmt.Errorf("save frame: %w", err)
 		}
@@ -533,7 +572,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 			road_distance_km = ?, test_period = ?, test_period_reason = ?, test_period_accepted_at = ?, annotator = ?,
 			annotator_account = ?, updated_at = ?, revision = ? WHERE id = ?`,
 			st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
-			st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp,
+			st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp,
 			revision, id); err != nil {
 			return nil, fmt.Errorf("save frame: %w", err)
 		}
@@ -543,7 +582,7 @@ func (p *Project) SaveFrame(d FrameDraft, refs *videoframe.References) (*Frame, 
 		saved_at, opened_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, revision, st.SiteID, string(answer), string(found), st.OutsideBoundaries, st.RoadKm, st.RoadDistanceKm,
-		st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, set.Annotator, d.Account, stamp,
+		st.TestPeriod.InTest, st.TestPeriod.Reason, st.TestPeriodAcceptedAt, d.Annotator, d.Account, stamp,
 		openedAt(d.OpenedAt, t)); err != nil {
 		return nil, fmt.Errorf("save frame history: %w", err)
 	}
@@ -656,6 +695,9 @@ func decodeState(answer, found string, st *FrameState) error {
 	if err := json.Unmarshal([]byte(answer), &st.Answer); err != nil {
 		return fmt.Errorf("read frame answer: %w", err)
 	}
+	if err := st.Answer.Annotations.Check(); err != nil {
+		return fmt.Errorf("read frame annotations: %w", err)
+	}
 	if err := json.Unmarshal([]byte(found), &st.Found); err != nil {
 		return fmt.Errorf("read frame municipalities: %w", err)
 	}
@@ -759,6 +801,83 @@ func (p *Project) FrameHistory(id int64) ([]FrameRevision, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+func (p *Project) AddFrameClimate(snapshot climate.Snapshot) (*FrameClimateObservation, error) {
+	data, err := json.Marshal(snapshot)
+	if err != nil {
+		return nil, fmt.Errorf("encode frame climate observation: %w", err)
+	}
+	result, err := p.db.Exec(`INSERT INTO frame_climate (frame_id, revision, retrieved_at, snapshot)
+		SELECT id, revision, ?, ? FROM frame WHERE id = ? AND revision = ?`,
+		snapshot.RetrievedAt, string(data), snapshot.FrameID, snapshot.Revision)
+	if err != nil {
+		return nil, fmt.Errorf("save frame climate observation: %w", err)
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return nil, fmt.Errorf("check saved frame climate observation: %w", err)
+	}
+	if inserted == 0 {
+		var currentRevision int
+		if err := p.db.QueryRow(`SELECT revision FROM frame WHERE id = ?`, snapshot.FrameID).Scan(&currentRevision); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, fmt.Errorf("the project has no frame %d", snapshot.FrameID)
+			}
+			return nil, fmt.Errorf("check frame %d before saving climate data: %w", snapshot.FrameID, err)
+		}
+		return nil, errors.New("the frame changed while climate data was being retrieved; save a new climate observation")
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("read saved frame climate observation id: %w", err)
+	}
+	return &FrameClimateObservation{ID: id, FrameID: snapshot.FrameID, Revision: snapshot.Revision, Snapshot: snapshot}, nil
+}
+
+func (p *Project) LatestFrameClimate(frameID int64) (*FrameClimateObservation, error) {
+	if _, err := p.Frame(frameID); err != nil {
+		return nil, err
+	}
+	var row FrameClimateObservation
+	var data string
+	err := p.db.QueryRow(`SELECT id, frame_id, revision, snapshot FROM frame_climate
+		WHERE frame_id = ? ORDER BY id DESC LIMIT 1`, frameID).
+		Scan(&row.ID, &row.FrameID, &row.Revision, &data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read climate observation for frame %d: %w", frameID, err)
+	}
+	if err := json.Unmarshal([]byte(data), &row.Snapshot); err != nil {
+		return nil, fmt.Errorf("decode climate observation for frame %d: %w", frameID, err)
+	}
+	return &row, nil
+}
+
+func (p *Project) FrameClimateObservations() ([]FrameClimateObservation, error) {
+	rows, err := p.db.Query(`SELECT id, frame_id, revision, snapshot FROM frame_climate ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("read frame climate observations: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []FrameClimateObservation{}
+	for rows.Next() {
+		var row FrameClimateObservation
+		var data string
+		if err := rows.Scan(&row.ID, &row.FrameID, &row.Revision, &data); err != nil {
+			return nil, fmt.Errorf("read frame climate observations: %w", err)
+		}
+		if err := json.Unmarshal([]byte(data), &row.Snapshot); err != nil {
+			return nil, fmt.Errorf("decode frame climate observation %d: %w", row.ID, err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read frame climate observations: %w", err)
+	}
+	return out, nil
 }
 
 /*

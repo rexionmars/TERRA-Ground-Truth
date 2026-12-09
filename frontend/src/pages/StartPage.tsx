@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { api, errorText } from "@/lib/api"
 import { formatCount, formatTime } from "@/lib/format"
+import { readStored, writeStored } from "@/lib/persist"
+import {
+  restoreVideoProjectDefaults,
+  videoProjectDefaultsKey,
+} from "@/lib/videoProjectDefaults"
 import type {
   LayerSummary,
   ProjectState,
   RecentProject,
   ReferenceName,
 } from "@/lib/types"
+import { Check } from "@/components/icons"
 import { useAccount } from "@/components/AccountProvider"
 import { leaveProject, useNavigation } from "@/components/Navigation"
 import { Rail } from "@/components/Rail"
@@ -56,19 +62,26 @@ function Chosen({
   onChoose: () => void
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Button disabled={busy} onClick={onChoose}>
-        {label}
-      </Button>
-      <span
-        className={cn(
-          "min-w-0 truncate text-meta",
-          path ? "telemetry text-foreground" : "text-muted-foreground"
-        )}
-        title={path}
+    <div className="min-w-0">
+      <Button
+        disabled={busy}
+        onClick={onChoose}
+        title={path ? `${path} — click to choose another` : label}
+        aria-label={
+          path ? `Selected: ${baseName(path)}. Click to choose another.` : label
+        }
+        className="w-full min-w-0 justify-start"
       >
-        {path ? baseName(path) : "none chosen"}
-      </span>
+        {path ? (
+          <>
+            <Check className="size-3.5 shrink-0 text-primary" />
+            <span className="truncate">{baseName(path)}</span>
+          </>
+        ) : (
+          label
+        )}
+      </Button>
+      {!path && <p className="mt-1 text-meta text-muted-foreground">None chosen</p>}
     </div>
   )
 }
@@ -77,7 +90,13 @@ function baseName(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path
 }
 
-export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
+export function StartPage({
+  onOpen,
+  previousProject = null,
+}: {
+  onOpen: (p: ProjectState) => void
+  previousProject?: ProjectState | null
+}) {
   const [recent, setRecent] = useState<RecentProject[]>([])
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -86,27 +105,38 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const [layers, setLayers] = useState<LayerSummary[] | null>(null)
   const [dir, setDir] = useState("")
   const [name, setName] = useState("")
-  const [annotator, setAnnotator] = useState("")
-
-  const [kind, setKind] = useState<"points" | "video">("points")
-  const [roadPath, setRoadPath] = useState("")
-  const [reservePath, setReservePath] = useState("")
-  const [boundariesPath, setBoundariesPath] = useState("")
-  const [exportDir, setExportDir] = useState("")
-  const [unicefDir, setUnicefDir] = useState("")
 
   const account = useAccount()
   const accountID = account.user?.id
-  /** The name offered last, replaced when the account changes unless edited. */
-  const offered = useRef("")
+  const previousVideo =
+    previousProject?.info.kind === "video_frames" ? previousProject.info.video : null
+  const [kind, setKind] = useState<"points" | "video">("points")
+  const [videoDefaults, setVideoDefaults] = useState(() =>
+    restoreVideoProjectDefaults(previousVideo, null)
+  )
+  const { roadPath, reservePath, boundariesPath, exportDir, unicefDir } = videoDefaults
+  const setRoadPath = (path: string) =>
+    setVideoDefaults((previous) => ({ ...previous, roadPath: path }))
+  const setReservePath = (path: string) =>
+    setVideoDefaults((previous) => ({ ...previous, reservePath: path }))
+  const setBoundariesPath = (path: string) =>
+    setVideoDefaults((previous) => ({ ...previous, boundariesPath: path }))
+  const setExportDir = (path: string) =>
+    setVideoDefaults((previous) => ({ ...previous, exportDir: path }))
 
-  // The list and the name offered are the account's, so both follow it.
+  useEffect(() => {
+    if (!account.ready) return
+    setVideoDefaults(
+      restoreVideoProjectDefaults(
+        previousVideo,
+        readStored<unknown>(videoProjectDefaultsKey(accountID))
+      )
+    )
+  }, [account.ready, accountID, previousVideo])
+
+  // The list is the account's, so it follows the signed-in profile.
   useEffect(() => {
     void api.recentProjects().then(setRecent)
-    void api.defaultAnnotator().then((n) => {
-      setAnnotator((cur) => (cur === "" || cur === offered.current ? n : cur))
-      offered.current = n
-    })
   }, [accountID])
 
   const nav = useNavigation()
@@ -162,7 +192,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const create = () =>
     run(async () => {
       if (await left())
-        onOpen(await api.createProject({ dir, name, source_path: source, annotator }))
+        onOpen(await api.createProject({ dir, name, source_path: source }))
     })
 
   const chooseReference = (which: ReferenceName, set: (p: string) => void) =>
@@ -176,11 +206,13 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
       const folder = await api.pickFolder("Choose the TERRA-unicef folder")
       if (!folder) return
       const found = await api.findUnicefFiles(folder)
-      setUnicefDir(folder)
-      setRoadPath(found.road_path)
-      setReservePath(found.reserve_path)
-      setBoundariesPath(found.boundaries_path)
-      setExportDir(found.export_dir)
+      setVideoDefaults({
+        unicefDir: folder,
+        roadPath: found.road_path,
+        reservePath: found.reserve_path,
+        boundariesPath: found.boundaries_path,
+        exportDir: found.export_dir,
+      })
       if (!found.reserve_path)
         setError(
           "The folder has more than one reserve list; choose the one in force under Reserve list."
@@ -190,20 +222,25 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
   const createVideo = () =>
     run(async () => {
       if (!(await left())) return
-      onOpen(
-        await api.createVideoProject({
-          dir,
-          name,
-          annotator,
-          road_path: roadPath,
-          reserve_path: reservePath,
-          boundaries_path: boundariesPath,
-          export_dir: exportDir,
-        })
-      )
+      const project = await api.createVideoProject({
+        dir,
+        name,
+        road_path: roadPath,
+        reserve_path: reservePath,
+        boundaries_path: boundariesPath,
+        export_dir: exportDir,
+      })
+      writeStored(videoProjectDefaultsKey(accountID), videoDefaults)
+      onOpen(project)
     })
 
   const pointLayers = layers?.filter((l) => l.points && !l.problem) ?? []
+  const missingVideoInputs = [
+    !roadPath && "Road line",
+    !reservePath && "Reserve list",
+    !boundariesPath && "Municipal boundaries",
+    !dir && "Project folder",
+  ].filter((label): label is string => typeof label === "string")
 
   return (
     <WindowFrame rail={<Rail />}>
@@ -367,7 +404,7 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                 </Row>
                 <Row
                   title="Project folder"
-                  description="Answers and frames are kept here; keep it out of git."
+                  description="Choose a new folder for answers and frames; the previous project folder is not reused."
                 >
                   <Chosen
                     label="Choose folder…"
@@ -402,20 +439,24 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                     onChange={(e) => setName(e.target.value)}
                   />
                 </Row>
-                <Row title="Annotator" description="Recorded with every answer.">
-                  <input
-                    className={inputClass}
-                    aria-label="Annotator"
-                    value={annotator}
-                    onChange={(e) => setAnnotator(e.target.value)}
-                  />
-                </Row>
-                <div className="flex justify-end px-5 py-4">
+                <div className="flex flex-col items-end gap-2 px-5 py-4">
+                  {missingVideoInputs.length > 0 && (
+                    <p
+                      id="video-project-requirements"
+                      role="status"
+                      className="text-meta text-muted-foreground"
+                    >
+                      Still needed: {missingVideoInputs.join(", ")}.
+                    </p>
+                  )}
                   <Button
                     tone="primary"
                     size="commit"
-                    disabled={
-                      busy || !roadPath || !reservePath || !boundariesPath || !dir
+                    disabled={busy || missingVideoInputs.length > 0}
+                    aria-describedby={
+                      missingVideoInputs.length > 0
+                        ? "video-project-requirements"
+                        : undefined
                     }
                     onClick={() => void createVideo()}
                   >
@@ -485,14 +526,6 @@ export function StartPage({ onOpen }: { onOpen: (p: ProjectState) => void }) {
                     aria-label="Project name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                  />
-                </Row>
-                <Row title="Annotator" description="Recorded with every answer.">
-                  <input
-                    className={inputClass}
-                    aria-label="Annotator"
-                    value={annotator}
-                    onChange={(e) => setAnnotator(e.target.value)}
                   />
                 </Row>
                 <div className="flex justify-end px-5 py-4">

@@ -23,7 +23,7 @@ compared by reading the second from the first (exports.WriteAgreement).
 type SecondReading struct {
 	Dir       string `json:"dir"`
 	Name      string `json:"name"`
-	Annotator string `json:"annotator"`
+	Annotator string `json:"-"`
 	Layer     string `json:"layer"`
 	Size      int    `json:"size"`
 }
@@ -63,9 +63,6 @@ func (p *Project) SecondReadingCandidates(layer string) ([]int64, *Sample, error
 // open. This project is only read.
 func (p *Project) CreateSecondReading(r SecondReading) (*Project, error) {
 	r.Annotator = strings.TrimSpace(r.Annotator)
-	if r.Annotator == "" {
-		return nil, errors.New("give the name of who will read the records again")
-	}
 	if r.Size < 1 {
 		return nil, errors.New("a second reading needs at least one record")
 	}

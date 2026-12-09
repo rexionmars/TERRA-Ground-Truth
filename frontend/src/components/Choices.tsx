@@ -1,19 +1,14 @@
 import type { ReactNode } from "react"
 import type { Option } from "@/lib/types"
-import { cn } from "@/components/ui"
+import { cn, inputClass } from "@/components/ui"
 
-/*
-  A closed list as a row of buttons. The chosen answer lights on the
-  accent's plate, the surface TERRA keeps for a chosen value, as the
-  categories of the point form do.
-*/
 const CHIP =
   "inline-flex h-7 shrink-0 items-center rounded-sm border px-2 text-label transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
 const ON = "border-primary/80 bg-accent-dim text-foreground"
 const OFF =
   "border-line/40 bg-control text-foreground/90 hover:bg-hover hover:text-foreground"
 
-/** One answer from a closed list; pressing the chosen one clears it. */
+/** One answer from a closed list, with an explicit way to clear it. */
 export function Choices({
   label,
   options,
@@ -29,24 +24,20 @@ export function Choices({
 }) {
   return (
     <ChoiceGroup label={label}>
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
-        {options.map((o) => {
-          const on = value === o.id
-          return (
-            <button
-              key={o.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              disabled={disabled}
-              onClick={() => onChange(on ? "" : o.id)}
-              className={cn(CHIP, on ? ON : OFF)}
-            >
-              {o.label}
-            </button>
-          )
-        })}
-      </div>
+      <select
+        className={cn(inputClass, "min-w-0")}
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">Choose…</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </ChoiceGroup>
   )
 }

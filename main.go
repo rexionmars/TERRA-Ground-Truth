@@ -34,6 +34,13 @@ func main() {
 		Height:    920,
 		MinWidth:  1100,
 		MinHeight: 700,
+		/*
+			The window opens at its largest. Annotating an image beside the
+			frame's answers needs the width, and the layout was drawn for it.
+			Maximised is the green button's zoom, which keeps the menu bar and
+			the Dock in reach; Fullscreen would hide both.
+		*/
+		WindowStartState: options.Maximised,
 		// The page's ground, --p-sunk, drawn before the page is.
 		BackgroundColour: &options.RGBA{R: 12, G: 12, B: 11, A: 255},
 		/*

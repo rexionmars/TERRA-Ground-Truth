@@ -206,6 +206,63 @@ export const LineSignOut = line(
   '<path d="M6.5 2.5 H3.5 Q2.5 2.5 2.5 3.5 V12.5 Q2.5 13.5 3.5 13.5 H6.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 8 H13.5 M11 5.5 L13.5 8 L11 10.5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>'
 )
 
+/*
+  The image workspace's tools, drawn here in the same grammar: the arrow that
+  selects, the four-way pan, the polygon whose vertices are pressed, the brush
+  and the eraser that paint, the box around a vehicle, the magnifier, and the
+  eye that shows a class or hides it.
+*/
+
+/** The select tool: an arrow. */
+export const LineCursor = line(
+  `<path d="M4 2.5 V12.5 L6.6 10 L8.3 13.5 L10 12.7 L8.4 9.4 L11.8 9.1 Z" ${STROKE}/>`
+)
+
+/** The pan tool: arrows to all four sides. */
+export const LinePan = line(
+  `<path d="M8 2.5 V13.5 M2.5 8 H13.5 M6.2 4.3 L8 2.5 L9.8 4.3 M6.2 11.7 L8 13.5 L9.8 11.7 M4.3 6.2 L2.5 8 L4.3 9.8 M11.7 6.2 L13.5 8 L11.7 9.8" ${STROKE}/>`
+)
+
+/** The polygon tool: a closed region with a vertex at each corner. */
+export const LinePolygon = line(
+  `<path d="M8 2.5 L13 6.3 L11.2 12.2 L4.8 12.2 L3 6.3 Z" ${STROKE}/><circle cx="8" cy="2.5" r="1.2" fill="currentColor"/><circle cx="13" cy="6.3" r="1.2" fill="currentColor"/><circle cx="11.2" cy="12.2" r="1.2" fill="currentColor"/><circle cx="4.8" cy="12.2" r="1.2" fill="currentColor"/><circle cx="3" cy="6.3" r="1.2" fill="currentColor"/>`
+)
+
+/** The brush tool: a handle over a tip. */
+export const LineBrush = line(
+  `<path d="M9.8 2.8 L13.2 6.2 L7.2 12.2 L3.2 12.8 L3.8 8.8 Z" ${STROKE}/><path d="M8.2 4.4 L11.6 7.8" ${STROKE}/>`
+)
+
+/** The eraser tool: a block with its rubbed edge. */
+export const LineEraser = line(
+  `<path d="M3 9 L8.5 3.5 Q9.5 2.5 10.5 3.5 L12.5 5.5 Q13.5 6.5 12.5 7.5 L7 13 H4 L2 11 Z" ${STROKE}/><path d="M6 6 L10 10" ${STROKE}/>`
+)
+
+/** The bounding box tool: the four corners of a frame. */
+export const LineBox = line(
+  `<path d="M2.5 5.5 V2.5 H5.5 M10.5 2.5 H13.5 V5.5 M13.5 10.5 V13.5 H10.5 M5.5 13.5 H2.5 V10.5" ${STROKE}/><path d="M6 8 H10 M8 6 V10" ${STROKE}/>`
+)
+
+/** The zoom tool: a magnifier over the detail. */
+export const LineZoom = line(
+  `<circle cx="7" cy="7" r="4" ${STROKE}/><path d="M10 10 L13.5 13.5 M5 7 H9 M7 5 V9" ${STROKE}/>`
+)
+
+/** The blur tool: the few large samples a face is reduced to. */
+export const LineBlur = line(
+  `<rect x="2.5" y="2.5" width="11" height="11" ${STROKE}/><rect x="2.5" y="2.5" width="3.6" height="3.6" fill="currentColor" opacity=".35"/><rect x="7.4" y="2.5" width="2.4" height="2.4" fill="currentColor" opacity=".55"/><rect x="10.6" y="5.9" width="2.9" height="2.9" fill="currentColor" opacity=".35"/><rect x="5.1" y="7.4" width="3.4" height="3.4" fill="currentColor" opacity=".55"/><rect x="2.5" y="10.7" width="2.4" height="2.8" fill="currentColor" opacity=".35"/><rect x="10.6" y="10.6" width="2.9" height="2.9" fill="currentColor" opacity=".55"/>`
+)
+
+/** A class is shown over the frame. */
+export const LineEye = line(
+  `<path d="M1.5 8 C3.5 4.5 5.7 3 8 3 C10.3 3 12.5 4.5 14.5 8 C12.5 11.5 10.3 13 8 13 C5.7 13 3.5 11.5 1.5 8 Z" ${STROKE}/><circle cx="8" cy="8" r="2" ${STROKE}/>`
+)
+
+/** A class is hidden, its eye struck through. */
+export const LineEyeOff = line(
+  `<path d="M1.5 8 C3.5 4.5 5.7 3 8 3 C10.3 3 12.5 4.5 14.5 8 C12.5 11.5 10.3 13 8 13 C5.7 13 3.5 11.5 1.5 8 Z" ${STROKE}/><circle cx="8" cy="8" r="2" ${STROKE}/><path d="M2.5 13.5 L13.5 2.5" ${STROKE}/>`
+)
+
 /** actions/16/user */
 export const User = breeze(
   '<path d="m429.71429 533.79074a3 3 0 0 0 -3 3 3 3 0 0 0 3 3 3 3 0 0 0 3 -3 3 3 0 0 0 -3 -3m0 1a2 2 0 0 1 2 2 2 2 0 0 1 -2 2 2 2 0 0 1 -2 -2 2 2 0 0 1 2 -2m0 6a5 4.5 0 0 0 -5 4.5 5 4.5 0 0 0 .0332 .5h9.93a5 4.5 0 0 0 .0371 -.5 5 4.5 0 0 0 -5 -4.5m.00005 1a4 3.5 0 0 1 3.95508 3h-7.91a4 3.5 0 0 1 3.95508 -3" transform="translate(-421.71-531.79)"/>'

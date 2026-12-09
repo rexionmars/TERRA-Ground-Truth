@@ -2,7 +2,8 @@
 
 TERRA Ground Truth is a local desktop application. A Wails v2 binary hosts a React page in the
 system web view; the page calls Go methods through generated bindings. There is no server,
-and the only network traffic is basemap tiles.
+and the application sends network requests only to basemap providers and, when explicitly
+requested for a saved frame, Open-Meteo and NASA Earthdata for climate estimates.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
@@ -72,7 +73,13 @@ exports/<local date_time>/
 `annotations.sqlite` has six tables for points, and four for video frames (see "Video
 frames"), present in every project from schema version 5. Version 6 adds
 `annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
-(see "The account"):
+(see "The account"). Version 7 marks the versioned segmentation field in frame-answer JSON;
+it changes no table, but keeps older builds from silently dropping annotations. Version 8
+adds per-vehicle outcome metadata to that JSON and likewise keeps older builds from
+silently dropping it. Version 9 adds recovery-vehicle links to that JSON; it also changes
+no table, and older builds must not silently discard the relationship. Version 11 adds the
+append-only `frame_climate` table; the complete schema is created for new projects and
+added by the version 10→11 migration:
 
 | Table | Holds |
 |---|---|
@@ -188,9 +195,10 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 | Table | Holds |
 |---|---|
 | `video` | one row per video: `video_key` (`youtube:<id>`, or host and path), address, platform, publication date as shown and as YYYY-MM-DD, the hash and size of a saved copy; never changed or deleted |
-| `site` | one row per physical place on the road; never changed or deleted |
-| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON, the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
-| `frame_history` | one row per saved revision, with the same answer columns and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
+| `site` | one row per physical place on the road; never changed or deleted. Frames at different points within the same km share a site, so its label is the km |
+| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
+| `frame_history` | one row per saved revision, with the same answer JSON and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
+| `frame_climate` | append-only climate retrieval snapshots, each linked to a frame and the exact saved-answer revision it describes |
 
 - **References.** Places are checked against three files recorded in `video_settings`
   with their SHA-256: the road line (TERRA-unicef's `path_vertices.csv`), the reserve list
@@ -200,6 +208,11 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   against another reserve list could let a reserved municipality through. On reading,
   every reserved code must be in the boundary file, so a point outside its polygons is
   outside the reserve.
+- **Next video project.** The start page preselects reference paths and the export folder
+  from the open video project, or from the last successfully created video project for
+  the signed-in account (or guest) kept in machine-local storage. Defaults are not shared
+  between accounts. The new project folder and name remain blank; the existing project
+  folder is never reused.
 - **The reserve is checked first.** `SaveFrame` resolves the place before it looks at the
   video, the site or the image, and a refused place returns `ErrReserved`, whose text names
   no municipality, with nothing written. Every listed municipality is checked before the
@@ -211,6 +224,21 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   and the .dbf columns CD_MUN, NM_MUN and SIGLA_UF, from inside the zip, with counts checked
   against the bytes left. A .prj that is not a GEOGCS is refused. A point is inside by the
   even–odd rule over every ring, which takes holes and islands.
+- **A place's precision is the annotator's choice**, and every place field stays visible.
+  An exact place carries the km the video gives and/or coordinates; the two places the
+  video names ("Medicilândia sentido Uruará") may also be filled, as the direction of that
+  point. A stretch keeps a km only as context and is never turned into a point by it; a
+  place known only by its municipality has neither. Coordinates are stored only for an
+  exact place. Changing the precision class never clears a field: `Place.Check` refuses a
+  field the chosen class cannot take, and the form shows the class the filled fields
+  suggest without overriding the annotator.
+- **Local km calibration** (`annotation.VideoSettings.KmZero`) is the road km of local km 0.
+  It defaults to 2 484.4, measured from the anchors Brasil Novo 46, Nova Fronteira 80,
+  Medicilândia 90 and União da Floresta 120, and is recorded per project. A km counted from
+  Altamira is added to it and `road.Line.PointAt` interpolates the position between the
+  file's vertices; the inverse of `Locate`. The point belongs to the frame, resolved from
+  its place, not to the site or the stretch. A site groups frames within one km, which is
+  the ±1 km precision of an exact place.
 - **Road km** (`internal/road`) is TERRA-unicef's: the nearest segment in its equidistant
   cylindrical projection (standard parallel 5.5° S, central meridian 50° W), the share along
   it clipped to the segment, and the km interpolated between the file's own vertex km. The
@@ -223,34 +251,101 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   of the three videos already seen, or recorded in 2024–2025 at road km 2,500–2,700 within
   25 km (the corridor's half-width) of the line. A frame of the test years needs the
   annotator's confirmation, kept as `test_period_accepted_at`.
-- **The mask** (`components/BlurEditor.tsx`, `lib/blurRegions.ts`) blurs faces and plates
-  in a new frame's image: each rectangle dragged over the picture is drawn down to 8 px on
-  its longest side and back up with smoothing, which leaves no feature to read back, as a
-  blur filter of a few pixels might. The result goes to Go as a PNG and is kept in the
-  application's cache folder (`SaveBlurredImage`), and that file becomes the frame's
-  image, so the picture it was made from never enters the project. The blurred box is
-  still the annotator's to tick, once every face and plate is covered.
-- **The form in progress** is written to `frame-draft.json` 0.4 s after each change, through
+- **The blur tool** (`pages/FrameWorkspace.tsx`, `lib/blurRegions.ts`) blurs faces and
+  plates in a new frame's image from the workspace's `Blur faces` tool (`F`). Each
+  rectangle dragged over the picture is drawn down to 8 px on its longest side and back up
+  with smoothing, which leaves no feature to read back, as a blur filter of a few pixels
+  might. Pending rectangles are pixelated on the canvas with a dashed outline; nothing is
+  written until Apply. The result goes to Go as a PNG and is kept in the application's
+  cache folder (`SaveBlurredImage`), and that file becomes the frame's image, so the
+  picture it was made from never enters the project. The tool is not offered for a saved
+  frame, whose image cannot change. The blurred box is still the annotator's to tick,
+  once every face and plate is covered.
+- **The frame inspection form** (`components/FrameForm.tsx`) gives the video image its own
+  main pane and keeps place, recording and climate, and road observations in a single
+  scrolling inspector beside it. Recording date and time are grouped separately from
+  climate retrievals, so reanalysis values are not mistaken for what the video shows. A
+  test-period confirmation stays with recording details rather than spanning the form
+  footer. A compact summary below the image shows recording time, road labels and the
+  segmentation count. The image preview scales to 560 CSS pixels high, and saved images
+  use a solid frame rather than a drop-zone border.
+- **The workspace** (`pages/FrameWorkspace.tsx`) opens from the frame's image. It draws the
+  classes of the field sheet grouped, with a hue per group and a tone per class; vehicles
+  include ATVs and people have their own group. Every mark carries a label with its id and
+  class, and each mark is an instance with an id the frame never reuses. A polygon, box or
+  mask is kept in image pixels, so it stays on the same ground at every zoom; the brush's
+  on-screen cursor matches its stroke width, a brush stroke joins the selected mask of its
+  class, the eraser removes from the mask under it, and geometry is removed with Delete.
+  Undo and redo step through a history of the instances, and a hidden class keeps its marks
+  but neither draws them nor takes a pointer. The blur tool holds the other tools while a
+  region is pending, and a new image of the same size keeps the viewport, so marks stay on
+  their ground. Returning to the form overlays the visible marks on the image preview and
+  keeps them in the form draft. Saving stores `annotations` in the answer JSON: format
+  version 1 holds each instance's class and image-pixel polygon, box or brush strokes;
+  version 2 can also hold a vehicle's stuck/passing outcome, passing difficulty, and one or
+  more recovery interventions for a stuck vehicle; version 3 can link a stuck vehicle to the
+  segmented vehicle that pulled it. Right-clicking any segmented instance opens its delete
+  and deselect actions; right-clicking a vehicle also opens its outcome and recovery choices.
+  An ATV cannot be linked as pulling a loaded truck; other vehicle pairs are not restricted.
+  Each `frame_history` answer retains that revision's set, and opening a saved frame
+  restores its instances and assessments.
+- **The form in progress** (including unsaved segmentations) is written to `frame-draft.json` 0.4 s after each change, through
   a rename, and read when the page opens; the page writes nothing until it has read it, so
   a draft that could not be read is never replaced by a blank form. Before writing,
   `WriteFrameDraft` takes the place out when anything of it, finished or not, points at a
-  reserved municipality (`TouchesReserve`: a code, a point, or a stretch end typed as a
-  reserved name), or when the reference files cannot be read to check it.
+  reserved municipality (`TouchesReserve`: a code, a point, or, for a place that may be a
+  stretch, an end typed as a reserved name; the two names of an exact place give its
+  direction and are not the place), or when the reference files cannot be read to check it.
 - **Observations** are a second free-text field of the answer, up to 4 000 characters:
   what the video reports around the frame (a fall, how the stretch is described), in the
   annotator's words. They live in the answer's JSON, so frames saved before them read as
   empty and the schema did not change; `frames.csv` and `frame_history.csv` carry them in
   `observations`.
-- **Vehicles passing** are graded: for each kind, how many got through at each grade
-  (normal; slow, no slipping; slipping or swerving but alone; only with help; cannot
-  tell), since two cars may pass one mud trap differently. A kind passing carries its
-  counts in `difficulty`, never a count of its own. `frames.csv` keeps one 0/1 column per
-  kind; the counts are in `frame_vehicles.csv`, one row per frame, group, kind and grade.
+- **Climate and environment** are separate metadata observations, never visual annotations.
+  A retrieval is available only for a saved frame whose place resolves to a point: its
+  coordinates, or a km counted from Altamira through the project's local-km calibration,
+  with a known recording date. The platform publication date alone is not used. Each
+  attempt is kept with its own observation id and the frame revision, including unavailable
+  values and their reasons. The snapshot records the point, `point_source` (coordinates or
+  `km_from_altamira`), the km and calibration used, and the point's uncertainty (0 for
+  coordinates, 1 km for a km). The saved frame's form and workspace both expose the
+  retrieval controls; an unsaved frame cannot have a climate observation linked to it. The
+  interface reuses the latest observation after later saves only when recording date, time,
+  date source and resolved point still match; it marks the source revision. A change to
+  those inputs requires a new retrieval.
+  The interface sends the location and recording date to Open-Meteo and NASA Earthdata only
+  after the annotator asks for a retrieval; the Earthdata token is sent only to NASA and
+  remains in the operating system credential store.
+  - Open-Meteo Historical Weather API supplies ERA5-Land hourly air temperature, relative
+    humidity, precipitation, rain, wind speed and top-layer soil moisture. When the video
+    time is unknown, the recorded local day's hourly temperature, humidity, wind and soil
+    moisture are averaged, precipitation is summed, and the maximum hourly rain rate is
+    kept. Such values are not represented as conditions at a specific instant.
+  - NASA Harmony supplies GPM IMERG Final V07 `Grid/precipitation` at 30-minute intervals.
+    CMR defines the variable in mm/h, so each rate is multiplied by 0.5 h and summed into
+    complete local calendar days. Antecedent windows cover the 1, 2, 3, 5 and 7 complete
+    days before the recording date, excluding the recording day. `days_since_rain` uses a
+    threshold of 1 mm/day and a maximum 30-day lookback; it is unavailable if the recent
+    daily series is incomplete or no qualifying rain occurred in that period. Harmony's
+    Giovanni time-series service returns CSV through an asynchronous job; the client polls
+    the job status and downloads its data link before parsing the CSV.
+- **Vehicles** are assessed per segmented instance. Passing instances take one difficulty
+  grade; stuck instances take one or more recovery interventions (for example, gravel added)
+  and can link the vehicle that pulled them. A linked tractor derives `towed_by_tractor`;
+  another linked vehicle derives `towed_by_vehicle`. The workspace shows the scene's class
+  counts, outcomes, recovery links and methods. Counts and the frame-level intervention
+  columns in exports are derived from those instances. Older answers without per-instance
+  assessments retain their existing grouped vehicle fields.
 - **Exports** (`exports/video.go`) carry no time of their own: the GeoPackage's
   `last_change` is the latest save of a frame, and the sidecar has no date, so the same
   project exported twice gives the same bytes. Every GeoPackage column is TEXT, as in the
   CSV, so an empty cell stays empty. A frame or site whose place is not exact has an empty
-  geometry.
+  geometry. `frames.csv` and the frames layer of `video_frames.gpkg` have an
+  `annotations_json` column for the current set; `frame_history.csv` carries that column for
+  each revision. `frame_climate.csv` is separate and keys each measurement or unavailable
+  result by observation id, frame id and frame revision; it also carries retrieval date,
+  period, source, provenance, the resolved point and its source, and the reason a value is
+  missing. An empty value means the frame has no segmentation.
 
 ## The account
 
@@ -261,17 +356,30 @@ committed puts the checkout beside this one, `../TERRA-account`, in its place. I
 folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Observation's
 `terra`. `app_account.go` holds the bound methods.
 
+The optional NASA Earthdata user token is not an account field. It is stored in the
+operating system's credential store, keyed by the signed-in TERRA account id; it is never
+written to the account folder or a project, and the interface only receives whether one is
+configured. Earthdata user tokens expire after 60 days.
+
 - **Read again at each call.** `account.Store.Current` reads `session.token` every time, and
   the page asks again when the window comes back to the front (`AccountProvider`), so a
   sign-in or sign-out made in TERRA Earth Observation is followed here. Nothing caches who
   is signed in.
-- **The account a save records comes from Go.** `Draft.Account` and `FrameDraft.Account`
-  are tagged `json:"-"`: the page cannot send one, and `SaveAnnotation` and `SaveFrame` set
-  it from the account folder at the moment of the save. With nobody signed in it is `''`,
-  as it is in every row saved before version 6; no row is filled in after the fact.
-- **The annotator's name is still the project's.** The account's id sits beside it, so a
-  project whose annotator's name is a pseudonym keeps it, and a second reading made for
-  another person still records that person's name.
+- **The account and annotator on a save come from Go.** `Draft.Account`,
+  `Draft.Annotator`, `FrameDraft.Account` and `FrameDraft.Annotator` are tagged `json:"-"`:
+  the page cannot supply either value. `SaveAnnotation` and `SaveFrame` set the account id
+  and profile display name together from the account folder at the moment of the save.
+  With nobody signed in both values are empty; older rows are never filled in after the
+  fact. If the account folder cannot be read, saving returns the reason rather than
+  recording an anonymous identity.
+- **The profile is the annotator.** New answers and revisions record the signed-in TERRA
+  profile's display name and id. The old project `settings.annotator` value is retained
+  when reading existing projects for compatibility, but is no longer used for attribution
+  or editable in the interface. New projects do not ask for a separate annotator name, and
+  the operating-system username is never used. The interface shows the profile name only
+  when its id matches the saved id; an older save without an account id is never attributed
+  to the currently signed-in user. Creating a second-reading project also takes its
+  annotator name from the profile in Go, not from a field in the page.
 - **The account's projects** are kept in the same `recent.json` as before, each entry with
   the account it was opened under (`""` for nobody). Those opened with nobody signed in
   are kept to twelve; an account's are all kept, since its profile counts their saves.
@@ -280,9 +388,8 @@ folder, never `TERRA`, which a disk that ignores case reads as TERRA Earth Obser
   id. A project it cannot read is returned with the reason, not counted as zero.
 - **A folder that cannot be opened** (one written by a newer format, say) leaves the
   application with nobody signed in and the reason in Settings › Profile and in the
-  application's menu; saves go on recording
-  `''`. A folder that opened but cannot say who is signed in at a save refuses the save,
-  since the row would claim nobody was.
+  application's menu. Saves are refused while the account state cannot be read, since the
+  row would otherwise claim nobody was signed in.
 
 ## The page
 
@@ -390,35 +497,36 @@ The dark theme's ramp, roles, type scale and radii (`src/index.css`), its button
 dialog (`components/ui.tsx`), its icons (`components/icons.tsx`: KDE's Breeze glyphs,
 LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headings, Inter,
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
-`docs/DESIGN.md`. A change to a token is made in TERRA first and copied here, except the
-greys, which are tried here first: a warm neutral built from the panel's ground, 31 31 30,
-each step as far from the panel as TERRA's (`src/index.css` says how they were made). The
-messages in the corner (`Toast` in `components/ui.tsx`) are tried here first too, drawn from
-this window's own shapes: a tab in the colour of the kind rises from the plate's top left
-with the side the frame's pieces fall at (`lib/toastTab.ts`), names the kind in a section
-label's mono capitals, and runs its colour along the plate's top edge; `info` takes a blue
-TERRA does not have. The fonts are bundled from `@fontsource-variable`, so basemap tiles
-stay the only network traffic.
+`docs/DESIGN.md`. The primary accent is blue here; the amber warning remains reserved for
+warnings. Other token changes are made in TERRA first and copied here, except the greys,
+which are tried here first: a warm neutral ramp with a panel ground of RGB 23 23 23
+(`src/index.css`). The corner messages (`Toast` in `components/ui.tsx`) are compact status
+cards with a labelled icon, a narrow tone-coloured edge and a dismiss control; reduced
+motion disables their entrance animation. The fonts are bundled from `@fontsource-variable`;
+climate requests are made only when an annotator explicitly asks for them.
 
-- **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is, and the page
-  draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of the window's ground
-  (`app`, #0C0E12) around one card a step lighter (`field`, #111418), 8 px at the top, the
-  right and the foot, with the rail as its left side. The frame reaches 32 pt down into the
-  card's top corners, in TERRA's construction (`lib/frameCorners.ts`, copied with its
-  tests): sides falling at 60 degrees, a convex corner at the foot and a concave fillet at
-  the top. The left piece holds the traffic lights on its centre line, 16 pt down; the right
-  one holds the path: the mark and the name, which open the application's menu (the TERRA
-  account and Settings), then the project, whose menu holds the project's actions, lists
-  the recent projects and closes this one, then the
-  place, the layer with its own menu or "Video frames". The menus are TERRA's
-  (`components/Menu.tsx`). The card's content starts below the pieces; the band above it,
-  the frame's edge and the pieces move the window. On a project's page, whose card holds
-  only panels, the panels lie edge to edge from the card's top edge with a hairline
-  between neighbours (`.card-panels` in `src/index.css`), tried here before TERRA, whose
-  panels keep 8 px between and around them. The pieces then reach over the ends of the top
-  row; its headers move the window in place of the band and pad their content clear of the
-  pieces (`components/CardTopRow.tsx`, from `leftPieceExtent` and `rightPieceExtent` in
-  `lib/frameCorners.ts`). The start screen and Settings keep the band and the 8 px.
+- **Window.** The title bar is hidden on macOS (`main.go`), as TERRA's is. The window
+  opens maximised, the green button's zoom, which keeps the menu bar and the Dock in reach
+  and gives the image and the answers the width the layout was drawn for; fullscreen would
+  hide both. The page draws TERRA 0.10's frame (`components/WindowFrame.tsx`): a frame of
+  the window's ground (`app`, #0C0E12) around one card a step lighter (`field`, #171717),
+  8 px at the top, the right and the foot, with the rail as its left side. The frame
+  reaches 32 pt down into the card's top corners, in TERRA's construction
+  (`lib/frameCorners.ts`, copied with its tests): sides falling at 60 degrees, a convex
+  corner at the foot and a concave fillet at the top. The left piece holds the traffic
+  lights on its centre line, 16 pt down; the right one holds the path: the mark and the
+  name, which open the application's menu (the TERRA account and Settings), then the
+  project, whose menu holds the project's actions, lists the recent projects and closes
+  this one, then the place, the layer with its own menu or "Video frames". The menus are
+  TERRA's (`components/Menu.tsx`). The card's content starts below the pieces; the band
+  above it, the frame's edge and the pieces move the window. On a project's page, whose
+  card holds only panels, the panels lie edge to edge from the card's top edge with a
+  hairline between neighbours (`.card-panels` in `src/index.css`), tried here before
+  TERRA, whose panels keep 8 px between and around them. The pieces then reach over the
+  ends of the top row; its headers move the window in place of the band and pad their
+  content clear of the pieces (`components/CardTopRow.tsx`, from `leftPieceExtent` and
+  `rightPieceExtent` in `lib/frameCorners.ts`). The start screen and Settings keep the
+  band and the 8 px.
 - **Rail.** TERRA's rail (`components/Rail.tsx`, ShellRail there): where a reader can go,
   as against what can be done where they are. The places are Projects (the start screen)
   and the open project, and at the foot the account, a 28 px square with the photo or the

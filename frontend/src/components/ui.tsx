@@ -1,7 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react"
-import { Warning, X } from "@/components/icons"
+import { Check, Info, Warning, X, type Icon } from "@/components/icons"
 import { useCardTopRow } from "@/components/CardTopRow"
-import { TOAST_TAB_RISE, tabSide } from "@/lib/toastTab"
 
 export function cn(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ")
@@ -282,12 +281,15 @@ const TOAST_KIND: Record<ToastTone, string> = {
   error: "Error",
 }
 
-const TAB_SIDE = tabSide(TOAST_TAB_RISE)
+const TOAST_ICON: Record<ToastTone, Icon> = {
+  success: Check,
+  info: Info,
+  error: Warning,
+}
 
 /**
- * A message in the corner: a plate of the window's dark ground under a tab in
- * the colour of its kind, which also names the kind, so it is told without
- * the colour. An error stays until it is dismissed.
+ * A compact status card with an icon and label as well as its status colour.
+ * An error stays until it is dismissed.
  */
 export function Toast({
   tone,
@@ -298,6 +300,7 @@ export function Toast({
   text: string
   onDismiss?: () => void
 }) {
+  const StatusIcon = TOAST_ICON[tone]
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
@@ -305,34 +308,28 @@ export function Toast({
         "toast group",
         tone === "success" && "toast-success",
         tone === "info" && "toast-info",
-        tone === "error" && "toast-error"
+        tone === "error" && "toast-error",
+        !onDismiss && "toast-no-dismiss"
       )}
     >
-      <div className="toast-tab">
-        <span className="toast-kind">{TOAST_KIND[tone]}</span>
-        <svg
-          aria-hidden="true"
-          width={TAB_SIDE.width}
-          height={TOAST_TAB_RISE}
-          viewBox={`0 0 ${TAB_SIDE.width} ${TOAST_TAB_RISE}`}
+      <span className="toast-icon">
+        <StatusIcon className="size-4" />
+      </span>
+      <div className="toast-copy">
+        <p className="toast-kind">{TOAST_KIND[tone]}</p>
+        <p className="toast-message text-label break-words select-text">{text}</p>
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          aria-label="Dismiss"
+          title="Dismiss"
+          onClick={onDismiss}
+          className="toast-dismiss flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <path d={TAB_SIDE.d} />
-        </svg>
-      </div>
-      <div className="toast-plate">
-        <p className="text-label break-words select-text">{text}</p>
-        {onDismiss && (
-          <button
-            type="button"
-            aria-label="Dismiss"
-            title="Dismiss"
-            onClick={onDismiss}
-            className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100"
-          >
-            <X className="size-3" />
-          </button>
-        )}
-      </div>
+          <X className="size-3.5" />
+        </button>
+      )}
     </div>
   )
 }

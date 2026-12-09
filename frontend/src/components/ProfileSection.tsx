@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { api, errorText } from "@/lib/api"
 import { formatTime, initials } from "@/lib/format"
 import { usePersisted } from "@/lib/persist"
@@ -77,10 +77,15 @@ export function ProfileSection({
   const [profileError, setProfileError] = useState("")
   const [name, setName] = useState("")
   /** What is being saved: the name, one of the pictures, or the sign-out. */
-  const [working, setWorking] = useState<AccountPicture | "name" | "sign-out" | null>(
-    null
-  )
+  const [working, setWorking] = useState<
+    AccountPicture | "name" | "sign-out" | "earthdata" | null
+  >(null)
   const [error, setError] = useState("")
+  const [earthdataToken, setEarthdataToken] = useState("")
+  const [earthdataConfigured, setEarthdataConfigured] = useState(false)
+  const [earthdataLoading, setEarthdataLoading] = useState(true)
+  const [earthdataStatusError, setEarthdataStatusError] = useState("")
+  const [earthdataReplacing, setEarthdataReplacing] = useState(false)
   const [coverChoice, setCoverChoice] = usePersisted(
     `profile-cover:${user?.id ?? ""}`,
     ""
@@ -98,6 +103,18 @@ export function ProfileSection({
   useEffect(() => setName(storedName), [storedName])
 
   const userID = user?.id
+  const checkEarthdataToken = useCallback(async () => {
+    setEarthdataLoading(true)
+    setEarthdataStatusError("")
+    try {
+      setEarthdataConfigured(await api.earthdataTokenConfigured())
+    } catch (e) {
+      setEarthdataStatusError(errorText(e))
+    } finally {
+      setEarthdataLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     if (!userID) return
     let alive = true
@@ -108,6 +125,27 @@ export function ProfileSection({
       })
       .catch((e: unknown) => {
         if (alive) setProfileError(errorText(e))
+      })
+    return () => {
+      alive = false
+    }
+  }, [userID])
+
+  useEffect(() => {
+    if (!userID) return
+    let alive = true
+    setEarthdataLoading(true)
+    setEarthdataStatusError("")
+    api
+      .earthdataTokenConfigured()
+      .then((configured) => {
+        if (alive) setEarthdataConfigured(configured)
+      })
+      .catch((e: unknown) => {
+        if (alive) setEarthdataStatusError(errorText(e))
+      })
+      .finally(() => {
+        if (alive) setEarthdataLoading(false)
       })
     return () => {
       alive = false
@@ -144,6 +182,24 @@ export function ProfileSection({
 
   const saveName = () =>
     void act("name", async () => setUser(await api.setAccountName(name.trim())))
+
+  const saveEarthdataToken = () =>
+    void act("earthdata", async () => {
+      await api.setEarthdataToken(earthdataToken)
+      setEarthdataToken("")
+      setEarthdataConfigured(true)
+      setEarthdataReplacing(false)
+      setEarthdataStatusError("")
+    })
+
+  const removeEarthdataToken = () =>
+    void act("earthdata", async () => {
+      await api.clearEarthdataToken()
+      setEarthdataToken("")
+      setEarthdataConfigured(false)
+      setEarthdataReplacing(false)
+      setEarthdataStatusError("")
+    })
 
   const signOut = () =>
     void act("sign-out", async () => {
@@ -393,6 +449,122 @@ export function ProfileSection({
             description="What the account is known by on this computer. It cannot be changed."
           >
             <span className="telemetry text-label text-foreground">{user.email}</span>
+          </SettingRow>
+        </SettingGroup>
+
+        <SettingGroup
+          title="Climate and environment"
+          description="Credentials are stored in this computer's system credential store, not in the account file or project."
+        >
+          <SettingRow
+            title="NASA Earthdata token"
+            description="Used for NASA GPM IMERG precipitation data. Tokens expire after 60 days."
+            stacked
+          >
+            {earthdataLoading ? (
+              <p className="text-label text-muted-foreground" aria-live="polite">
+                Checking the system credential store…
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {earthdataStatusError && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p role="alert" className="text-label text-destructive-quiet">
+                      Token status could not be checked: {earthdataStatusError}
+                    </p>
+                    <Button
+                      size="dense"
+                      disabled={busy}
+                      onClick={() => void checkEarthdataToken()}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                )}
+                {earthdataConfigured && !earthdataReplacing && !earthdataStatusError ? (
+                  <div className="space-y-3">
+                    <p className="text-label text-foreground" aria-live="polite">
+                      Token saved for this profile on this computer. You do not need to
+                      enter it again when you reopen the app; its value is never shown.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="dense"
+                        disabled={busy}
+                        onClick={() => {
+                          setEarthdataToken("")
+                          setEarthdataReplacing(true)
+                        }}
+                      >
+                        Replace token
+                      </Button>
+                      <Button
+                        size="dense"
+                        tone="ghost"
+                        disabled={busy}
+                        onClick={removeEarthdataToken}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <form
+                      className="flex flex-wrap items-center gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        if (earthdataToken.trim() && !busy) saveEarthdataToken()
+                      }}
+                    >
+                      <input
+                        aria-label="NASA Earthdata token"
+                        className={cn(inputClass, "w-80 max-w-full")}
+                        type="password"
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        value={earthdataToken}
+                        onChange={(e) => setEarthdataToken(e.target.value)}
+                        placeholder={
+                          earthdataConfigured
+                            ? "Paste replacement token"
+                            : "Paste user token"
+                        }
+                        disabled={busy}
+                      />
+                      <Button
+                        type="submit"
+                        tone="primary"
+                        disabled={busy || !earthdataToken.trim()}
+                      >
+                        <LineSave className="size-3.5" />
+                        {earthdataConfigured ? "Save replacement" : "Save token"}
+                      </Button>
+                      {earthdataReplacing && (
+                        <Button
+                          type="button"
+                          tone="ghost"
+                          disabled={busy}
+                          onClick={() => {
+                            setEarthdataToken("")
+                            setEarthdataReplacing(false)
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                    </form>
+                    <p className="text-label text-muted-foreground">
+                      {earthdataStatusError
+                        ? "Enter a token to save or replace the credential."
+                        : earthdataConfigured
+                          ? "Save a replacement only if your current token expired or NASA rejected it."
+                          : "No token is saved for this profile. Open-Meteo data can still be retrieved without it."}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
           </SettingRow>
         </SettingGroup>
 

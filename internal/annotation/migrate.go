@@ -14,7 +14,8 @@ import (
 /*
 migrations take the project database from one version to the next:
 migrations[0] from 1 to 2, migrations[1] from 2 to 3, and so on. A migration
-only adds tables, columns and triggers. It never rewrites a row of
+only adds tables, columns or triggers, or marks a data-format change that
+older builds must refuse to rewrite. It never rewrites a row of
 annotation_history, whose triggers stay in force while it runs.
 */
 var migrations = []string{
@@ -143,6 +144,29 @@ BEGIN SELECT RAISE(ABORT, 'frame_history only receives additions'); END;`,
 ALTER TABLE annotation_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
 ALTER TABLE frame ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';
 ALTER TABLE frame_history ADD COLUMN annotator_account TEXT NOT NULL DEFAULT '';`,
+	// 7: answer JSON can now carry versioned segmentations. No table changes:
+	// the version bump keeps older builds from silently dropping that field.
+	`SELECT 1;`,
+	// 8: segmented vehicles can carry their outcome, difficulty and recovery
+	// interventions. Older builds must refuse to rewrite those annotations.
+	`SELECT 1;`,
+	// 9: a stuck vehicle can link the vehicle that pulled it. Older builds
+	// must refuse to rewrite those annotations.
+	`SELECT 1;`,
+	// 10: climate retrievals are append-only snapshots linked to the saved
+	// frame and its answer revision; refreshing never rewrites an observation.
+	`CREATE TABLE frame_climate (
+  id INTEGER PRIMARY KEY,
+  frame_id INTEGER NOT NULL REFERENCES frame (id),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  retrieved_at TEXT NOT NULL,
+  snapshot TEXT NOT NULL
+);
+CREATE INDEX frame_climate_frame ON frame_climate (frame_id, id);
+CREATE TRIGGER frame_climate_no_update BEFORE UPDATE ON frame_climate
+BEGIN SELECT RAISE(ABORT, 'frame climate observations only receive additions'); END;
+CREATE TRIGGER frame_climate_no_delete BEFORE DELETE ON frame_climate
+BEGIN SELECT RAISE(ABORT, 'frame climate observations only receive additions'); END;`,
 }
 
 // schemaVersion is the version this build of the application writes.

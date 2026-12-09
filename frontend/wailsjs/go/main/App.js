@@ -22,6 +22,10 @@ export function ClearAccountPicture(arg1) {
   return window['go']['main']['App']['ClearAccountPicture'](arg1);
 }
 
+export function ClearEarthdataToken() {
+  return window['go']['main']['App']['ClearEarthdataToken']();
+}
+
 export function CloseProject() {
   return window['go']['main']['App']['CloseProject']();
 }
@@ -54,12 +58,16 @@ export function CurrentSample(arg1) {
   return window['go']['main']['App']['CurrentSample'](arg1);
 }
 
-export function DefaultAnnotator() {
-  return window['go']['main']['App']['DefaultAnnotator']();
-}
-
 export function DrawSample(arg1, arg2) {
   return window['go']['main']['App']['DrawSample'](arg1, arg2);
+}
+
+export function EarthdataTokenConfigured() {
+  return window['go']['main']['App']['EarthdataTokenConfigured']();
+}
+
+export function EnrichFrameClimate(arg1) {
+  return window['go']['main']['App']['EnrichFrameClimate'](arg1);
 }
 
 export function EsriImagery(arg1, arg2) {
@@ -80,6 +88,10 @@ export function FilterLayer(arg1, arg2) {
 
 export function FindUnicefFiles(arg1) {
   return window['go']['main']['App']['FindUnicefFiles'](arg1);
+}
+
+export function FrameClimate(arg1) {
+  return window['go']['main']['App']['FrameClimate'](arg1);
 }
 
 export function FrameDraft() {
@@ -218,8 +230,16 @@ export function SetAccountPicture(arg1, arg2) {
   return window['go']['main']['App']['SetAccountPicture'](arg1, arg2);
 }
 
+export function SetEarthdataToken(arg1) {
+  return window['go']['main']['App']['SetEarthdataToken'](arg1);
+}
+
 export function SetVideoExportDir(arg1) {
   return window['go']['main']['App']['SetVideoExportDir'](arg1);
+}
+
+export function SetVideoKmZero(arg1) {
+  return window['go']['main']['App']['SetVideoKmZero'](arg1);
 }
 
 export function SignIn(arg1, arg2) {

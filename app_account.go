@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	account "github.com/rexionmars/TERRA-account"
+	"github.com/zalando/go-keyring"
 
 	"terra-ground-truth/internal/annotation"
 )
@@ -15,10 +17,10 @@ import (
 /*
 THE ACCOUNT is the one TERRA's applications share (TERRA-account): who is
 signed in on this machine, with their name and pictures. It is optional. With
-nobody signed in the application works as it always has, and an answer records
-the annotator's name only.
+nobody signed in the application works as it always has, and a save records no
+account identity.
 
-Signed in, each save also records the account's id (Draft.Account), the start
+Signed in, each save records the account's id and display name, the start
 screen lists the account's own projects, and the profile shows the account's
 answers and frames per day, counted from the history of those projects.
 
@@ -129,6 +131,23 @@ func (a *App) accountID() (string, error) {
 	return u.ID, nil
 }
 
+// saveIdentity is the signed-in profile captured by Go for a saved revision.
+// The page cannot supply or override either part of this identity.
+func (a *App) saveIdentity() (id, name string, err error) {
+	u, err := a.signedIn()
+	if err != nil {
+		return "", "", fmt.Errorf("read the TERRA profile for this save: %w", err)
+	}
+	if u == nil {
+		return "", "", nil
+	}
+	name = strings.TrimSpace(u.DisplayName)
+	if name == "" {
+		return "", "", errors.New("set a display name in the TERRA profile before saving")
+	}
+	return u.ID, name, nil
+}
+
 // Account says who is signed in on this machine.
 func (a *App) Account() AccountState {
 	u, err := a.signedIn()
@@ -210,6 +229,90 @@ func (a *App) SetAccountPicture(which, dataURI string) (*account.User, error) {
 			"a cover the same of up to 4 MB, and a badge may also be an SVG of up to 2 MB")
 	}
 	return u, err
+}
+
+const earthdataKeyringService = "TERRA Ground Truth Earthdata"
+
+func earthdataKeyringAccount(accountID string) string {
+	return "terra-account:" + accountID
+}
+
+func (a *App) earthdataToken() (string, error) {
+	u, err := a.signedIn()
+	if err != nil {
+		return "", fmt.Errorf("read the signed-in TERRA profile: %w", err)
+	}
+	if u == nil {
+		return "", nil
+	}
+	token, err := keyring.Get(earthdataKeyringService, earthdataKeyringAccount(u.ID))
+	if errors.Is(err, keyring.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read the Earthdata token from the system credential store: %w", err)
+	}
+	return token, nil
+}
+
+// EarthdataTokenConfigured reports whether the signed-in profile has a token
+// in the operating system's credential store. The token itself never leaves it.
+func (a *App) EarthdataTokenConfigured() (bool, error) {
+	u, err := a.signedIn()
+	if err != nil {
+		return false, fmt.Errorf("read the signed-in TERRA profile: %w", err)
+	}
+	if u == nil {
+		return false, errors.New(accountMessage(account.ErrNotSignedIn))
+	}
+	_, err = keyring.Get(earthdataKeyringService, earthdataKeyringAccount(u.ID))
+	if errors.Is(err, keyring.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the Earthdata token from the system credential store: %w", err)
+	}
+	return true, nil
+}
+
+// SetEarthdataToken stores a token for the signed-in profile in the operating
+// system's credential store.
+func (a *App) SetEarthdataToken(token string) error {
+	token = strings.TrimSpace(token)
+	if token == "" || strings.ContainsAny(token, "\r\n") || len(token) > 4096 {
+		return errors.New("enter a valid Earthdata user token")
+	}
+	u, err := a.signedIn()
+	if err != nil {
+		return fmt.Errorf("read the signed-in TERRA profile: %w", err)
+	}
+	if u == nil {
+		return errors.New(accountMessage(account.ErrNotSignedIn))
+	}
+	if err := keyring.Set(earthdataKeyringService, earthdataKeyringAccount(u.ID), token); err != nil {
+		return fmt.Errorf("save the Earthdata token in the system credential store: %w", err)
+	}
+	return nil
+}
+
+// ClearEarthdataToken removes the signed-in profile's token from the system
+// credential store.
+func (a *App) ClearEarthdataToken() error {
+	u, err := a.signedIn()
+	if err != nil {
+		return fmt.Errorf("read the signed-in TERRA profile: %w", err)
+	}
+	if u == nil {
+		return errors.New(accountMessage(account.ErrNotSignedIn))
+	}
+	err = keyring.Delete(earthdataKeyringService, earthdataKeyringAccount(u.ID))
+	if errors.Is(err, keyring.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("remove the Earthdata token from the system credential store: %w", err)
+	}
+	return nil
 }
 
 // ClearAccountPicture removes the photo, cover or badge.
