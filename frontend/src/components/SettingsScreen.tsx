@@ -73,6 +73,23 @@ export function SettingsScreen({
                 </button>
               )
             })}
+            <div className={cn("mt-auto w-full p-2.5", SETTING_CARD)}>
+              <div className="flex items-center gap-2">
+                <img
+                  src="/terra-open-initiative.png"
+                  alt=""
+                  className="w-12 shrink-0 rounded-sm"
+                />
+                <strong className="text-meta font-medium text-foreground">
+                  TERRA Open Initiative
+                </strong>
+              </div>
+              <p className="mt-2 text-left text-meta leading-4 text-muted-foreground">
+                An independent, nongovernmental initiative dedicated to the development
+                of scientific research and tools for Earth Observation and Remote
+                Sensing.
+              </p>
+            </div>
           </nav>
 
           <div ref={scroller} className="panel-scroll min-h-0 flex-1 overflow-y-auto">

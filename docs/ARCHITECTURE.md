@@ -551,7 +551,8 @@ climate requests are made only when an annotator explicitly asks for them.
   in TERRA's line grammar (`components/icons.tsx`). How far the annotation has gone, which
   the bar used to carry, is at the foot of the records panel.
 - **Settings** (`components/SettingsScreen.tsx`) is TERRA's: a column of pages, for now the
-  Profile alone, and the page beside it. The profile is TERRA's (`components/ProfileSection.tsx`):
+  Profile alone, the TERRA Open Initiative support card at the foot of the column, and the
+  page beside it. The profile is TERRA's (`components/ProfileSection.tsx`):
   a banner on one of TERRA's scenes (`lib/orbitScenes.ts`, its files copied into
   `public/terra-catalogue` with their credits) or on the account's own cover, chosen per
   account and kept in the browser's storage, with the photo and the name on the page's
