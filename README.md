@@ -1,4 +1,7 @@
-![TERRA Open Initiative](docs/img/mark/Terra-initiative.jpg)
+<p align="center">
+  <img src="docs/img/mark/terra-initiative.png" alt="TERRA Open Initiative" width="180"><br>
+  An independent, nongovernmental initiative dedicated to the development of scientific research and tools for Earth Observation and Remote Sensing.
+</p>
 
 # TERRA Ground Truth
 
@@ -18,20 +21,19 @@ to be a restaurant, an empty lot or an abandoned building. For each record it ke
 The GeoPackage is opened read-only and never written. Answers and screenshots go to a
 project folder of their own.
 
-![TERRA Ground Truth with a health facility of the CNEFE open: the record list on the left, the live map and a satellite reference in the two center slots, and the answer form and attributes below](docs/img/map_note.png)
+![TERRA Ground Truth with an Indigenous school of the CNEFE open: the record list on the left, the live map and a satellite reference in the center, and the answer form and attributes below](docs/img/map-note.png)
 
-*A health facility of the CNEFE in Humaitá (AM). The record list, live map, satellite
-reference and answer form use the current TERRA Ground Truth interface.*
+*An Indigenous school in Cujubim (AM). The record list, live map,
+satellite reference and answer form use the current TERRA Ground Truth interface.*
+
+![TERRA Ground Truth's video-frame form: the frame list on the left, the road image in the middle, and the place and road-condition answers on the right](docs/img/video-frame-note.png)
+
+*A frame of a video under the test-year rule. The form keeps the place, frame date, road
+conditions, vehicles, interventions and observations separate.*
 
 Wails v2 (Go) with a React, TypeScript, Vite, Tailwind and MapLibre frontend, the same
 stack as the TERRA desktop application. GeoPackages are read in Go with the pure-Go SQLite
 driver; GDAL is not needed.
-
-![The same school in TERRA: a CBERS-4A scene laid over Esri World Imagery around the point, and the record's attributes in the side panel](docs/img/terra-cbers-4a.png)
-
-*The same record (`cnefe_id` 101640491) in TERRA, over a CBERS-4A scene (INPE, CC BY 4.0)
-on Esri World Imagery. TERRA Ground Truth draws each layer in the color TERRA keeps for it
-in the GeoPackage.*
 
 ## Build and run
 
@@ -195,10 +197,9 @@ under New project and press **Choose folder…** beside TERRA-unicef folder: the
 files it needs, each only read and pinned by its SHA-256, and the export folder are filled
 in from it. Each can still be chosen by hand:
 
-![TERRA Ground Truth's video-frame form: the frame list on the left, the blurred road image in the middle, and the place and road-condition answers on the right](docs/img/video_note.png)
+![TERRA Ground Truth's image workspace: a road frame with segmented vehicles, annotation tools on the left, and frame and climate details on the right](docs/img/image-workspace.png)
 
-*A frame of a video under the test-year rule. The form keeps the place, frame date, road
-conditions, vehicles, interventions and observations separate.*
+*The image workspace for drawing and editing vehicle annotations on a frame.*
 
 - the road line, TERRA-unicef's `results/layers/br230_map/path_vertices.csv` (lon, lat and
   the km of each vertex);
@@ -239,11 +240,11 @@ reserved municipality is taken out before it is written.
   and the municipality is not named. The image can only be chosen or dropped once the place
   has passed; until then the image area says what the place still needs.
   A place whose municipality is unknown is refused too, since the reserve cannot be checked.
-- **Only blurred images.** Faces and plates are blurred before the frame is saved, outside
-  the application or with **Blur faces and plates…**, where each rectangle dragged over the
-  picture is blurred and only the blurred copy enters the project; a frame cannot be saved
-  until the blur is confirmed. The image can be seen before saving, because once
-  saved it is never overwritten or deleted.
+- **Only blurred images.** Faces and plates must be blurred before a frame is saved, outside
+  the application or with **Blur faces & plates**, where each rectangle dragged over the
+  picture is blurred. A saved frame can be re-blurred with the same tool; saving creates a
+  new image version and marks the replaced image in `frame_image_history` without
+  overwriting or deleting its file. The new blur must be confirmed before saving.
 - **Test years.** A frame recorded in 2023–2026 is flagged, after a warning that has to be
   confirmed, unless it is one of the three 2026 videos already seen, or was recorded in
   2024–2025 at road km 2,500–2,700 within 25 km of the road. When the recording date or the
