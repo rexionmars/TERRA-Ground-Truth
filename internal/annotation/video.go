@@ -366,6 +366,57 @@ func (p *Project) videoOf(q querier, d FrameDraft) (key, published string, err e
 	return key, v.PublishedDate, nil
 }
 
+func (p *Project) resolveFramePlace(place videoframe.Place, refs *videoframe.References) (videoframe.Resolved, error) {
+	if place.Precision == videoframe.PrecisionExactKm &&
+		place.Km != nil &&
+		place.KmReference == "from_altamira" &&
+		place.Lon == nil &&
+		refs.Road != nil &&
+		refs.Boundaries != nil {
+		settings, err := p.VideoSettings()
+		if err != nil {
+			return videoframe.Resolved{}, fmt.Errorf("resolve frame municipality from km: %w", err)
+		}
+		lat, lon, _, ok := refs.Point(place, settings.CalibrationKmZero())
+		if !ok && len(place.Municipalities) == 0 {
+			return videoframe.Resolved{}, fmt.Errorf(
+				"%w; the KM counted from Altamira is outside the loaded road line, so check the KM or choose the municipality manually",
+				videoframe.ErrNoMunicipality,
+			)
+		}
+		if ok {
+			municipality, inside := refs.Boundaries.At(lon, lat)
+			if !inside {
+				return videoframe.Resolved{}, fmt.Errorf(
+					"%w; the calibrated KM is outside the loaded municipal boundaries, so choose the municipality manually",
+					videoframe.ErrNoMunicipality,
+				)
+			}
+			if refs.Reserve.Holds(municipality.Code) {
+				return videoframe.Resolved{}, videoframe.ErrReserved
+			}
+			if len(place.Municipalities) == 0 {
+				place.Municipalities = []string{municipality.Code}
+			} else {
+				chosen := false
+				for _, code := range place.Municipalities {
+					if code == municipality.Code {
+						chosen = true
+						break
+					}
+				}
+				if !chosen {
+					return videoframe.Resolved{}, fmt.Errorf(
+						"the KM counted from Altamira locates this frame in %s (%s), not in the municipality chosen; correct the KM or municipality",
+						municipality.Name, municipality.State,
+					)
+				}
+			}
+		}
+	}
+	return refs.Resolve(place)
+}
+
 /*
 state checks a draft and works out what a save of it stores, without
 writing anything. The place is resolved first: a reserved place stops here,
@@ -376,7 +427,7 @@ func (p *Project) state(d *FrameDraft, refs *videoframe.References) (FrameState,
 	if refs == nil {
 		return FrameState{}, errors.New("the reference files are not loaded, so places cannot be checked")
 	}
-	place, err := refs.Resolve(d.Answer.Place)
+	place, err := p.resolveFramePlace(d.Answer.Place, refs)
 	if err != nil {
 		return FrameState{}, err
 	}
@@ -408,7 +459,7 @@ func (p *Project) CheckFrame(d FrameDraft, refs *videoframe.References) FrameChe
 		return FrameCheck{PlaceError: "the reference files are not loaded, so places cannot be checked"}
 	}
 	d.Answer.Normalize()
-	place, err := refs.Resolve(d.Answer.Place)
+	place, err := p.resolveFramePlace(d.Answer.Place, refs)
 	if errors.Is(err, videoframe.ErrReserved) {
 		return FrameCheck{Reserved: true, PlaceError: videoframe.ErrReserved.Error()}
 	}

@@ -42,7 +42,10 @@ import { FrameClimatePanel } from "@/components/FrameClimatePanel"
 import type { Tool } from "@/components/segmentation/ToolRail"
 import { FrameAnnotationPreview } from "@/components/segmentation/FrameAnnotationPreview"
 import { Check, Warning } from "@/components/icons"
-import { MunicipalityPicker } from "@/components/MunicipalityPicker"
+import {
+  MunicipalityNameInput,
+  MunicipalityPicker,
+} from "@/components/MunicipalityPicker"
 import { Button, cn, Field, inputClass, RequiredIndicator } from "@/components/ui"
 import type { Instance } from "@/lib/annotations"
 
@@ -299,9 +302,19 @@ export function FrameForm({
   const [checkError, setCheckError] = useState("")
   const [preview, setPreview] = useState("")
   const [busy, setBusy] = useState(false)
+  const [fromEndpointValid, setFromEndpointValid] = useState(
+    form.answer.place.stretch_from.trim() === ""
+  )
+  const [toEndpointValid, setToEndpointValid] = useState(
+    form.answer.place.stretch_to.trim() === ""
+  )
   const formRef = useRef(form)
+  const onChangeRef = useRef(onChange)
+  const onErrorRef = useRef(onError)
   const contentRef = useRef<HTMLDivElement>(null)
   formRef.current = form
+  onChangeRef.current = onChange
+  onErrorRef.current = onError
   const set = (patch: Partial<FrameFormState>) => onChange({ ...form, ...patch })
   const setAnswer = (patch: Partial<FrameAnswer>) =>
     onChange({ ...form, answer: { ...form.answer, ...patch } })
@@ -310,6 +323,11 @@ export function FrameForm({
       ...form,
       answer: { ...form.answer, place: { ...form.answer.place, ...patch } },
     })
+
+  useEffect(() => {
+    setFromEndpointValid(form.answer.place.stretch_from.trim() === "")
+    setToEndpointValid(form.answer.place.stretch_to.trim() === "")
+  }, [form.frameId, form.openedAt])
 
   const clearReservedPlace = useCallback(() => {
     const f = formRef.current
@@ -354,6 +372,17 @@ export function FrameForm({
           if (!live) return
           setCheckError("")
           setCheck(c)
+          const current = formRef.current
+          if (
+            c.place?.found?.length === 1 &&
+            current.answer.place.precision === "exact_km" &&
+            current.answer.place.km_reference === "from_altamira" &&
+            current.answer.place.lon === null &&
+            current.answer.place.lat === null &&
+            parseLocalKm(current.kmText) !== null &&
+            current.municipalities.length === 0
+          )
+            onChangeRef.current({ ...current, municipalities: c.place.found })
           if (c.reserved) clearReservedPlace()
         })
         .catch((e) => live && setCheckError(errorText(e)))
@@ -380,12 +409,12 @@ export function FrameForm({
     ? ""
     : p.precision === ""
       ? "Choose the precision of the place first."
-      : noMunicipality
-        ? p.precision === "stretch"
-          ? "Choose below the municipalities the stretch crosses; without them the reserve cannot be checked."
-          : "Choose the municipality, or paste the coordinates; without it the reserve cannot be checked."
-        : check?.place_error
-          ? sentence(check.place_error)
+      : check?.place_error
+        ? sentence(check.place_error)
+        : noMunicipality
+          ? p.precision === "stretch"
+            ? "Choose below the municipalities the stretch crosses; without them the reserve cannot be checked."
+            : "Choose the municipality, or paste the coordinates; without it the reserve cannot be checked."
           : checkError || "Checking the place\u2026"
 
   // The saved image, or a preview of the chosen file read through Go.
@@ -460,26 +489,88 @@ export function FrameForm({
   }
 
   /*
-    A stretch's end named exactly as one open municipality adds it to the
-    municipalities the stretch crosses. Nothing is added for a name that is
-    no open municipality's, or several's; those are chosen in the list. An
-    exact place's From and To give its direction, not the municipalities it
-    crosses, so they add nothing.
+    Stretch endpoints can be entered before the annotator chooses stretch
+    precision. Resolve them after a short pause, but only add exact matches
+    once they describe municipalities crossed by a stretch.
   */
-  const addStretchEnd = async (name: string) => {
+  const addStretchEnds = useCallback(async (names: string[]) => {
     if (formRef.current.answer.place.precision !== "stretch") return
-    if (fold(name).length < 3) return
+    const queries = [
+      ...new Set(
+        names.map((name) => name.trim()).filter((name) => fold(name).length >= 3)
+      ),
+    ]
+    if (queries.length === 0) return
     try {
-      const r = await api.searchMunicipalities(name)
-      const exact = r.matches.filter((m) => fold(m.name) === fold(name))
-      const f = formRef.current
-      if (exact.length !== 1 || f.municipalities.some((m) => m.code === exact[0].code))
-        return
-      onChange({ ...f, municipalities: [...f.municipalities, exact[0]] })
+      const resolved = await Promise.all(
+        queries.map(async (name) => {
+          const result = await api.searchMunicipalities(name)
+          const exact = result.matches.filter((m) => fold(m.name) === fold(name))
+          return exact.length === 1 ? { name, municipality: exact[0] } : null
+        })
+      )
+      const current = formRef.current
+      if (current.answer.place.precision !== "stretch") return
+      const currentEnds = [
+        fold(current.answer.place.stretch_from),
+        fold(current.answer.place.stretch_to),
+      ]
+      const codes = new Set(current.municipalities.map((m) => m.code))
+      const additions = resolved.flatMap((item) => {
+        if (
+          !item ||
+          !currentEnds.includes(fold(item.name)) ||
+          codes.has(item.municipality.code)
+        )
+          return []
+        codes.add(item.municipality.code)
+        return [item.municipality]
+      })
+      if (additions.length > 0)
+        onChangeRef.current({
+          ...current,
+          municipalities: [...current.municipalities, ...additions],
+        })
     } catch (e) {
-      onError(errorText(e))
+      onErrorRef.current(errorText(e))
     }
+  }, [])
+
+  const selectStretchEnd = (
+    field: "stretch_from" | "stretch_to",
+    municipality: Municipality
+  ) => {
+    const current = formRef.current
+    const place = current.answer.place
+    const municipalities =
+      place.precision === "stretch" &&
+      !current.municipalities.some((item) => item.code === municipality.code)
+        ? [...current.municipalities, municipality]
+        : current.municipalities
+    onChangeRef.current({
+      ...current,
+      answer: {
+        ...current.answer,
+        place: { ...place, [field]: municipality.name },
+      },
+      municipalities,
+    })
   }
+
+  useEffect(() => {
+    const place = form.answer.place
+    if (place.precision !== "stretch") return
+    const timeout = window.setTimeout(
+      () => void addStretchEnds([place.stretch_from, place.stretch_to]),
+      250
+    )
+    return () => window.clearTimeout(timeout)
+  }, [
+    addStretchEnds,
+    form.answer.place.precision,
+    form.answer.place.stretch_from,
+    form.answer.place.stretch_to,
+  ])
 
   const readCoordinates = (text: string) => {
     const t = text.trim()
@@ -552,7 +643,7 @@ export function FrameForm({
     (item) =>
       item.includes("vehicle") || item.includes("stuck") || item.includes("passing")
   )
-  const canSave = !busy && missing.length === 0
+  const canSave = !busy && missing.length === 0 && fromEndpointValid && toEndpointValid
   const mechanismLabel =
     lists.mechanisms.find((option) => option.id === form.answer.mechanism)?.label ??
     "Not set"
@@ -819,21 +910,29 @@ export function FrameForm({
             <Section title="Geographic context">
               <div className="grid grid-cols-2 gap-3">
                 <Field label="From">
-                  <input
-                    className={inputClass}
-                    placeholder="Medicilândia"
+                  <MunicipalityNameInput
+                    label="From"
+                    placeholder="Search a municipality"
                     value={place.stretch_from}
-                    onChange={(e) => setPlace({ stretch_from: e.target.value })}
-                    onBlur={(e) => void addStretchEnd(e.target.value)}
+                    onChange={(name) => setPlace({ stretch_from: name })}
+                    onSelect={(municipality) =>
+                      selectStretchEnd("stretch_from", municipality)
+                    }
+                    onReserved={clearReservedPlace}
+                    onValidityChange={setFromEndpointValid}
                   />
                 </Field>
                 <Field label="To">
-                  <input
-                    className={inputClass}
-                    placeholder="Uruará"
+                  <MunicipalityNameInput
+                    label="To"
+                    placeholder="Search a municipality"
                     value={place.stretch_to}
-                    onChange={(e) => setPlace({ stretch_to: e.target.value })}
-                    onBlur={(e) => void addStretchEnd(e.target.value)}
+                    onChange={(name) => setPlace({ stretch_to: name })}
+                    onSelect={(municipality) =>
+                      selectStretchEnd("stretch_to", municipality)
+                    }
+                    onReserved={clearReservedPlace}
+                    onValidityChange={setToEndpointValid}
                   />
                 </Field>
               </div>

@@ -227,11 +227,15 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 - **A place's precision is the annotator's choice**, and every place field stays visible.
   An exact place carries the km the video gives and/or coordinates; the two places the
   video names ("Medicilândia sentido Uruará") may also be filled, as the direction of that
-  point. A stretch keeps a km only as context and is never turned into a point by it; a
-  place known only by its municipality has neither. Coordinates are stored only for an
-  exact place. Changing the precision class never clears a field: `Place.Check` refuses a
-  field the chosen class cannot take, and the form shows the class the filled fields
-  suggest without overriding the annotator.
+  point. For an exact km counted from Altamira, the project calibration locates it on the
+  road line; if that point falls in a municipal boundary, its IBGE code is filled from that
+  municipality. The direction names do not stand in for the municipality containing the
+  point. The direction fields require a municipality selected from the open boundary list;
+  unmatched text is not saved. A stretch keeps a km only as context and is never turned
+  into a point by it; a place known only by its municipality has neither. Coordinates are
+  stored only for an exact place. Changing the precision class never clears a field:
+  `Place.Check` refuses a field the chosen class cannot take, and the form shows the class
+  the filled fields suggest without overriding the annotator.
 - **Local km calibration** (`annotation.VideoSettings.KmZero`) is the road km of local km 0.
   It defaults to 2 484.4, measured from the anchors Brasil Novo 46, Nova Fronteira 80,
   Medicilândia 90 and União da Floresta 120, and is recorded per project. A km counted from

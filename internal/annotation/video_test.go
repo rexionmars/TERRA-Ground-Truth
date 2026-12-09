@@ -249,6 +249,56 @@ func TestAFrameWithoutTheBlurFlagIsNotSaved(t *testing.T) {
 	}
 }
 
+func TestAnExactKmFromAltamiraFillsTheMunicipalityAtItsCalibratedPoint(t *testing.T) {
+	p, refs, img := newVideoProject(t)
+	place := videoframe.Place{
+		Precision: videoframe.PrecisionExactKm, Km: ptr(170.0), KmReference: "from_altamira",
+		StretchFrom: "Uruará", StretchTo: "Medicilândia",
+	}
+	d := newDraft(img, place, "2019-03-04")
+	check := p.CheckFrame(d, refs)
+	if check.PlaceError != "" || check.Place == nil {
+		t.Fatalf("check = %+v", check)
+	}
+	if len(check.Place.Found) != 1 || check.Place.Found[0].Code != "1500002" {
+		t.Fatalf("municipalities at the calibrated point = %+v", check.Place.Found)
+	}
+	if len(check.Place.Municipalities) != 1 || check.Place.Municipalities[0] != "1500002" {
+		t.Fatalf("place municipalities = %v", check.Place.Municipalities)
+	}
+
+	saved, err := p.SaveFrame(d, refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Answer.Place.Municipalities) != 1 || saved.Answer.Place.Municipalities[0] != "1500002" {
+		t.Fatalf("saved place municipalities = %v", saved.Answer.Place.Municipalities)
+	}
+
+	unlocated := place
+	unlocated.KmReference = "other"
+	if got := p.CheckFrame(newDraft(img, unlocated, "2019-03-04"), refs); got.Place == nil {
+		if got.PlaceError != videoframe.ErrNoMunicipality.Error() {
+			t.Fatalf("unlocated km error = %q", got.PlaceError)
+		}
+	} else {
+		t.Fatalf("an uncalibrated km inferred a municipality: %+v", got.Place)
+	}
+
+	reserved := place
+	reserved.Km = ptr(220.0)
+	if got := p.CheckFrame(newDraft(img, reserved, "2019-03-04"), refs); !got.Reserved || got.Place != nil {
+		t.Fatalf("reserved municipality at calibrated point = %+v", got)
+	}
+
+	wrongMunicipality := place
+	wrongMunicipality.Municipalities = []string{"1500001"}
+	if got := p.CheckFrame(newDraft(img, wrongMunicipality, "2019-03-04"), refs); got.Place != nil ||
+		!strings.Contains(got.PlaceError, "not in the municipality chosen") {
+		t.Fatalf("a municipality that disagrees with the calibrated point was accepted: %+v", got)
+	}
+}
+
 func TestAPlaceInAReservedMunicipalityIsRefusedAndNothingIsStored(t *testing.T) {
 	p, refs, img := newVideoProject(t)
 	for name, place := range map[string]videoframe.Place{
