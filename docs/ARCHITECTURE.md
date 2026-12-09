@@ -500,7 +500,7 @@ LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headin
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
 `docs/DESIGN.md`. The primary accent is blue here; the amber warning remains reserved for
 warnings. Other token changes are made in TERRA first and copied here, except the greys,
-which are tried here first: a warm neutral ramp with a panel ground of RGB 23 23 23
+which are tried here first: a warm neutral ramp with a panel ground of RGB 17 17 17
 (`src/index.css`). The corner messages (`Toast` in `components/ui.tsx`) are compact status
 cards with a labelled icon, a narrow tone-coloured edge and a dismiss control; reduced
 motion disables their entrance animation. The fonts are bundled from `@fontsource-variable`;
