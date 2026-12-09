@@ -9,7 +9,7 @@
   one of them is made in TERRA first and copied here, or the two drift apart.
 
   The greys are the exception, tried here before TERRA: a warm neutral ramp
-  with the panel ground at RGB 23 23 23. The slight warmth keeps the accent
+  with the panel ground at RGB 17 17 17. The slight warmth keeps the accent
   and the data as the only colours on screen. The ratios quoted beside the
   ramp are measured on these values (WCAG 2.x). The
   categorical colours on the map and on the answers are Okabe and Ito's
@@ -26,7 +26,7 @@
   --p-sunk: 12 12 11;
   --p-ink: 18 18 17;
   --p-control: 25 25 24;
-  --p-surface: 23 23 23;
+  --p-surface: 17 17 17;
   --p-head: 37 37 36;
   --p-surface-raised: 48 48 47;
   /* The strong line clears 3:1 on every surface (3.58 on the raised one); never text. */
@@ -55,7 +55,7 @@
     The card the frame holds, a step above the frame so the pieces the frame
     reaches into its corners are seen; the panels are laid on it.
   */
-  --s-field: rgb(23 23 23);
+  --s-field: rgb(17 17 17);
   /* Sunken into a surface: an input well, the frame a picture is drawn in. */
   --s-sunk: rgb(var(--p-ink));
   /* A control at rest on a surface. */

@@ -91,10 +91,25 @@ func TestAProjectFromANewerBuildIsRefused(t *testing.T) {
 }
 
 func TestVersion6ProjectsAreBackedUpAndMarkedForVersionedAnnotations(t *testing.T) {
-	p, _, _ := newVideoProject(t)
+	p, refs, img := newVideoProject(t)
+	saved, err := p.SaveFrame(newDraft(img, inUruara, "2019-03-01"), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := p.Dir()
 	fromVersion := 6
 	if _, err := p.db.Exec(`DROP TABLE frame_climate`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.db.Exec(`DROP TRIGGER frame_image_fixed`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.db.Exec(`DROP TABLE frame_image_history`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.db.Exec(`CREATE TRIGGER frame_image_fixed BEFORE UPDATE OF video_id, offset_s, image_path,
+		image_sha256, image_bytes, image_width, image_height, blurred, created_at ON frame
+		BEGIN SELECT RAISE(ABORT, 'a frame keeps its video and its image'); END`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := p.db.Exec(`UPDATE project SET value = ? WHERE key = 'schema_version'`, strconv.Itoa(fromVersion)); err != nil {
@@ -112,6 +127,21 @@ func TestVersion6ProjectsAreBackedUpAndMarkedForVersionedAnnotations(t *testing.
 	version, err := upgraded.value("schema_version")
 	if err != nil || version != strconv.Itoa(schemaVersion) {
 		t.Fatalf("upgraded schema version = %q, %v", version, err)
+	}
+	got, err := upgraded.Frame(saved.ID)
+	if err != nil || got.Image.Path != saved.Image.Path {
+		t.Fatalf("saved frame after upgrade = %+v, %v", got, err)
+	}
+	corrected := filepath.Join(t.TempDir(), "corrected.png")
+	if err := os.WriteFile(corrected, pngBytes(t, 40, 30), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	revised, err := upgraded.SaveFrame(FrameDraft{
+		FrameID: &saved.ID, ImagePath: corrected, Blurred: true,
+		SiteID: &saved.SiteID, Answer: saved.Answer,
+	}, refs)
+	if err != nil || revised.Revision != saved.Revision+1 || revised.Image.Path == saved.Image.Path {
+		t.Fatalf("reblurred frame after upgrade = %+v, %v", revised, err)
 	}
 
 	backup, err := openDB(filepath.Join(dir, fmt.Sprintf("annotations.schema-%d.sqlite", fromVersion)), false)

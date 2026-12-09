@@ -42,8 +42,11 @@ import { FrameClimatePanel } from "@/components/FrameClimatePanel"
 import type { Tool } from "@/components/segmentation/ToolRail"
 import { FrameAnnotationPreview } from "@/components/segmentation/FrameAnnotationPreview"
 import { Check, Warning } from "@/components/icons"
-import { MunicipalityPicker } from "@/components/MunicipalityPicker"
-import { Button, cn, Field, inputClass } from "@/components/ui"
+import {
+  MunicipalityNameInput,
+  MunicipalityPicker,
+} from "@/components/MunicipalityPicker"
+import { Button, cn, Field, inputClass, RequiredIndicator } from "@/components/ui"
 import type { Instance } from "@/lib/annotations"
 
 /** What the form holds as typed; draft() turns it into what Go checks. */
@@ -299,9 +302,19 @@ export function FrameForm({
   const [checkError, setCheckError] = useState("")
   const [preview, setPreview] = useState("")
   const [busy, setBusy] = useState(false)
+  const [fromEndpointValid, setFromEndpointValid] = useState(
+    form.answer.place.stretch_from.trim() === ""
+  )
+  const [toEndpointValid, setToEndpointValid] = useState(
+    form.answer.place.stretch_to.trim() === ""
+  )
   const formRef = useRef(form)
+  const onChangeRef = useRef(onChange)
+  const onErrorRef = useRef(onError)
   const contentRef = useRef<HTMLDivElement>(null)
   formRef.current = form
+  onChangeRef.current = onChange
+  onErrorRef.current = onError
   const set = (patch: Partial<FrameFormState>) => onChange({ ...form, ...patch })
   const setAnswer = (patch: Partial<FrameAnswer>) =>
     onChange({ ...form, answer: { ...form.answer, ...patch } })
@@ -310,6 +323,11 @@ export function FrameForm({
       ...form,
       answer: { ...form.answer, place: { ...form.answer.place, ...patch } },
     })
+
+  useEffect(() => {
+    setFromEndpointValid(form.answer.place.stretch_from.trim() === "")
+    setToEndpointValid(form.answer.place.stretch_to.trim() === "")
+  }, [form.frameId, form.openedAt])
 
   const clearReservedPlace = useCallback(() => {
     const f = formRef.current
@@ -354,6 +372,17 @@ export function FrameForm({
           if (!live) return
           setCheckError("")
           setCheck(c)
+          const current = formRef.current
+          if (
+            c.place?.found?.length === 1 &&
+            current.answer.place.precision === "exact_km" &&
+            current.answer.place.km_reference === "from_altamira" &&
+            current.answer.place.lon === null &&
+            current.answer.place.lat === null &&
+            parseLocalKm(current.kmText) !== null &&
+            current.municipalities.length === 0
+          )
+            onChangeRef.current({ ...current, municipalities: c.place.found })
           if (c.reserved) clearReservedPlace()
         })
         .catch((e) => live && setCheckError(errorText(e)))
@@ -380,17 +409,17 @@ export function FrameForm({
     ? ""
     : p.precision === ""
       ? "Choose the precision of the place first."
-      : noMunicipality
-        ? p.precision === "stretch"
-          ? "Choose below the municipalities the stretch crosses; without them the reserve cannot be checked."
-          : "Choose the municipality, or paste the coordinates; without it the reserve cannot be checked."
-        : check?.place_error
-          ? sentence(check.place_error)
+      : check?.place_error
+        ? sentence(check.place_error)
+        : noMunicipality
+          ? p.precision === "stretch"
+            ? "Choose below the municipalities the stretch crosses; without them the reserve cannot be checked."
+            : "Choose the municipality, or paste the coordinates; without it the reserve cannot be checked."
           : checkError || "Checking the place\u2026"
 
   // The saved image, or a preview of the chosen file read through Go.
   useEffect(() => {
-    if (frame) {
+    if (frame && !form.imagePath) {
       setPreview(imageURL(frame.image))
       return
     }
@@ -460,26 +489,88 @@ export function FrameForm({
   }
 
   /*
-    A stretch's end named exactly as one open municipality adds it to the
-    municipalities the stretch crosses. Nothing is added for a name that is
-    no open municipality's, or several's; those are chosen in the list. An
-    exact place's From and To give its direction, not the municipalities it
-    crosses, so they add nothing.
+    Stretch endpoints can be entered before the annotator chooses stretch
+    precision. Resolve them after a short pause, but only add exact matches
+    once they describe municipalities crossed by a stretch.
   */
-  const addStretchEnd = async (name: string) => {
+  const addStretchEnds = useCallback(async (names: string[]) => {
     if (formRef.current.answer.place.precision !== "stretch") return
-    if (fold(name).length < 3) return
+    const queries = [
+      ...new Set(
+        names.map((name) => name.trim()).filter((name) => fold(name).length >= 3)
+      ),
+    ]
+    if (queries.length === 0) return
     try {
-      const r = await api.searchMunicipalities(name)
-      const exact = r.matches.filter((m) => fold(m.name) === fold(name))
-      const f = formRef.current
-      if (exact.length !== 1 || f.municipalities.some((m) => m.code === exact[0].code))
-        return
-      onChange({ ...f, municipalities: [...f.municipalities, exact[0]] })
+      const resolved = await Promise.all(
+        queries.map(async (name) => {
+          const result = await api.searchMunicipalities(name)
+          const exact = result.matches.filter((m) => fold(m.name) === fold(name))
+          return exact.length === 1 ? { name, municipality: exact[0] } : null
+        })
+      )
+      const current = formRef.current
+      if (current.answer.place.precision !== "stretch") return
+      const currentEnds = [
+        fold(current.answer.place.stretch_from),
+        fold(current.answer.place.stretch_to),
+      ]
+      const codes = new Set(current.municipalities.map((m) => m.code))
+      const additions = resolved.flatMap((item) => {
+        if (
+          !item ||
+          !currentEnds.includes(fold(item.name)) ||
+          codes.has(item.municipality.code)
+        )
+          return []
+        codes.add(item.municipality.code)
+        return [item.municipality]
+      })
+      if (additions.length > 0)
+        onChangeRef.current({
+          ...current,
+          municipalities: [...current.municipalities, ...additions],
+        })
     } catch (e) {
-      onError(errorText(e))
+      onErrorRef.current(errorText(e))
     }
+  }, [])
+
+  const selectStretchEnd = (
+    field: "stretch_from" | "stretch_to",
+    municipality: Municipality
+  ) => {
+    const current = formRef.current
+    const place = current.answer.place
+    const municipalities =
+      place.precision === "stretch" &&
+      !current.municipalities.some((item) => item.code === municipality.code)
+        ? [...current.municipalities, municipality]
+        : current.municipalities
+    onChangeRef.current({
+      ...current,
+      answer: {
+        ...current.answer,
+        place: { ...place, [field]: municipality.name },
+      },
+      municipalities,
+    })
   }
+
+  useEffect(() => {
+    const place = form.answer.place
+    if (place.precision !== "stretch") return
+    const timeout = window.setTimeout(
+      () => void addStretchEnds([place.stretch_from, place.stretch_to]),
+      250
+    )
+    return () => window.clearTimeout(timeout)
+  }, [
+    addStretchEnds,
+    form.answer.place.precision,
+    form.answer.place.stretch_from,
+    form.answer.place.stretch_to,
+  ])
 
   const readCoordinates = (text: string) => {
     const t = text.trim()
@@ -538,7 +629,21 @@ export function FrameForm({
   const coordBad = form.coordText.trim() !== "" && !parseLocation(form.coordText).ok
   const kmBad = form.kmText.trim() !== "" && parseLocalKm(form.kmText) === null
   const missing = missingForSave(draft(form), { isNew, placeOK, needsAcceptance })
-  const canSave = !busy && missing.length === 0
+  const missingItem = (item: string) => missing.includes(item)
+  const missingPlace = missingItem("a place that passes the reserve check")
+  const missingPrecision = missingPlace && place.precision === ""
+  const missingMunicipality =
+    missingPlace && (noMunicipality || place.precision === "unknown")
+  const missingImage = missingItem("the image")
+  const missingBlur = missingItem("the mark that faces and plates are blurred")
+  const missingAcceptance = missingItem(
+    "confirmation of the test-period frame (Recording & environment section)"
+  )
+  const missingVehicleAssessment = missing.some(
+    (item) =>
+      item.includes("vehicle") || item.includes("stuck") || item.includes("passing")
+  )
+  const canSave = !busy && missing.length === 0 && fromEndpointValid && toEndpointValid
   const mechanismLabel =
     lists.mechanisms.find((option) => option.id === form.answer.mechanism)?.label ??
     "Not set"
@@ -577,7 +682,10 @@ export function FrameForm({
                       </Field>
                       {form.videoId === null && (
                         <>
-                          <Field label="Address of the video">
+                          <Field
+                            label="Address of the video"
+                            missing={missingItem("the address of the video")}
+                          >
                             <input
                               className={inputClass}
                               placeholder="https://youtu.be/…"
@@ -605,6 +713,7 @@ export function FrameForm({
                             label="Platform"
                             options={lists.platforms}
                             value={form.newVideo.platform}
+                            missing={missingItem("the platform")}
                             onChange={(p) =>
                               set({ newVideo: { ...form.newVideo, platform: p } })
                             }
@@ -631,6 +740,7 @@ export function FrameForm({
                             <Field
                               label="Publication date"
                               hint="2026-04-25, 25/04/2026 or unknown."
+                              missing={missingItem("the publication date")}
                             >
                               <input
                                 className={cn(
@@ -688,7 +798,10 @@ export function FrameForm({
                     )
                   )}
                   {isNew && (
-                    <Field label="Time in the video">
+                    <Field
+                      label="Time in the video"
+                      missing={missingItem("the time in the video")}
+                    >
                       <input
                         className={cn(
                           inputClass,
@@ -712,6 +825,7 @@ export function FrameForm({
                     isNew
                       ? "border border-dashed border-line/50 bg-sunk"
                       : "border border-line/40 bg-black/20",
+                    isNew && missingImage && "border-warning/70",
                     isNew && !placeOK && "opacity-60"
                   )}
                 >
@@ -730,37 +844,51 @@ export function FrameForm({
                     </p>
                   )}
                 </div>
-                {isNew && (
+                {(isNew || frame) && (
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button disabled={!placeOK} onClick={() => void chooseImage()}>
-                      Choose image
-                    </Button>
+                    {isNew && (
+                      <>
+                        <Button disabled={!placeOK} onClick={() => void chooseImage()}>
+                          Choose image
+                        </Button>
+                        {missingImage && <RequiredIndicator />}
+                      </>
+                    )}
                     <Button
-                      disabled={!placeOK || !form.imagePath || !preview}
+                      disabled={!preview || (isNew && (!placeOK || !form.imagePath))}
                       onClick={() => onOpenWorkspace(preview, "blur")}
                       title="Open the image workspace to blur faces and plates"
                     >
                       Blur faces & plates
                     </Button>
-                    <label className="flex items-center gap-2 text-label text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={form.blurred}
-                        disabled={!form.imagePath}
-                        onChange={(e) => set({ blurred: e.target.checked })}
-                      />
-                      Faces and plates blurred
-                    </label>
+                    {(isNew || form.imagePath !== "") && (
+                      <label className="flex items-center gap-2 text-label text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={form.blurred}
+                          disabled={!form.imagePath}
+                          onChange={(e) => set({ blurred: e.target.checked })}
+                        />
+                        Faces and plates blurred
+                        {missingBlur && <RequiredIndicator />}
+                      </label>
+                    )}
                   </div>
                 )}
                 {frame && preview && (
                   <div className="flex items-center gap-3">
-                    <p
-                      className="telemetry min-w-0 truncate text-meta text-muted-foreground"
-                      title={frame.image.path}
-                    >
-                      {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
-                    </p>
+                    {form.imagePath ? (
+                      <p className="text-meta text-muted-foreground">
+                        A blurred image replacement is pending save.
+                      </p>
+                    ) : (
+                      <p
+                        className="telemetry min-w-0 truncate text-meta text-muted-foreground"
+                        title={frame.image.path}
+                      >
+                        {frame.image.path} · SHA-256 {frame.image.sha256.slice(0, 16)}…
+                      </p>
+                    )}
                   </div>
                 )}
                 <div className="grid grid-cols-3 gap-2">
@@ -794,21 +922,29 @@ export function FrameForm({
             <Section title="Geographic context">
               <div className="grid grid-cols-2 gap-3">
                 <Field label="From">
-                  <input
-                    className={inputClass}
-                    placeholder="Medicilândia"
+                  <MunicipalityNameInput
+                    label="From"
+                    placeholder="Search a municipality"
                     value={place.stretch_from}
-                    onChange={(e) => setPlace({ stretch_from: e.target.value })}
-                    onBlur={(e) => void addStretchEnd(e.target.value)}
+                    onChange={(name) => setPlace({ stretch_from: name })}
+                    onSelect={(municipality) =>
+                      selectStretchEnd("stretch_from", municipality)
+                    }
+                    onReserved={clearReservedPlace}
+                    onValidityChange={setFromEndpointValid}
                   />
                 </Field>
                 <Field label="To">
-                  <input
-                    className={inputClass}
-                    placeholder="Uruará"
+                  <MunicipalityNameInput
+                    label="To"
+                    placeholder="Search a municipality"
                     value={place.stretch_to}
-                    onChange={(e) => setPlace({ stretch_to: e.target.value })}
-                    onBlur={(e) => void addStretchEnd(e.target.value)}
+                    onChange={(name) => setPlace({ stretch_to: name })}
+                    onSelect={(municipality) =>
+                      selectStretchEnd("stretch_to", municipality)
+                    }
+                    onReserved={clearReservedPlace}
+                    onValidityChange={setToEndpointValid}
                   />
                 </Field>
               </div>
@@ -867,6 +1003,7 @@ export function FrameForm({
                 />
               </Field>
               <ChoiceGroup
+                missing={missingMunicipality}
                 label={
                   place.precision === "stretch"
                     ? "Municipalities the stretch crosses"
@@ -888,6 +1025,7 @@ export function FrameForm({
                 label="Place precision"
                 options={lists.precisions}
                 value={place.precision}
+                missing={missingPrecision}
                 onChange={(p) =>
                   onChange({
                     ...form,
@@ -989,6 +1127,7 @@ export function FrameForm({
                 {form.siteId === null && (
                   <Field
                     label="Label of the new site"
+                    missing={missingItem("the site")}
                     hint={`Never use a person's name. ${
                       suggestedSite
                         ? `Leave blank to use “${suggestedSite}”.`
@@ -1027,13 +1166,16 @@ export function FrameForm({
                       {formatTime(frame?.test_period_accepted_at ?? "")}
                     </p>
                   ) : (
-                    <label className="mt-2 flex items-center gap-2 text-meta text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={form.acceptTestPeriod}
-                        onChange={(e) => set({ acceptTestPeriod: e.target.checked })}
-                      />
-                      Keep in test set
+                    <label className="mt-2 flex items-center justify-between gap-2 text-meta text-foreground">
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={form.acceptTestPeriod}
+                          onChange={(e) => set({ acceptTestPeriod: e.target.checked })}
+                        />
+                        Keep in test set
+                      </span>
+                      {missingAcceptance && <RequiredIndicator />}
                     </label>
                   )}
                 </div>
@@ -1046,7 +1188,7 @@ export function FrameForm({
               <div>
                 <p className="eyebrow mb-2 text-muted-foreground">OBSERVED</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Date">
+                  <Field label="Date" missing={missingItem("the recording date")}>
                     <div className="flex min-w-0 items-center gap-2">
                       <input
                         className={cn(
@@ -1075,7 +1217,7 @@ export function FrameForm({
                       </button>
                     </div>
                   </Field>
-                  <Field label="Time">
+                  <Field label="Time" missing={missingItem("the recording time")}>
                     <div className="flex min-w-0 items-center gap-2">
                       <input
                         className={cn(
@@ -1109,6 +1251,7 @@ export function FrameForm({
                   label="How the date is known"
                   options={lists.date_sources}
                   value={form.answer.date_source}
+                  missing={missingItem("how the date is known")}
                   onChange={(v) => setAnswer({ date_source: v })}
                 />
               </div>
@@ -1124,24 +1267,28 @@ export function FrameForm({
                   label="Mechanism"
                   options={lists.mechanisms}
                   value={form.answer.mechanism}
+                  missing={missingItem("the mechanism")}
                   onChange={(v) => setAnswer({ mechanism: v })}
                 />
                 <Choices
                   label="Surface"
                   options={lists.surfaces}
                   value={form.answer.surface}
+                  missing={missingItem("the surface")}
                   onChange={(v) => setAnswer({ surface: v })}
                 />
                 <Choices
                   label="Standing water in ruts"
                   options={lists.standing_water}
                   value={form.answer.standing_water}
+                  missing={missingItem("water standing in ruts")}
                   onChange={(v) => setAnswer({ standing_water: v })}
                 />
                 <Choices
                   label="Rut depth vs. wheel"
                   options={lists.rut_depths}
                   value={form.answer.rut_depth}
+                  missing={missingItem("the rut depth")}
                   onChange={(v) => setAnswer({ rut_depth: v })}
                 />
               </div>
@@ -1174,9 +1321,9 @@ export function FrameForm({
       </div>
 
       <footer className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
-        {missing.length > 0 && (
-          <p className="max-w-[40rem] self-end text-right text-label text-warning">
-            To save, still needed: {missing.join("; ")}.
+        {missingVehicleAssessment && (
+          <p className="self-end text-right text-meta text-warning">
+            Complete the marked vehicle fields in the image workspace to save.
           </p>
         )}
         <div className="flex items-center justify-end gap-2">

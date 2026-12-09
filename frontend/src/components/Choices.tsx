@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { Option } from "@/lib/types"
-import { cn, inputClass } from "@/components/ui"
+import { cn, FieldLabel, inputClass } from "@/components/ui"
 
 const CHIP =
   "inline-flex h-7 shrink-0 items-center rounded-sm border px-2 text-label transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
@@ -15,15 +15,17 @@ export function Choices({
   value,
   onChange,
   disabled,
+  missing,
 }: {
   label: string
   options: Option[]
   value: string
   onChange: (id: string) => void
   disabled?: boolean
+  missing?: boolean
 }) {
   return (
-    <ChoiceGroup label={label}>
+    <ChoiceGroup label={label} missing={missing}>
       <select
         className={cn(inputClass, "min-w-0")}
         aria-label={label}
@@ -72,15 +74,17 @@ export function ToggleChip({
 export function ChoiceGroup({
   label,
   hint,
+  missing,
   children,
 }: {
   label: string
   hint?: string
+  missing?: boolean
   children: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-label text-muted-foreground">{label}</span>
+      <FieldLabel label={label} missing={missing} />
       {children}
       {hint && <span className="text-meta text-muted-foreground">{hint}</span>}
     </div>

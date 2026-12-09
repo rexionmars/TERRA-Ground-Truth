@@ -70,16 +70,16 @@ images/<layer>/<fid>/source-<UTC time>.png, reference-<UTC time>.png
 exports/<local date_time>/
 ```
 
-`annotations.sqlite` has six tables for points, and four for video frames (see "Video
-frames"), present in every project from schema version 5. Version 6 adds
+`annotations.sqlite` has six tables for points. Video projects have four frame tables from
+schema version 5 (see "Video frames"). Version 6 adds
 `annotator_account` to `annotation`, `annotation_history`, `frame` and `frame_history`
 (see "The account"). Version 7 marks the versioned segmentation field in frame-answer JSON;
 it changes no table, but keeps older builds from silently dropping annotations. Version 8
 adds per-vehicle outcome metadata to that JSON and likewise keeps older builds from
 silently dropping it. Version 9 adds recovery-vehicle links to that JSON; it also changes
 no table, and older builds must not silently discard the relationship. Version 11 adds the
-append-only `frame_climate` table; the complete schema is created for new projects and
-added by the version 10→11 migration:
+append-only `frame_climate` table, and version 12 adds `frame_image_history` for replaced
+frame images. The complete schema is created for new projects and added by migrations:
 
 | Table | Holds |
 |---|---|
@@ -196,9 +196,10 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 |---|---|
 | `video` | one row per video: `video_key` (`youtube:<id>`, or host and path), address, platform, publication date as shown and as YYYY-MM-DD, the hash and size of a saved copy; never changed or deleted |
 | `site` | one row per physical place on the road; never changed or deleted. Frames at different points within the same km share a site, so its label is the km |
-| `frame` | the current answer of a frame: its video, offset, image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video, offset and image cannot change |
+| `frame` | the current answer of a frame: its video, offset, current image (path, SHA-256, size, pixels), `blurred` (a CHECK keeps it 1), site, the answer as JSON (including optional versioned segmentations), the municipalities found, road km and distance, the test-years flag, its reason and when it was accepted; video and offset cannot change |
 | `frame_history` | one row per saved revision, with the same answer JSON and `opened_at`; triggers abort any `UPDATE` or `DELETE` |
 | `frame_climate` | append-only climate retrieval snapshots, each linked to a frame and the exact saved-answer revision it describes |
+| `frame_image_history` | each replaced image version with `removed_at`; rows only receive additions |
 
 - **References.** Places are checked against three files recorded in `video_settings`
   with their SHA-256: the road line (TERRA-unicef's `path_vertices.csv`), the reserve list
@@ -227,11 +228,15 @@ project of points) annotates frames of public road videos instead of a GeoPackag
 - **A place's precision is the annotator's choice**, and every place field stays visible.
   An exact place carries the km the video gives and/or coordinates; the two places the
   video names ("Medicilândia sentido Uruará") may also be filled, as the direction of that
-  point. A stretch keeps a km only as context and is never turned into a point by it; a
-  place known only by its municipality has neither. Coordinates are stored only for an
-  exact place. Changing the precision class never clears a field: `Place.Check` refuses a
-  field the chosen class cannot take, and the form shows the class the filled fields
-  suggest without overriding the annotator.
+  point. For an exact km counted from Altamira, the project calibration locates it on the
+  road line; if that point falls in a municipal boundary, its IBGE code is filled from that
+  municipality. The direction names do not stand in for the municipality containing the
+  point. The direction fields require a municipality selected from the open boundary list;
+  unmatched text is not saved. A stretch keeps a km only as context and is never turned
+  into a point by it; a place known only by its municipality has neither. Coordinates are
+  stored only for an exact place. Changing the precision class never clears a field:
+  `Place.Check` refuses a field the chosen class cannot take, and the form shows the class
+  the filled fields suggest without overriding the annotator.
 - **Local km calibration** (`annotation.VideoSettings.KmZero`) is the road km of local km 0.
   It defaults to 2 484.4, measured from the anchors Brasil Novo 46, Nova Fronteira 80,
   Medicilândia 90 and União da Floresta 120, and is recorded per project. A km counted from
@@ -252,23 +257,24 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   25 km (the corridor's half-width) of the line. A frame of the test years needs the
   annotator's confirmation, kept as `test_period_accepted_at`.
 - **The blur tool** (`pages/FrameWorkspace.tsx`, `lib/blurRegions.ts`) blurs faces and
-  plates in a new frame's image from the workspace's `Blur faces` tool (`F`). Each
+  plates in a frame's image from the workspace's `Blur faces` tool (`F`). Each
   rectangle dragged over the picture is drawn down to 8 px on its longest side and back up
   with smoothing, which leaves no feature to read back, as a blur filter of a few pixels
   might. Pending rectangles are pixelated on the canvas with a dashed outline; nothing is
   written until Apply. The result goes to Go as a PNG and is kept in the application's
-  cache folder (`SaveBlurredImage`), and that file becomes the frame's image, so the
-  picture it was made from never enters the project. The tool is not offered for a saved
-  frame, whose image cannot change. The blurred box is still the annotator's to tick,
-  once every face and plate is covered.
+  cache folder (`SaveBlurredImage`). On save, a new frame stores that image; correcting a
+  saved frame stores a new image version and records the replaced path and `removed_at` in
+  `frame_image_history`, without overwriting or deleting the old file. The annotator must
+  confirm the new image is blurred before saving it.
 - **The frame inspection form** (`components/FrameForm.tsx`) gives the video image its own
   main pane and keeps place, recording and climate, and road observations in a single
   scrolling inspector beside it. Recording date and time are grouped separately from
   climate retrievals, so reanalysis values are not mistaken for what the video shows. A
   test-period confirmation stays with recording details rather than spanning the form
   footer. A compact summary below the image shows recording time, road labels and the
-  segmentation count. The image preview scales to 560 CSS pixels high, and saved images
-  use a solid frame rather than a drop-zone border.
+  segmentation count. Missing required inputs are marked at their fields; vehicle
+  assessment requirements are marked in the image workspace. The image preview scales to
+  560 CSS pixels high, and saved images use a solid frame rather than a drop-zone border.
 - **The workspace** (`pages/FrameWorkspace.tsx`) opens from the frame's image. It draws the
   classes of the field sheet grouped, with a hue per group and a tone per class; vehicles
   include ATVs and people have their own group. Every mark carries a label with its id and
@@ -499,7 +505,7 @@ LGPL-3.0-or-later, and TERRA's line icons) and its three faces (Exo 2 for headin
 JetBrains Mono for figures) are copied from TERRA's `frontend/src/index.css` and
 `docs/DESIGN.md`. The primary accent is blue here; the amber warning remains reserved for
 warnings. Other token changes are made in TERRA first and copied here, except the greys,
-which are tried here first: a warm neutral ramp with a panel ground of RGB 23 23 23
+which are tried here first: a warm neutral ramp with a panel ground of RGB 17 17 17
 (`src/index.css`). The corner messages (`Toast` in `components/ui.tsx`) are compact status
 cards with a labelled icon, a narrow tone-coloured edge and a dismiss control; reduced
 motion disables their entrance animation. The fonts are bundled from `@fontsource-variable`;
@@ -546,7 +552,8 @@ climate requests are made only when an annotator explicitly asks for them.
   in TERRA's line grammar (`components/icons.tsx`). How far the annotation has gone, which
   the bar used to carry, is at the foot of the records panel.
 - **Settings** (`components/SettingsScreen.tsx`) is TERRA's: a column of pages, for now the
-  Profile alone, and the page beside it. The profile is TERRA's (`components/ProfileSection.tsx`):
+  Profile alone, the TERRA Open Initiative support card at the foot of the column, and the
+  page beside it. The profile is TERRA's (`components/ProfileSection.tsx`):
   a banner on one of TERRA's scenes (`lib/orbitScenes.ts`, its files copied into
   `public/terra-catalogue` with their credits) or on the account's own cover, chosen per
   account and kept in the browser's storage, with the photo and the name on the page's

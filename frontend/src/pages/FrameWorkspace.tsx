@@ -42,7 +42,14 @@ import {
   type History,
 } from "@/lib/history"
 import { CaretLeft, Minus, Plus } from "@/components/icons"
-import { Button, cn, IconButton, PanelHeader, inputClass } from "@/components/ui"
+import {
+  Button,
+  cn,
+  FieldLabel,
+  IconButton,
+  PanelHeader,
+  inputClass,
+} from "@/components/ui"
 import {
   ImageCanvas,
   type ImageCanvasHandle,
@@ -86,8 +93,8 @@ export function workspaceSnapshotFromAnnotations(
  * knows about the frame. The form carries the marks into the saved answer.
  *
  * The header holds undo and redo and the way back to the frame's form. A new
- * frame's image may be blurred here before it is saved; a saved frame's image
- * cannot change.
+ * frame's image may be blurred here before it is saved; a saved frame can be
+ * re-blurred into a new image version.
  */
 export function FrameWorkspace({
   src,
@@ -122,10 +129,7 @@ export function FrameWorkspace({
   const { user: accountUser } = useAccount()
   const canvasRef = useRef<ImageCanvasHandle>(null)
   const nextId = useRef(initial?.nextId ?? 1)
-  const canBlur = frame === null
-  const [tool, setTool] = useState<Tool>(() =>
-    initialTool === "blur" && !canBlur ? "select" : (initialTool ?? "select")
-  )
+  const [tool, setTool] = useState<Tool>(() => initialTool ?? "select")
   const [activeClass, setActiveClass] = useState(() => initial?.activeClass ?? "mud")
   const [hidden, setHidden] = useState<Set<string>>(
     () => new Set(initial?.hidden ?? [])
@@ -165,6 +169,24 @@ export function FrameWorkspace({
   const menuInstance = instanceMenu
     ? (instances.find((instance) => instance.id === instanceMenu.id) ?? null)
     : null
+  const menuRecoverySource =
+    menuInstance?.recoveryVehicleId === undefined
+      ? null
+      : (instances.find((instance) => instance.id === menuInstance.recoveryVehicleId) ??
+        null)
+  const menuRecoverySourceInvalid =
+    !!menuInstance &&
+    menuInstance.recoveryVehicleId !== undefined &&
+    (!menuRecoverySource ||
+      menuRecoverySource.id === menuInstance.id ||
+      !isVehicleClassKey(menuRecoverySource.classKey) ||
+      !isTowAllowed(menuRecoverySource.classKey, menuInstance.classKey))
+  const menuRecoveryMissing =
+    !!menuInstance &&
+    isVehicleClassKey(menuInstance.classKey) &&
+    menuInstance.vehicleStatus === "stuck" &&
+    (menuInstance.interventions ?? []).length === 0 &&
+    menuInstance.recoveryVehicleId === undefined
   const selectedRecoverySource =
     selected?.recoveryVehicleId === undefined
       ? null
@@ -444,14 +466,13 @@ export function FrameWorkspace({
   const chooseTool = useCallback(
     (next: Tool) => {
       if (next === tool) return
-      if (next === "blur" && !canBlur) return
       // Pending regions hold the other tools until Apply or Cancel says which
       // way the image goes.
       if (tool === "blur" && blurRegions.length > 0) return
       if (tool === "blur") setBlurError("")
       setTool(next)
     },
-    [tool, canBlur, blurRegions.length]
+    [tool, blurRegions.length]
   )
 
   const addBlurRegion = useCallback((region: Rect) => {
@@ -504,7 +525,7 @@ export function FrameWorkspace({
       onImageChanged(path, png)
       setTool("select")
       onNotice(
-        "The blurred frame replaces the one chosen. Tick the box in the form once every face and plate is covered."
+        "The blurred image is ready. Confirm that every face and plate is covered before saving."
       )
     } catch (e) {
       setBlurError(errorText(e))
@@ -595,7 +616,7 @@ export function FrameWorkspace({
           chooseTool("zoom")
           break
         case "f":
-          if (canBlur) chooseTool("blur")
+          chooseTool("blur")
           break
         case "enter":
           if (canvasRef.current?.finishDraft()) e.preventDefault()
@@ -624,7 +645,6 @@ export function FrameWorkspace({
     deleteSelected,
     selected,
     chooseTool,
-    canBlur,
     tool,
     instanceMenu,
     cancelBlur,
@@ -677,7 +697,7 @@ export function FrameWorkspace({
         <ToolRail
           tool={tool}
           onSelect={chooseTool}
-          allowBlur={canBlur}
+          allowBlur
           locked={tool === "blur" && blurRegions.length > 0}
         />
 
@@ -775,7 +795,14 @@ export function FrameWorkspace({
                 {isVehicleClassKey(menuInstance.classKey) && (
                   <div className="panel-scroll flex min-h-0 flex-col gap-3 overflow-y-auto p-3">
                     <label className="flex flex-col gap-1">
-                      <span className="text-label text-muted-foreground">Outcome</span>
+                      <FieldLabel
+                        label="Outcome"
+                        missing={
+                          !menuInstance.vehicleStatus ||
+                          (menuInstance.recoveryVehicleId !== undefined &&
+                            menuInstance.vehicleStatus !== "stuck")
+                        }
+                      />
                       <select
                         className={inputClass}
                         value={menuInstance.vehicleStatus ?? ""}
@@ -795,9 +822,10 @@ export function FrameWorkspace({
 
                     {menuInstance.vehicleStatus === "passing" && (
                       <label className="flex flex-col gap-1">
-                        <span className="text-label text-muted-foreground">
-                          Difficulty getting through
-                        </span>
+                        <FieldLabel
+                          label="Difficulty getting through"
+                          missing={!menuInstance.difficulty}
+                        />
                         <select
                           className={inputClass}
                           value={menuInstance.difficulty ?? ""}
@@ -818,10 +846,15 @@ export function FrameWorkspace({
 
                     {menuInstance.vehicleStatus === "stuck" && (
                       <>
+                        <FieldLabel
+                          label="How was it freed?"
+                          missing={menuRecoveryMissing}
+                        />
                         <div className="flex flex-col gap-1.5">
-                          <span className="text-label text-muted-foreground">
-                            Who pulled it?
-                          </span>
+                          <FieldLabel
+                            label="Who pulled it?"
+                            missing={menuRecoverySourceInvalid}
+                          />
                           <select
                             className={inputClass}
                             value={menuInstance.recoveryVehicleId ?? ""}
