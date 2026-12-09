@@ -126,7 +126,7 @@ function Pages() {
       </div>
       {project && nav.place === "projects" && (
         <div className="fixed inset-0 z-30">
-          <StartPage onOpen={opened} />
+          <StartPage onOpen={opened} previousProject={project} />
         </div>
       )}
       {nav.place === "settings" && <SettingsScreen onOpenProject={openFromProfile} />}

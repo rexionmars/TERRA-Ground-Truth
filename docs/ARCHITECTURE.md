@@ -208,6 +208,11 @@ project of points) annotates frames of public road videos instead of a GeoPackag
   against another reserve list could let a reserved municipality through. On reading,
   every reserved code must be in the boundary file, so a point outside its polygons is
   outside the reserve.
+- **Next video project.** The start page preselects reference paths and the export folder
+  from the open video project, or from the last successfully created video project for
+  the signed-in account (or guest) kept in machine-local storage. Defaults are not shared
+  between accounts. The new project folder and name remain blank; the existing project
+  folder is never reused.
 - **The reserve is checked first.** `SaveFrame` resolves the place before it looks at the
   video, the site or the image, and a refused place returns `ErrReserved`, whose text names
   no municipality, with nothing written. Every listed municipality is checked before the
